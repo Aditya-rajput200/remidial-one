@@ -15,10 +15,14 @@ import { cn } from "@/lib/cn";
 export function TransformationCompare({
   traditional,
   remedial,
+  leftLabel = "Traditional learning",
+  rightLabel = "Remedial One",
   className,
 }: {
   traditional: string[];
   remedial: string[];
+  leftLabel?: string;
+  rightLabel?: string;
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -89,7 +93,7 @@ export function TransformationCompare({
         )}
       >
         <h3 className="mb-6 text-sm font-semibold uppercase tracking-wide text-muted">
-          Traditional learning
+          {leftLabel}
         </h3>
         <ul className="flex flex-col gap-4">
           {traditional.map((item, i) => (
@@ -148,7 +152,7 @@ export function TransformationCompare({
         )}
       >
         <h3 className="mb-6 text-sm font-semibold uppercase tracking-wide text-lime">
-          Remedial One
+          {rightLabel}
         </h3>
         <ul className="flex flex-col gap-4">
           {remedial.map((item, i) => (

@@ -11,13 +11,23 @@ import { JsonLd } from "@/components/ui/JsonLd";
 import { buildMetadata, serviceJsonLd, courseJsonLd, faqJsonLd } from "@/lib/seo";
 import { servicePages, getServicePage } from "@/lib/content/onlineTuition";
 import { getLearnSubject } from "@/lib/content/learn";
+import { cityPages, getCityPage } from "@/lib/content/cities";
+import { CityTuitionPage } from "@/components/marketing/CityTuitionPage";
 
 export function generateStaticParams() {
-  return servicePages.map((p) => ({ slug: p.slug }));
+  return [...servicePages.map((p) => ({ slug: p.slug })), ...cityPages.map((c) => ({ slug: c.slug }))];
 }
 
 export async function generateMetadata(props: PageProps<"/online-tuition/[slug]">) {
   const { slug } = await props.params;
+  const city = getCityPage(slug);
+  if (city) {
+    return buildMetadata({
+      title: city.title,
+      description: city.metaDescription,
+      path: `/online-tuition/${city.slug}`,
+    });
+  }
   const page = getServicePage(slug);
   if (!page) return buildMetadata({ title: "Online Tuition", description: "", path: "/online-tuition" });
   return buildMetadata({
@@ -29,6 +39,8 @@ export async function generateMetadata(props: PageProps<"/online-tuition/[slug]"
 
 export default async function ServicePage(props: PageProps<"/online-tuition/[slug]">) {
   const { slug } = await props.params;
+  const city = getCityPage(slug);
+  if (city) return <CityTuitionPage city={city} />;
   const page = getServicePage(slug);
   if (!page) notFound();
 

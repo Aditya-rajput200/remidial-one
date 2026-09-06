@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Globe2, Clock, GraduationCap, ShieldCheck } from "lucide-react";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
@@ -21,6 +22,12 @@ const benefits = [
   { icon: Globe2, title: "Global students", description: "Teach students in India today, and globally as we expand." },
   { icon: GraduationCap, title: "Your own profile", description: "Showcase your qualifications, subjects, and teaching style." },
   { icon: ShieldCheck, title: "Verified platform", description: "Join a platform built around trust, safety, and quality." },
+];
+
+const relatedPages = [
+  { href: "/one-to-one-tuition", label: "See how 1-to-1 sessions work for students" },
+  { href: "/mentors", label: "Browse mentor profiles already on the platform" },
+  { href: "/learning-gap-assessment", label: "How the learning gap assessment shapes a session" },
 ];
 
 const applicationSteps = [
@@ -69,6 +76,17 @@ export default function BecomeAMentorPage() {
         <SectionHeading eyebrow="Application Process" title="How it works to get started." />
         <div className="mt-10">
           <StepsList steps={applicationSteps} />
+        </div>
+        <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2">
+          {relatedPages.map((page) => (
+            <Link
+              key={page.href}
+              href={page.href}
+              className="text-sm font-semibold text-ink underline underline-offset-4"
+            >
+              {page.label} →
+            </Link>
+          ))}
         </div>
       </Section>
 

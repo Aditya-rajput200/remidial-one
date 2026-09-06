@@ -105,15 +105,15 @@ export default function OneToOneTuitionPage() {
           <SectionHeading
             as="h1"
             eyebrow="1-to-1 Tuition"
-            title="One Student. One Mentor. One Learning Journey."
-            description="Every session on Remedial One is built around a single student and a single mentor. No shared pace, no waiting for a room to catch up — just focused, personalized learning, booked on your schedule."
+            title="One-to-One Tuition. One Mentor, Built Around You."
+            description="Every session on Remedial One is genuine one-to-one tuition — a single student and a single mentor. No shared pace, no waiting for a room to catch up — just focused, personalized learning, booked on your schedule."
           />
           <div className="mt-8 flex flex-wrap gap-3">
-            <Button href="/mentors" variant="primary-lime" size="lg">
-              Find a Mentor
+            <Button href="/learning-gap-assessment" variant="primary-lime" size="lg">
+              Book a Free Assessment
             </Button>
-            <Button href="#subjects" variant="secondary-outline" size="lg">
-              Browse Subjects
+            <Button href="/mentors" variant="secondary-outline" size="lg">
+              Find a Mentor
             </Button>
           </div>
         </div>
@@ -212,9 +212,19 @@ export default function OneToOneTuitionPage() {
           <h2 className="max-w-xl text-3xl font-semibold tracking-tight text-white sm:text-4xl">
             Your learning, on your terms.
           </h2>
-          <Button href="/mentors" variant="primary-lime" size="lg">
-            Find Your Mentor
-          </Button>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Button href="/learning-gap-assessment" variant="primary-lime" size="lg">
+              Book a Free Assessment
+            </Button>
+            <Button
+              href="/mentors"
+              variant="secondary-outline"
+              size="lg"
+              className="border-white/20 text-white hover:border-white/40"
+            >
+              Find Your Mentor
+            </Button>
+          </div>
         </div>
       </Section>
     </>

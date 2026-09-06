@@ -15,6 +15,7 @@ import {
   serviceBoards,
 } from "@/lib/content/onlineTuition";
 import { learnSubjects } from "@/lib/content/learn";
+import { cityPages } from "@/lib/content/cities";
 
 const page = coreServicePage;
 
@@ -44,6 +45,7 @@ export default function OnlineTuitionPage() {
             ...serviceSubjects.map((s) => ({ name: s.h1, path: `/online-tuition/${s.slug}` })),
             ...serviceGrades.map((s) => ({ name: s.h1, path: `/online-tuition/${s.slug}` })),
             ...serviceBoards.map((s) => ({ name: s.h1, path: `/online-tuition/${s.slug}` })),
+            ...cityPages.map((c) => ({ name: c.h1, path: `/online-tuition/${c.slug}` })),
           ],
         })}
       />
@@ -135,6 +137,17 @@ export default function OnlineTuitionPage() {
       </Section>
 
       <Section>
+        <SectionHeading eyebrow="By city" title="Online tuition by city" />
+        <div className="mt-8 flex flex-wrap gap-3">
+          {cityPages.map((c) => (
+            <Button key={c.slug} href={`/online-tuition/${c.slug}`} variant="secondary-outline" size="md">
+              {c.name}
+            </Button>
+          ))}
+        </div>
+      </Section>
+
+      <Section tone="surface">
         <SectionHeading
           eyebrow="Free student resources"
           title="Learn a concept now — free"

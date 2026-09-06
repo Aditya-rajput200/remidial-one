@@ -114,6 +114,7 @@ export function serviceJsonLd(input: {
   name: string;
   description: string;
   path: string;
+  areaServed?: string;
 }) {
   return {
     "@context": "https://schema.org",
@@ -127,7 +128,7 @@ export function serviceJsonLd(input: {
       name: SITE_NAME,
       url: SITE_URL,
     },
-    areaServed: "Worldwide",
+    areaServed: input.areaServed ?? "Worldwide",
     audience: {
       "@type": "EducationalAudience",
       educationalRole: "student",

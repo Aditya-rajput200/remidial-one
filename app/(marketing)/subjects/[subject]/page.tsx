@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Check } from "lucide-react";
 import { iconMap } from "@/lib/icon-map";
+import Link from "next/link";
 import { subjects, getSubjectBySlug } from "@/lib/content/subjects";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
@@ -29,13 +30,16 @@ export async function generateMetadata(props: PageProps<"/subjects/[subject]">) 
 
 const subjectFaqs = (name: string) => [
   {
-    question: `How do 1-to-1 ${name} sessions work?`,
-    answer: `You're matched with a mentor for ${name}, then book sessions at times that fit your schedule. Every session is one mentor, one student — paced around what you actually need.`,
+    question: `How does 1-to-1 ${name} tuition work at Remedial One?`,
+    answer: `You're matched with a mentor for ${name}, then book sessions at times that fit your schedule. Every session is one mentor, one student — paced around what you actually need, not a fixed classroom timeline.`,
   },
   {
-    question: `Can sessions be adjusted to my level?`,
-    answer:
-      "Yes. Mentors adapt pace and depth based on where you're genuinely starting from, not a fixed classroom timeline.",
+    question: `Is this online ${name.toLowerCase()} tuition, or do I need to be in a specific location?`,
+    answer: `It's fully online — sessions happen in a dedicated online learning room with video and shared resources, so ${name.toLowerCase()} tuition isn't limited by where you live.`,
+  },
+  {
+    question: `Can ${name} tuition help with board exam preparation?`,
+    answer: `Yes. A learning gap assessment first identifies which ${name.toLowerCase()} topics need attention, then sessions focus on closing those gaps ahead of board exams instead of a generic full-syllabus revision.`,
   },
   {
     question: "Is progress tracked over time?",
@@ -53,6 +57,7 @@ export default async function SubjectPage(props: PageProps<"/subjects/[subject]"
   }
 
   const Icon = iconMap[subject.icon];
+  const relatedSubjects = subjects.filter((s) => s.slug !== subject.slug).slice(0, 3);
 
   return (
     <>
@@ -133,11 +138,27 @@ export default async function SubjectPage(props: PageProps<"/subjects/[subject]"
           title={`The ${subject.name} advantage of learning one-on-one.`}
           description="No shared pace, no waiting for a room full of students to catch up. Just focused time with a mentor who adapts to you."
         />
-        <div className="mt-8">
+        <div className="mt-8 flex flex-wrap gap-3">
           <Button href="/one-to-one-tuition" variant="primary-black" size="lg">
             Explore 1-to-1 Tuition
           </Button>
+          <Button href="/learning-gap-assessment" variant="secondary-outline" size="lg">
+            Start a Free Assessment
+          </Button>
         </div>
+        {relatedSubjects.length > 0 && (
+          <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2">
+            {relatedSubjects.map((s) => (
+              <Link
+                key={s.slug}
+                href={`/subjects/${s.slug}`}
+                className="text-sm font-semibold text-ink underline underline-offset-4"
+              >
+                {s.name} Tuition →
+              </Link>
+            ))}
+          </div>
+        )}
       </Section>
 
       <Section tone="surface">
@@ -152,9 +173,19 @@ export default async function SubjectPage(props: PageProps<"/subjects/[subject]"
           <h2 className="max-w-xl text-3xl font-semibold tracking-tight text-white sm:text-4xl">
             Ready to start learning {subject.name}?
           </h2>
-          <Button href="/mentors" variant="primary-lime" size="lg">
-            Find Your Mentor
-          </Button>
+          <div className="flex flex-wrap justify-center gap-3">
+            <Button href="/learning-gap-assessment" variant="primary-lime" size="lg">
+              Start a Free Assessment
+            </Button>
+            <Button
+              href="/mentors"
+              variant="secondary-outline"
+              size="lg"
+              className="border-white/20 text-white hover:border-white/40"
+            >
+              Find Your Mentor
+            </Button>
+          </div>
         </div>
       </Section>
     </>

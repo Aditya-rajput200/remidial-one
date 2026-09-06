@@ -10,10 +10,6 @@ import {
   UsersRound,
   ArrowRight,
   BarChart3,
-  MessageCircle,
-  TrendingUp,
-  CheckCircle2,
-  Sparkles,
 } from "lucide-react";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
@@ -294,7 +290,7 @@ export default async function HomePage() {
                   <Avatar
                     key={n}
                     src={publicAsset(`images/hero/avatar-${n}.jpg`)}
-                    alt="Remedial One student"
+                    alt=""
                     size="sm"
                   />
                 ))}
@@ -598,36 +594,17 @@ export default async function HomePage() {
             </div>
           </ScrollReveal>
 
-          {/* Decorative doodle composition — echoes the chat / growth / checklist
-              motifs from the concept art without depending on an image asset. */}
-          <ScrollReveal
-            delay={120}
-            className="relative mx-auto hidden aspect-square w-full max-w-[300px] lg:block"
-          >
-            <div className="absolute inset-[14%] rounded-full bg-lime-soft blur-2xl" aria-hidden />
-            <div
-              className="absolute inset-[8%] rounded-full border border-dashed border-lime/40"
-              aria-hidden
+          {/* Right-side photo — a soft vignette mask fades the edges into the
+              section background instead of a hard rectangular crop, echoing
+              the fade treatment on the hero's student.png. */}
+          <ScrollReveal delay={120} className="relative mx-auto hidden w-full max-w-[340px] lg:block">
+            <ImageSlot
+              src={publicAsset("landing-page/learn_beyond.png")}
+              alt="A student learning beyond the classroom — building confidence and life skills with a mentor"
+              label="Add learn_beyond.png"
+              recommendedSize="1536×1024"
+              className="aspect-[3/2] w-full [-webkit-mask-image:radial-gradient(120%_100%_at_50%_50%,black_65%,transparent_100%)] [mask-image:radial-gradient(120%_100%_at_50%_50%,black_65%,transparent_100%)]"
             />
-            <div
-              className="absolute inset-[24%] rounded-full border border-border bg-white"
-              aria-hidden
-            />
-            <div className="absolute left-1/2 top-1/2 flex h-16 w-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-2xl bg-ink text-lime shadow-lift">
-              <Sparkles className="h-7 w-7" strokeWidth={1.75} aria-hidden />
-            </div>
-            <div className="absolute right-[2%] top-[8%] inline-flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2 text-xs font-medium text-ink shadow-card">
-              <MessageCircle className="h-4 w-4 text-lime-deep" strokeWidth={1.75} aria-hidden />
-              Speak up
-            </div>
-            <div className="absolute bottom-[18%] left-[-4%] inline-flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2 text-xs font-medium text-ink shadow-card">
-              <TrendingUp className="h-4 w-4 text-lime-deep" strokeWidth={1.75} aria-hidden />
-              Grow steadily
-            </div>
-            <div className="absolute bottom-[2%] right-[12%] inline-flex items-center gap-2 rounded-xl border border-border bg-white px-3 py-2 text-xs font-medium text-ink shadow-card">
-              <CheckCircle2 className="h-4 w-4 text-lime-deep" strokeWidth={1.75} aria-hidden />
-              Decide well
-            </div>
           </ScrollReveal>
         </div>
 
@@ -762,7 +739,7 @@ export default async function HomePage() {
           <SectionHeading eyebrow="FAQ" title="Common questions, answered." align="center" />
         </ScrollReveal>
         <div className="mx-auto mt-10 max-w-3xl">
-          <FaqAccordion faqs={generalFaqs.slice(0, 5)} />
+          <FaqAccordion faqs={generalFaqs.slice(0, 8)} />
         </div>
         <div className="mt-8 flex justify-center">
           <Link href="/faq" className="text-sm font-semibold text-ink underline underline-offset-4">

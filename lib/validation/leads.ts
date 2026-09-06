@@ -1,12 +1,15 @@
 import { z } from "zod";
 
 // `website` is a honeypot: a hidden field real visitors never see or fill,
-// so a non-empty value marks the submission as a bot. Route handlers check
-// it explicitly (see app/api/counselling-requests, app/api/contact-messages)
-// and respond as if the submission succeeded without writing or emailing
-// anything — silently dropping it, rather than a validation error, so bots
-// don't learn to leave the field blank.
-const honeypot = z.string().max(0).optional().or(z.literal(""));
+// so a non-empty value marks the submission as a bot. Must accept any string
+// here (not reject non-empty ones) — real visitors' browsers/password
+// managers sometimes autofill a hidden field named "website", and rejecting
+// it here would throw a validation error before the route handlers get a
+// chance to check it explicitly (see app/api/counselling-requests,
+// app/api/contact-messages) and respond as if the submission succeeded
+// without writing or emailing anything — silently dropping it, rather than a
+// validation error, so bots don't learn to leave the field blank.
+const honeypot = z.string().optional();
 
 export const counsellingRequestSchema = z.object({
   parentName: z.string().trim().min(1, "Please enter a parent or guardian name.").max(120),

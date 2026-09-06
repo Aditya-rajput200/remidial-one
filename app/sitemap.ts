@@ -3,6 +3,7 @@ import { SITE_URL } from "@/lib/seo";
 import { subjects } from "@/lib/content/subjects";
 import { classBands } from "@/lib/content/classes";
 import { servicePages } from "@/lib/content/onlineTuition";
+import { cityPages } from "@/lib/content/cities";
 import { skillPages } from "@/lib/content/skillPages";
 import { learnSubjects, concepts } from "@/lib/content/learn";
 import { prisma } from "@/lib/db/prisma";
@@ -70,6 +71,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.8,
   }));
 
+  // Phase 4 — local city landing pages (/online-tuition/{city}).
+  const cityEntries: MetadataRoute.Sitemap = cityPages.map((city) => ({
+    url: `${SITE_URL}/online-tuition/${city.slug}`,
+    lastModified: new Date(),
+    changeFrequency: "monthly",
+    priority: 0.8,
+  }));
+
   // Skills-beyond-academics hub — one detail page per skill.
   const skillEntries: MetadataRoute.Sitemap = skillPages.map((page) => ({
     url: `${SITE_URL}/skills/${page.slug}`,
@@ -106,6 +115,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     ...staticEntries,
     ...serviceEntries,
+    ...cityEntries,
     ...learnHubEntries,
     ...conceptEntries,
     ...subjectEntries,

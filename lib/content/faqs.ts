@@ -15,9 +15,19 @@ export const generalFaqs: Faq[] = [
       "Remedial education means identifying the specific concepts or skills a student hasn't fully grasped — their learning gaps — and giving them focused, personalized support to close those gaps, rather than repeating an entire subject from the start.",
   },
   {
+    question: "Is online tuition as effective as offline or home tuition?",
+    answer:
+      "Done well, yes — often more so. A focused 1-to-1 online session with an assessment-led plan tends to close gaps faster than a generic offline or home tuition class built around group pace rather than one student's actual gaps.",
+  },
+  {
     question: "What is a learning gap assessment, and how does it work?",
     answer:
       "A learning gap assessment is a short, topic-level student assessment that shows exactly which chapters or concepts need attention. Mentors use the results to build a personalized learning plan instead of teaching a generic, one-size-fits-all lesson.",
+  },
+  {
+    question: "My child is weak in maths — how can I help them improve?",
+    answer:
+      "Start by finding exactly which topics they're weak in rather than redoing the whole syllabus. A learning gap assessment pinpoints the specific concepts behind the struggle, and online maths tuition built around those gaps improves scores faster than generic extra classes.",
   },
   {
     question: "How is this different from a coaching class?",
@@ -28,6 +38,11 @@ export const generalFaqs: Faq[] = [
     question: "Which classes and subjects are covered?",
     answer:
       "We currently support Classes 5 through 12 across core academic subjects, along with communication and life skills. The platform is built to expand into more classes, subjects, and skill areas over time.",
+  },
+  {
+    question: "How is Remedial One different from BYJU'S or other learning apps?",
+    answer:
+      "BYJU'S and similar apps are largely pre-recorded video content watched at your own pace. Remedial One is live, 1-to-1 mentoring — a real mentor, matched to your assessed learning gaps, adjusting the session in real time to how you're actually learning.",
   },
   {
     question: "How are mentors verified?",
@@ -48,6 +63,16 @@ export const generalFaqs: Faq[] = [
     question: "How is a student's progress tracked?",
     answer:
       "Every student has access to session history, mentor feedback, and subject-wise progress in their dashboard, so growth is visible over time — not just felt.",
+  },
+  {
+    question: "How do I identify a learning gap before board exam preparation begins?",
+    answer:
+      "A learning gap assessment is the fastest way — it flags exactly which chapters and concepts a student hasn't fully grasped, weeks before board exam preparation ramps up, so remedial sessions can target those topics directly instead of a generic full-syllabus revision.",
+  },
+  {
+    question: "How can I motivate my child to study without constant pressure?",
+    answer:
+      "Motivation usually follows visible progress, not the other way around. When a student can see specific gaps closing — through session feedback and dashboard progress — studying starts to feel worthwhile on its own, which reduces the need for pressure at home.",
   },
 ];
 
