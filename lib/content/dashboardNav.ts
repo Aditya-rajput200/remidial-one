@@ -18,6 +18,8 @@ import {
   UserCog,
   UserPlus,
   Workflow,
+  Sparkles,
+  Rocket,
   type LucideIcon,
 } from "lucide-react";
 
@@ -67,6 +69,8 @@ export const adminNav: DashboardNavItem[] = [
   { label: "Users & Roles", href: "/admin/users", icon: UserCog },
   { label: "Teacher Leads", href: "/admin/teacher-leads", icon: UserPlus },
   { label: "Teacher Onboarding", href: "/admin/teacher-onboarding", icon: Workflow },
+  { label: "AI Blog", href: "/admin/blog/ai", icon: Sparkles },
+  { label: "Ready to Publish", href: "/admin/blog/ai/ready", icon: Rocket },
 ];
 
 export const adminBottomNav: DashboardNavItem[] = [

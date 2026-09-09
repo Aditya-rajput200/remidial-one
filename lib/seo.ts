@@ -172,6 +172,8 @@ export function articleJsonLd(input: {
   publishedAt: string;
   updatedAt: string;
   imageUrl?: string | null;
+  authorTitle?: string | null;
+  authorBio?: string | null;
 }) {
   return {
     "@context": "https://schema.org",
@@ -182,7 +184,12 @@ export function articleJsonLd(input: {
     datePublished: input.publishedAt,
     dateModified: input.updatedAt,
     image: input.imageUrl ?? undefined,
-    author: { "@type": "Person", name: input.authorName },
+    author: {
+      "@type": "Person",
+      name: input.authorName,
+      jobTitle: input.authorTitle ?? undefined,
+      description: input.authorBio ?? undefined,
+    },
     publisher: { "@type": "EducationalOrganization", name: SITE_NAME },
   };
 }

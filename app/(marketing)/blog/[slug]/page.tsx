@@ -7,14 +7,20 @@ import { Badge } from "@/components/ui/Badge";
 import { Avatar } from "@/components/ui/Avatar";
 import { JsonLd } from "@/components/ui/JsonLd";
 import { prisma } from "@/lib/db/prisma";
-import { buildMetadata, articleJsonLd } from "@/lib/seo";
+import { buildMetadata, articleJsonLd, faqJsonLd } from "@/lib/seo";
+import { BLOG_AUTHOR } from "@/lib/content/blogAuthor";
 
 export const revalidate = 60;
 
 async function getPost(slug: string) {
   return prisma.blogPost.findFirst({
     where: { slug, status: "PUBLISHED" },
-    include: { author: { select: { name: true, avatarUrl: true } } },
+    include: {
+      author: { select: { name: true, avatarUrl: true } },
+      // Present => this post came from the AI pipeline; byline it to the
+      // named editorial author instead of the approving admin User.
+      aiDraft: { select: { id: true } },
+    },
   });
 }
 
@@ -44,6 +50,19 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   const readTimeMinutes = Math.max(1, Math.ceil(wordCount / 200));
   const publishedAt = post.publishedAt ?? post.createdAt;
 
+  const byline = post.aiDraft
+    ? { name: BLOG_AUTHOR.name, avatarUrl: BLOG_AUTHOR.avatarUrl, title: BLOG_AUTHOR.title, bio: BLOG_AUTHOR.bio }
+    : { name: post.author.name, avatarUrl: post.author.avatarUrl, title: null as string | null, bio: null as string | null };
+
+  // Populated only for posts from the AI blog pipeline (see AiBlogDraft) —
+  // a {question, answer}[] surfaced as FAQPage structured data.
+  const faqPairs = Array.isArray(post.faqSchema)
+    ? (post.faqSchema as { question?: unknown; answer?: unknown }[]).filter(
+        (f): f is { question: string; answer: string } =>
+          typeof f?.question === "string" && typeof f?.answer === "string",
+      )
+    : [];
+
   return (
     <>
       <JsonLd
@@ -51,12 +70,15 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           title: post.title,
           description: post.excerpt,
           path: `/blog/${post.slug}`,
-          authorName: post.author.name,
+          authorName: byline.name,
+          authorTitle: byline.title,
+          authorBio: byline.bio,
           publishedAt: publishedAt.toISOString(),
           updatedAt: post.updatedAt.toISOString(),
           imageUrl: post.coverImageUrl,
         })}
       />
+      {faqPairs.length > 0 ? <JsonLd data={faqJsonLd(faqPairs)} /> : null}
       <Section className="pb-6 pt-10 sm:pt-14">
         <Breadcrumbs items={[{ name: "Home", path: "/" }, { name: "Blog", path: "/blog" }, { name: post.title, path: `/blog/${post.slug}` }]} />
         <div className="mx-auto mt-6 flex max-w-3xl flex-col gap-5">
@@ -66,9 +88,12 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           </h1>
           <p className="text-base leading-relaxed text-muted sm:text-lg">{post.excerpt}</p>
           <div className="flex items-center gap-3 border-t border-border pt-5">
-            <Avatar src={post.author.avatarUrl} alt={post.author.name} size="sm" />
+            <Avatar src={byline.avatarUrl} alt={byline.name} size="sm" />
             <div className="flex flex-col">
-              <span className="text-sm font-medium text-ink">{post.author.name}</span>
+              <span className="text-sm font-medium text-ink">
+                {byline.name}
+                {byline.title ? <span className="font-normal text-muted-2"> · {byline.title}</span> : null}
+              </span>
               <span className="text-xs text-muted-2">
                 {publishedAt.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
                 {" · "}

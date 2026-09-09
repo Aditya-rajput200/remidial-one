@@ -163,6 +163,7 @@ model User {
   recommendationsMade  Recommendation[]
   assessmentEventsMade AssessmentEvent[]
   blogPostsAuthored    BlogPost[]
+  aiBlogDrafts         AiBlogDraft[]     @relation("AiBlogDraftAuthor")
 
   counsellingRequestActivities CounsellingRequestActivity[]
   contactMessageActivities     ContactMessageActivity[]
@@ -589,14 +590,102 @@ model BlogPost {
   status         BlogStatus @default(DRAFT)
   seoTitle       String?
   seoDescription String?
+  // FAQ pairs ({question, answer}[]) surfaced as FAQPage JSON-LD on the public
+  // post page. Only ever populated by the AI blog pipeline (see AiBlogDraft) —
+  // the manual CMS editor leaves it null.
+  faqSchema      Json?
   authorId       String
   author         User       @relation(fields: [authorId], references: [id])
+  aiDraft        AiBlogDraft?
   publishedAt    DateTime?
   createdAt      DateTime   @default(now())
   updatedAt      DateTime   @updatedAt
 
   @@index([status, publishedAt])
   @@index([authorId])
+}
+
+// ---------------------------------------------------------------------------
+// Automated AI blog pipeline (self-contained add-on). A three-stage flow —
+// outline -> draft -> QA review — with a human gate at each step. A draft
+// only becomes a real, publicly visible BlogPost on approve(); until then it
+// lives entirely in this table. Gated by the same cms.read/cms.update/
+// cms.publish permissions as the manual CMS (see lib/auth/permissions.ts).
+// All AI calls go through lib/blog-ai/client.ts (timeout + retry + token
+// accounting); prompts live in lib/prompts/blog.ts.
+// ---------------------------------------------------------------------------
+
+enum AiBlogStatus {
+  // QUEUED / GENERATING / GENERATION_FAILED belong to the bulk topic queue —
+  // a row is created from just a topic + keywords and the outline (stage 1)
+  // is run against it later, one at a time.
+  QUEUED
+  GENERATING
+  GENERATION_FAILED
+  DRAFT
+  OUTLINE_READY
+  NEEDS_REVIEW
+  PUBLISHED
+  REJECTED
+}
+
+enum AiSearchIntent {
+  INFORMATIONAL
+  COMMERCIAL
+  LOCAL
+  TRANSACTIONAL
+}
+
+enum AiBlogAuthorType {
+  AI
+  HUMAN_EDITED
+}
+
+model AiBlogDraft {
+  id                String           @id @default(cuid())
+  title             String           @default("")
+  // Unique when set; null while the draft has no title yet. Postgres allows
+  // many NULLs under a unique constraint, so unpublished drafts don't collide.
+  slug              String?          @unique
+  topic             String
+  primaryKeyword    String
+  secondaryKeywords Json             @default("[]") // string[]
+  searchIntent      AiSearchIntent   @default(INFORMATIONAL)
+  targetWordCount   Int              @default(1000)
+  actualWordCount   Int?
+  outline           Json?            // stage 1 output (titleOptions, outline tree, factsNeeded[{description,sourceHint}], structureFlags, ...)
+  sourcedFacts      Json             @default("[]") // {fact: string, sourceUrl?: string}[] — human-supplied, verifiable. Legacy rows may hold string[].
+  content           String?          // markdown body (stage 2 output)
+  metaDescription   String?
+  faqSchema         Json?            // {question, answer}[]
+  internalLinks     Json?            // {anchorText, targetUrl}[] (targetUrl filled in on approve)
+  sourcesUsed       Json?            // {fact, sourceUrl}[] the writer actually referenced (stage-2 output) -> "Sources" block on publish
+  qaReport          Json?            // stage 3 output
+  category          String           @default("General") // grouping bucket for the admin list; copied to BlogPost.category on publish
+  status            AiBlogStatus     @default(DRAFT)
+  reviewDueAt       DateTime?        // freshness re-check due date (set on publish for posts with prices/dates)
+  // Topic greenlit for unattended generation — the daily cron
+  // (app/api/admin/blog/ai/cron) picks the oldest QUEUED + autoApproved row,
+  // runs outline -> draft -> QA, and leaves it at NEEDS_REVIEW for a human.
+  autoApproved      Boolean          @default(false)
+  rejectionReason   String?
+  generationError   String?          // last outline/draft generation failure, for the queue UI
+  coverImageUrl     String?          // AI-generated hero image (Vercel Blob), copied to BlogPost on approve
+  coverImagePrompt  String?          // the text prompt used to generate coverImageUrl
+  authorType        AiBlogAuthorType @default(AI)
+  authorId          String?
+  author            User?            @relation("AiBlogDraftAuthor", fields: [authorId], references: [id])
+  // Per-draft override of the site-wide business profile (lib/blog-ai/
+  // businessProfile.ts): {businessName, industry, city, brandVoice}.
+  businessContext   Json?
+  tokensUsed        Int              @default(0) // cumulative across all three stages
+  blogPostId        String?          @unique
+  blogPost          BlogPost?        @relation(fields: [blogPostId], references: [id], onDelete: SetNull)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+  publishedAt       DateTime?
+
+  @@index([status, updatedAt])
 }
 
 // ---------------------------------------------------------------------------

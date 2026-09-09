@@ -1,0 +1,9 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "crons": [
+    {
+      "path": "/api/admin/blog/ai/cron?count=1",
+      "schedule": "30 1 * * *"
+    }
+  ]
+}
