@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -40,6 +40,24 @@ const EMPTY: BlogPostFormValue = {
   status: "DRAFT",
 };
 
+const AUTOSAVE_DELAY_MS = 2000;
+
+// Status is intentionally left out — autosave must never flip a draft to
+// published or a published post back to draft.
+function buildAutosavePayload(v: BlogPostFormValue) {
+  return {
+    title: v.title,
+    slug: v.slug,
+    excerpt: v.excerpt,
+    content: v.content,
+    coverImageUrl: v.coverImageUrl,
+    category: v.category,
+    tags: v.tags,
+    seoTitle: v.seoTitle,
+    seoDescription: v.seoDescription,
+  };
+}
+
 export function BlogEditor({ initial }: { initial?: BlogPostFormValue }) {
   const router = useRouter();
   const { session } = useSession();
@@ -51,10 +69,71 @@ export function BlogEditor({ initial }: { initial?: BlogPostFormValue }) {
   const [seoOpen, setSeoOpen] = useState(false);
   const [saving, setSaving] = useState<"draft" | "publish" | null>(null);
   const [error, setError] = useState("");
+  const [autosaveStatus, setAutosaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+
+  const lastSavedRef = useRef(JSON.stringify(buildAutosavePayload(initial ?? EMPTY)));
+  const skipNextAutosaveRef = useRef(true);
 
   function update<K extends keyof BlogPostFormValue>(key: K, val: BlogPostFormValue[K]) {
     setValue((prev) => ({ ...prev, [key]: val }));
   }
+
+  useEffect(() => {
+    if (skipNextAutosaveRef.current) {
+      skipNextAutosaveRef.current = false;
+      return;
+    }
+    if (saving) return; // a manual save is in flight — let it win
+
+    const timer = setTimeout(async () => {
+      if (!value.title.trim() || !value.excerpt.trim() || !value.content.trim()) return;
+
+      const payload = buildAutosavePayload(value);
+      const snapshot = JSON.stringify(payload);
+      if (snapshot === lastSavedRef.current) return;
+
+      setAutosaveStatus("saving");
+      try {
+        const endpoint = value.id ? `/api/admin/blog/${value.id}` : "/api/admin/blog";
+        const method = value.id ? "PATCH" : "POST";
+        const res = await fetch(endpoint, {
+          method,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          setAutosaveStatus("error");
+          return;
+        }
+        const body = await res.json();
+        lastSavedRef.current = snapshot;
+        setAutosaveStatus("saved");
+        if (!value.id && body?.post?.id) {
+          skipNextAutosaveRef.current = true;
+          setValue((prev) => ({ ...prev, id: body.post.id, slug: body.post.slug }));
+          router.replace(`/admin/blog/${body.post.id}/edit`);
+        } else if (body?.post?.slug && body.post.slug !== value.slug) {
+          skipNextAutosaveRef.current = true;
+          setValue((prev) => ({ ...prev, slug: body.post.slug }));
+        }
+      } catch {
+        setAutosaveStatus("error");
+      }
+    }, AUTOSAVE_DELAY_MS);
+
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, saving]);
+
+  useEffect(() => {
+    function handleBeforeUnload(e: BeforeUnloadEvent) {
+      if (JSON.stringify(buildAutosavePayload(value)) === lastSavedRef.current) return;
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [value]);
 
   function handleTitleChange(title: string) {
     update("title", title);
@@ -99,7 +178,8 @@ export function BlogEditor({ initial }: { initial?: BlogPostFormValue }) {
 
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      setError(body?.error ?? "Could not save post.");
+      const detail = body?.issues?.[0]?.message;
+      setError(detail ?? body?.error ?? "Could not save post.");
       return;
     }
 
@@ -270,7 +350,15 @@ export function BlogEditor({ initial }: { initial?: BlogPostFormValue }) {
             {saving === "publish" ? "Publishing…" : "Publish"}
           </Button>
         ) : null}
-        {error ? <p className="text-xs font-medium text-error">{error}</p> : null}
+        {error ? (
+          <p className="text-xs font-medium text-error">{error}</p>
+        ) : autosaveStatus === "saving" ? (
+          <p className="text-xs text-muted">Saving…</p>
+        ) : autosaveStatus === "saved" ? (
+          <p className="text-xs text-muted">All changes saved</p>
+        ) : autosaveStatus === "error" ? (
+          <p className="text-xs font-medium text-error">Autosave failed — your changes aren&apos;t saved yet</p>
+        ) : null}
       </div>
     </form>
   );
