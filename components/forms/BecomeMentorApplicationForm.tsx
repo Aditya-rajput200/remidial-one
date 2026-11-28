@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/Button";
 import { subjects } from "@/lib/content/subjects";
 import { classBands } from "@/lib/content/classes";
 import { cn } from "@/lib/cn";
+import { getAttribution } from "@/lib/analytics/attribution";
+import { trackEvent } from "@/lib/analytics/events";
 
 type FormValues = {
   name: string;
@@ -82,12 +84,14 @@ export function BecomeMentorApplicationForm() {
           ...values,
           interestedSubjects: subjectNames,
           interestedGrades: gradeNames,
+          attribution: getAttribution(),
         }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body?.error ?? "Something went wrong. Please try again.");
       }
+      trackEvent("mentor_apply", { lead_type: "mentor", placement: "become-a-mentor-form", subject: subjectNames.join(",") });
       setSubmitted(true);
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Something went wrong. Please try again.");

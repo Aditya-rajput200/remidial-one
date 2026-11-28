@@ -365,7 +365,11 @@ export default async function HomePage() {
       {/* Video — full width, directly below the hero */}
       <Section className="pt-0 pb-14 sm:pb-16">
         <ScrollReveal>
-          <VideoHero className="shadow-lift" />
+          <VideoHero
+            src={publicAsset("RemedialOne_Explainer_v4.mp4")}
+            poster={publicAsset("landing-page/explainer-thumbnail.jpg")}
+            className="shadow-lift"
+          />
         </ScrollReveal>
       </Section>
 

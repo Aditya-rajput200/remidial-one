@@ -1,5 +1,12 @@
+// Shapes the student/teacher dashboard components render. Every field here is
+// backed by a real database record — the localStorage demo layer that used to
+// seed messages/resources/progress into these types was removed in the
+// Phase 2 de-mock pass (see docs/enhancement-audit-and-plan.md). Messaging now
+// has its own real types in lib/messages/dto.ts.
+
 export type SessionStatus = "upcoming" | "completed" | "cancelled";
 
+/** A Booking, flattened for the dashboard (see lib/data/bookingAdapter.ts). */
 export type DashboardSession = {
   id: string;
   counterpartId: string;
@@ -10,36 +17,19 @@ export type DashboardSession = {
   date: string; // ISO date string
   durationMinutes: number;
   status: SessionStatus;
+  /** The raw booking status, for distinctions SessionStatus folds away (e.g. NO_SHOW -> "missed"). */
+  bookingStatus: string;
   notes: string;
+  /** What the class will cover — set by the teacher or a counsellor, often after scheduling. */
+  plannedTopic: string | null;
+  seriesId: string | null;
+  /** Whether the teacher has filed the post-class report (which is what completes a class). */
+  hasReport: boolean;
+  homeworkCount: number;
   mentorRating?: number | null;
   mentorRatingNote?: string | null;
   actualStartedAt?: string | null;
   actualEndedAt?: string | null;
-  isDemo?: true;
-};
-
-export type Message = {
-  id: string;
-  threadId: string;
-  counterpartName: string;
-  senderRole: "student" | "mentor" | "self";
-  text: string;
-  timestamp: string; // ISO
-};
-
-export type Resource = {
-  id: string;
-  title: string;
-  type: "video" | "note" | "assignment";
-  subjectName: string;
-  addedAt: string;
-};
-
-export type ProgressEntry = {
-  subjectSlug: string;
-  subjectName: string;
-  sessionsCompleted: number;
-  lastFeedback: string;
 };
 
 export type AvailabilitySlot = {
@@ -73,27 +63,13 @@ export type MentorProfile = {
 export type StudentData = {
   profile: StudentProfile;
   sessions: DashboardSession[];
-  messages: Message[];
-  resources: Resource[];
-  progress: ProgressEntry[];
+  /** The platform's business timezone — "today" on the overview is decided in it. */
+  timezone: string;
 };
 
 export type MentorData = {
   profile: MentorProfile;
   sessions: DashboardSession[];
-  messages: Message[];
-  resources: Resource[];
   availability: AvailabilitySlot[];
-};
-
-export const DEMO_MENTOR = {
-  id: "demo-mentor-1",
-  name: "Demo Mentor",
-  role: "Mathematics Mentor",
-};
-
-export const DEMO_STUDENT = {
-  id: "demo-student-1",
-  name: "Demo Student",
-  grade: "Class 10",
+  timezone: string;
 };

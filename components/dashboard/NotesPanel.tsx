@@ -37,9 +37,10 @@ function formatDate(iso: string) {
 }
 
 /**
- * Real, DB-backed notes shared on a specific booking — see app/api/notes.
- * Rendered above the still-mock video/assignment resource list on the
- * mentor/student Resources pages (see lib/data/useMentorData.ts).
+ * Notes shared on a specific booking — see app/api/notes. Scoped to one
+ * class, so only that class's student (and the uploading teacher) can see or
+ * download the file. This and ClassNotesPanel are now the whole of the
+ * Resources page: the free-text demo list that used to sit below them is gone.
  */
 export function NotesPanel() {
   const { session } = useSession();

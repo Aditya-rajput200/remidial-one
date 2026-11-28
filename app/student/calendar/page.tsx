@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { CalendarClock } from "lucide-react";
 import { useStudentData } from "@/lib/data/useStudentData";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Calendar } from "@/components/dashboard/Calendar";
 import { SessionCard } from "@/components/dashboard/SessionCard";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { CalendarClock } from "lucide-react";
 import { SkeletonCalendar } from "@/components/dashboard/DashboardSkeletons";
 
 function sameDay(a: Date, b: Date) {
@@ -14,13 +14,13 @@ function sameDay(a: Date, b: Date) {
 }
 
 export default function StudentCalendarPage() {
-  const { data, updateSessionStatus, rescheduleSession } = useStudentData();
+  const { data } = useStudentData();
   const [selectedDate, setSelectedDate] = useState(new Date());
 
   if (!data) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Calendar" description="See your sessions laid out by date." />
+        <PageHeader title="Calendar" description="Your classes laid out by date." />
         <SkeletonCalendar />
       </div>
     );
@@ -30,7 +30,7 @@ export default function StudentCalendarPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Calendar" description="See your sessions laid out by date." />
+      <PageHeader title="Calendar" description="Your classes laid out by date." />
 
       <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
         <Calendar sessions={data.sessions} selectedDate={selectedDate} onSelectDate={setSelectedDate} />
@@ -42,16 +42,15 @@ export default function StudentCalendarPage() {
           {daySessions.length > 0 ? (
             <div className="flex flex-col gap-4">
               {daySessions.map((session) => (
-                <SessionCard
-                  key={session.id}
-                  session={session}
-                  onReschedule={rescheduleSession}
-                  onCancel={(id) => updateSessionStatus(id, "cancelled")}
-                />
+                <SessionCard key={session.id} session={session} viewer="student" timezone={data.timezone} />
               ))}
             </div>
           ) : (
-            <EmptyState icon={CalendarClock} title="No sessions on this day" description="Pick another date to see scheduled sessions." />
+            <EmptyState
+              icon={CalendarClock}
+              title="No classes on this day"
+              description="Pick another date to see scheduled classes."
+            />
           )}
         </div>
       </div>

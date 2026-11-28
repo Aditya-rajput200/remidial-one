@@ -1,9 +1,21 @@
 import type { NextConfig } from "next";
+import { seoRedirects } from "./lib/seo/redirects";
 
 const nextConfig: NextConfig = {
   images: {
     // Profile photos and whiteboard uploads are served from Vercel Blob.
     remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }],
+  },
+  experimental: {
+    // Reuse a visited/prefetched dynamic page's server payload for 30s
+    // (Next ≥15 defaults to 0 = refetch on every navigation). Dashboard pages
+    // fetch their own data client-side through a SWR cache (lib/client), so
+    // this only skips re-requesting the near-empty page shell — revisits and
+    // tab switches feel instant. Logout does a full reload, which drops it.
+    staleTimes: {
+      dynamic: 30,
+      static: 300,
+    },
   },
   async redirects() {
     return [
@@ -18,16 +30,9 @@ const nextConfig: NextConfig = {
         destination: "https://www.remedial-one.in/:path*",
         permanent: true,
       },
-      // /how-it-works and /resources are anchored sections on /one-to-one-tuition
-      // — keep the old URLs alive for anyone with them bookmarked/indexed.
-      // ("/subjects" and "/skills" are now standalone hub pages with their own
-      // per-item detail pages, so they're no longer redirected.)
-      { source: "/how-it-works", destination: "/one-to-one-tuition#how-it-works", permanent: true },
-      { source: "/resources", destination: "/one-to-one-tuition#resources", permanent: true },
-      // "home tuition" (the highest-volume commercial term in the keyword map)
-      // is targeted on the core /online-tuition page — /home-tuition is an alias
-      // so the natural URL resolves to the canonical money page.
-      { source: "/home-tuition", destination: "/online-tuition", permanent: true },
+      // Every content-consolidation redirect lives in lib/seo/redirects.ts so
+      // the sitemap and the SEO audit can exclude/flag the same paths.
+      ...seoRedirects.map(({ source, destination }) => ({ source, destination, permanent: true })),
     ];
   },
 };

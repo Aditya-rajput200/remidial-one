@@ -68,3 +68,40 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return errorResponse(error);
   }
 }
+
+// Hard-deletes a lead. Activities cascade (schema onDelete: Cascade). A
+// converted lead's MentorProfile/User live on their own rows and are NOT
+// touched — only the pre-account funnel record goes away. The audit log keeps
+// a snapshot so the deletion is traceable.
+export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const actor = await requirePermission("teacher_leads.manage");
+    const { id } = await params;
+
+    const existing = await prisma.teacherLead.findUnique({
+      where: { id },
+      select: { id: true, name: true, email: true, phone: true, status: true, mentorProfileId: true },
+    });
+    if (!existing) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
+
+    await prisma.teacherLead.delete({ where: { id } });
+
+    await recordAuditLog({
+      actorId: actor.id,
+      action: "TEACHER_LEAD_DELETED",
+      resourceType: "TeacherLead",
+      resourceId: id,
+      metadata: {
+        name: existing.name,
+        email: existing.email,
+        phone: existing.phone,
+        status: existing.status,
+        mentorProfileId: existing.mentorProfileId,
+      },
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}

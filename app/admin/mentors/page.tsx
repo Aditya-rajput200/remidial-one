@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useApi, useDebouncedValue } from "@/lib/client/apiCache";
 import { GraduationCap, Search } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -30,16 +31,15 @@ const STATUS_TONE: Record<string, "lime" | "ink" | "outline"> = {
 export default function AdminMentorsPage() {
   const [status, setStatus] = useState("");
   const [q, setQ] = useState("");
-  const [mentors, setMentors] = useState<MentorRow[] | null>(null);
+  const debouncedQ = useDebouncedValue(q);
 
-  useEffect(() => {
-    const params = new URLSearchParams();
-    if (status) params.set("status", status);
-    if (q) params.set("q", q);
-    fetch(`/api/admin/mentors?${params.toString()}`)
-      .then((res) => res.json())
-      .then((body) => setMentors(body.mentors));
-  }, [status, q]);
+  const params = new URLSearchParams();
+  if (status) params.set("status", status);
+  if (debouncedQ) params.set("q", debouncedQ);
+  const { data } = useApi<{ mentors: MentorRow[] }>(`/api/admin/mentors?${params.toString()}`, {
+    keepPreviousData: true,
+  });
+  const mentors = data?.mentors ?? null;
 
   return (
     <div className="flex flex-col gap-6">

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useApi } from "@/lib/client/apiCache";
 import { ListChecks } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -19,20 +20,8 @@ type AssessmentRow = {
 };
 
 export default function AdminAssessmentsPage() {
-  const [assessments, setAssessments] = useState<AssessmentRow[] | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const res = await fetch("/api/assessments?limit=100");
-      if (cancelled || !res.ok) return;
-      const body = await res.json();
-      setAssessments(body.assessments as AssessmentRow[]);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const { data } = useApi<{ assessments: AssessmentRow[] }>("/api/assessments?limit=100");
+  const assessments = data?.assessments ?? null;
 
   return (
     <div>
@@ -44,7 +33,7 @@ export default function AdminAssessmentsPage() {
       ) : (
         <div className="flex flex-col divide-y divide-border rounded-2xl border border-border bg-white">
           {assessments.map((a) => (
-            <a key={a.id} href={`/admin/assessments/${a.id}/analytics`} className="flex items-center justify-between gap-3 p-4 hover:bg-surface">
+            <Link key={a.id} href={`/admin/assessments/${a.id}/analytics`} className="flex items-center justify-between gap-3 p-4 hover:bg-surface">
               <div>
                 <div className="flex items-center gap-2">
                   <p className="text-sm font-semibold text-ink">{a.title}</p>
@@ -56,7 +45,7 @@ export default function AdminAssessmentsPage() {
                 </p>
               </div>
               <p className="text-xs text-muted-2">Updated {new Date(a.updatedAt).toLocaleDateString()}</p>
-            </a>
+            </Link>
           ))}
         </div>
       )}

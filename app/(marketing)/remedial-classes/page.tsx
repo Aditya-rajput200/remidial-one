@@ -14,12 +14,17 @@ import {
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
-import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { FaqAccordion } from "@/components/ui/FaqAccordion";
 import { JsonLd } from "@/components/ui/JsonLd";
 import { StepsList } from "@/components/ui/StepsList";
+import { MoneyPageHero } from "@/components/leads/MoneyPageHero";
 import { generalFaqs } from "@/lib/content/faqs";
-import { buildMetadata, serviceJsonLd, faqJsonLd } from "@/lib/seo";
+import { buildMetadata, servicePageGraph } from "@/lib/seo";
+import { remedialDepth } from "@/lib/content/depth/remedial";
+import { PAGE_LASTMOD } from "@/lib/seo/inventory";
+import { AnswerBlock, GuideProse, RelatedLinks, mergeFaqs } from "@/components/content/DepthSections";
+import { ComparisonTable, FlowDiagram, WeightageChart } from "@/components/content/Charts";
+import { curriculumFor, type CurriculumEntry } from "@/lib/content/curriculum";
 
 export const metadata = buildMetadata({
   title: "Remedial Classes Online — Personalized 1-to-1 Remedial Teaching",
@@ -106,37 +111,55 @@ const remedialFaqs = [
   },
 ];
 
+const priorityCharts = remedialDepth.priorities.charts
+  .map(([subject, classN]) => curriculumFor(subject, classN))
+  .filter((c): c is CurriculumEntry => Boolean(c));
+
+const faqs = mergeFaqs(remedialDepth.faqs, remedialFaqs, generalFaqs.slice(0, 2));
+
 export default function RemedialClassesPage() {
   return (
     <>
       <JsonLd
-        data={serviceJsonLd({
-          name: "Remedial Classes & 1-to-1 Remedial Teaching",
+        data={servicePageGraph({
+          path: "/remedial-classes",
+          title: "Remedial Classes Online: Personalized 1-to-1 Remedial Teaching",
           description:
             "Assessment-led remedial classes that identify a student's specific learning gaps and close them through personalized 1-to-1 remedial teaching with a qualified mentor.",
-          path: "/remedial-classes",
+          serviceName: "Remedial Classes and 1-to-1 Remedial Teaching",
+          serviceType: "Remedial classes",
+          dateModified: PAGE_LASTMOD.remedial,
+          keywords: remedialDepth.keywords,
+          about: ["Remedial teaching", "Learning gaps"],
+          educationalLevel: "Classes 5–12",
+          faqs,
         })}
       />
-      <JsonLd data={faqJsonLd(remedialFaqs)} />
 
-      <Section className="pb-10 pt-10 sm:pt-14">
-        <Breadcrumbs items={[{ name: "Home", path: "/" }, { name: "Remedial Classes", path: "/remedial-classes" }]} />
-        <div className="mt-6">
-          <SectionHeading
-            as="h1"
-            eyebrow="Remedial Classes"
-            title="Remedial classes built around one student's actual gaps."
-            description="Not every struggling topic needs a whole subject re-taught. Remedial One's remedial classes start with a learning gap assessment, then pair a student with a 1-to-1 mentor who teaches to the specific concept that needs it — online, from anywhere."
-          />
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button href="/mentors" variant="primary-lime" size="lg">
-              Find a Remedial Mentor
-            </Button>
-            <Button href="/learning-gap-assessment" variant="secondary-outline" size="lg">
-              See How Assessment Works
-            </Button>
-          </div>
-        </div>
+      {/* AEO: the hero answers "what are remedial classes?" directly before any
+          pitch, then offers the inline form so a parent can act without leaving. */}
+      <MoneyPageHero
+        breadcrumbs={[{ name: "Home", path: "/" }, { name: "Remedial Classes", path: "/remedial-classes" }]}
+        h1="Remedial Classes Built Around One Student's Actual Gaps"
+        usp="Remedial classes are targeted lessons that help a student catch up on the specific concepts they missed or never fully understood — instead of re-teaching a whole subject."
+        intro="At Remedial One they start with a topic-level learning-gap assessment. A 1-to-1 mentor then works through the exact concepts the assessment flags, in the order they build on each other, online and at the student's pace."
+        highlights={[
+          "For students who are falling behind, have weak foundations, or missed part of the syllabus",
+          "Starts with an assessment, so time goes to the gaps that are actually there",
+          "One mentor, one student — never a batch",
+        ]}
+        form={{
+          pageFamily: "remedial",
+          need: "remedial help catching up",
+          heading: "Free learning-gap assessment",
+          subheading: "Tell us the class and subject your child is struggling with. A counsellor will WhatsApp you to set up the assessment.",
+        }}
+      />
+
+      <AnswerBlock question={remedialDepth.answer.question} answer={remedialDepth.answer.answer} />
+
+      <Section>
+        <FlowDiagram title={remedialDepth.cycle.title} caption={remedialDepth.cycle.caption} steps={remedialDepth.cycle.steps} />
       </Section>
 
       <Section tone="surface">
@@ -218,6 +241,41 @@ export default function RemedialClassesPage() {
       </Section>
 
       <Section>
+        <ComparisonTable
+          title={remedialDepth.comparison.title}
+          columns={remedialDepth.comparison.columns}
+          rows={remedialDepth.comparison.rows}
+          caption={remedialDepth.comparison.caption}
+        />
+      </Section>
+
+      <Section tone="surface">
+        <SectionHeading eyebrow="By subject" title={remedialDepth.bySubject.heading} description={remedialDepth.bySubject.intro} />
+        <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {remedialDepth.bySubject.items.map((item) => (
+            <li key={item.subject} className="flex flex-col gap-2 rounded-2xl border border-border bg-white p-5">
+              <h3 className="text-base font-semibold text-ink">{item.subject}</h3>
+              <p className="text-sm leading-relaxed text-muted">{item.gap}</p>
+              <Link href={item.href} className="mt-auto pt-1 text-sm font-semibold text-ink underline underline-offset-4">
+                {item.subject} tuition, 1-to-1
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section>
+        <SectionHeading eyebrow="Prioritising" title={remedialDepth.priorities.heading} description={remedialDepth.priorities.intro} />
+        <div className="mt-10 grid gap-6 lg:grid-cols-2">
+          {priorityCharts.map((c) => (
+            <WeightageChart key={`${c.subject}-${c.classN}`} entry={c} />
+          ))}
+        </div>
+      </Section>
+
+      <GuideProse eyebrow="Catching up" heading={remedialDepth.catchUp.heading} paragraphs={remedialDepth.catchUp.paragraphs} />
+
+      <Section>
         <SectionHeading
           eyebrow="Who It's For"
           title="Remedial teaching across classes 5–12 and every core subject."
@@ -243,10 +301,14 @@ export default function RemedialClassesPage() {
         </div>
       </Section>
 
+      <Section>
+        <RelatedLinks title="Related pages" links={remedialDepth.related} />
+      </Section>
+
       <Section tone="surface">
         <SectionHeading eyebrow="FAQ" title="Questions about remedial classes" />
         <div className="mt-8 max-w-3xl">
-          <FaqAccordion faqs={[...remedialFaqs, ...generalFaqs.slice(0, 2)]} />
+          <FaqAccordion faqs={faqs} />
         </div>
       </Section>
 
@@ -257,8 +319,8 @@ export default function RemedialClassesPage() {
             Find the gap. Close the gap. One mentor at a time.
           </h2>
           <div className="flex flex-wrap justify-center gap-3">
-            <Button href="/mentors" variant="primary-lime" size="lg">
-              Find a Mentor
+            <Button href="#lead-form" variant="primary-lime" size="lg">
+              Get a Free Gap Assessment
             </Button>
             <Button
               href="/book-counselling"

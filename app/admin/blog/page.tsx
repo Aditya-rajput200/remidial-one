@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useApi } from "@/lib/client/apiCache";
 import { Newspaper, Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -19,25 +20,16 @@ type PostRow = {
 };
 
 export default function AdminBlogPage() {
-  const [posts, setPosts] = useState<PostRow[] | null>(null);
+  const { data, mutate } = useApi<{ posts?: PostRow[] }>("/api/admin/blog");
+  const posts = data ? (data.posts ?? []) : null;
   const [deletingId, setDeletingId] = useState<string | null>(null);
-
-  function loadPosts() {
-    fetch("/api/admin/blog")
-      .then((res) => res.json())
-      .then((body) => setPosts(body.posts ?? []));
-  }
-
-  useEffect(() => {
-    loadPosts();
-  }, []);
 
   async function handleDelete(id: string) {
     if (!confirm("Delete this post? This can't be undone.")) return;
     setDeletingId(id);
     const res = await fetch(`/api/admin/blog/${id}`, { method: "DELETE" });
     setDeletingId(null);
-    if (res.ok) setPosts((prev) => prev?.filter((p) => p.id !== id) ?? null);
+    if (res.ok) mutate((prev) => (prev ? { ...prev, posts: (prev.posts ?? []).filter((p) => p.id !== id) } : prev));
   }
 
   return (

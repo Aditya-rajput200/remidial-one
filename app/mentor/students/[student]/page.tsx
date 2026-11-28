@@ -5,6 +5,7 @@ import { UserRound, MessageSquare } from "lucide-react";
 import { useMentorData } from "@/lib/data/useMentorData";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { SessionCard } from "@/components/dashboard/SessionCard";
+import { ProgressReportView } from "@/components/dashboard/ProgressReportView";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -12,7 +13,7 @@ import { SkeletonSessionList } from "@/components/dashboard/DashboardSkeletons";
 
 export default function MentorStudentDetailPage(props: PageProps<"/mentor/students/[student]">) {
   const { student: studentId } = use(props.params);
-  const { data, updateSessionStatus, rescheduleSession } = useMentorData();
+  const { data } = useMentorData();
 
   if (!data) {
     return (
@@ -21,14 +22,16 @@ export default function MentorStudentDetailPage(props: PageProps<"/mentor/studen
           <Skeleton className="h-8 w-48" />
         </div>
         <div className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold text-ink">Session history</h2>
+          <h2 className="text-lg font-semibold text-ink">Class history</h2>
           <SkeletonSessionList count={2} />
         </div>
       </div>
     );
   }
 
-  const history = data.sessions.filter((s) => s.counterpartId === studentId);
+  const history = data.sessions
+    .filter((s) => s.counterpartId === studentId)
+    .sort((a, b) => b.date.localeCompare(a.date));
   const studentName = history[0]?.counterpartName ?? "Student";
 
   return (
@@ -43,24 +46,24 @@ export default function MentorStudentDetailPage(props: PageProps<"/mentor/studen
         }
       />
 
-      <div className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold text-ink">Session history</h2>
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold text-ink">Progress report</h2>
+        {/* Scoped server-side to the subjects this teacher teaches. */}
+        <ProgressReportView studentId={studentId} classLinkBase="/mentor/classes" />
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold text-ink">Class history</h2>
         {history.length > 0 ? (
           <div className="flex flex-col gap-4">
             {history.map((s) => (
-              <SessionCard
-                key={s.id}
-                session={s}
-                onReschedule={rescheduleSession}
-                onCancel={(id) => updateSessionStatus(id, "cancelled")}
-                onMarkComplete={(id) => updateSessionStatus(id, "completed")}
-              />
+              <SessionCard key={s.id} session={s} viewer="mentor" timezone={data.timezone} />
             ))}
           </div>
         ) : (
-          <EmptyState icon={UserRound} title="No sessions yet" description="No sessions recorded with this student yet." />
+          <EmptyState icon={UserRound} title="No classes yet" description="No classes recorded with this student yet." />
         )}
-      </div>
+      </section>
     </div>
   );
 }

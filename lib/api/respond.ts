@@ -4,6 +4,8 @@ import { UnauthenticatedError, ForbiddenError } from "@/lib/auth/errors";
 import { RateLimitedError } from "@/lib/security/rate-limit";
 import { StructureLockedError } from "@/lib/assessment/lifecycle";
 import { AttemptStateError } from "@/lib/assessment/errors";
+import { OnboardingConflictError, OnboardingValidationError } from "@/lib/students/errors";
+import { SchedulingConflictError, SchedulingValidationError } from "@/lib/classes/errors";
 
 /**
  * Converts a thrown error from a route handler into a safe JSON response.
@@ -29,6 +31,16 @@ export function errorResponse(error: unknown): NextResponse {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
   if (error instanceof AttemptStateError) {
+    return NextResponse.json({ error: error.message }, { status: error.status });
+  }
+  // Onboarding errors carry a message written for the counsellor on screen
+  // (which teacher, which email clashes) — safe and necessary to surface.
+  if (error instanceof OnboardingConflictError || error instanceof OnboardingValidationError) {
+    return NextResponse.json({ error: error.message }, { status: error.status });
+  }
+  // Scheduling messages name the clashing dates and people, which is the
+  // whole point of them — the counsellor has to know what to move.
+  if (error instanceof SchedulingConflictError || error instanceof SchedulingValidationError) {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
 

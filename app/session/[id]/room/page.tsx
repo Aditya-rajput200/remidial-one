@@ -5,7 +5,7 @@ import { use, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
-import { Info, PencilRuler, ShieldCheck, X } from "lucide-react";
+import { EyeOff, Info, PencilRuler, ShieldCheck, X } from "lucide-react";
 import clsx from "clsx";
 import { useSession } from "@/lib/auth/SessionProvider";
 import { Logo } from "@/components/layout/Logo";
@@ -33,6 +33,8 @@ type TokenResponse = {
   token: string;
   serverUrl: string;
   isModerator: boolean;
+  /** How an admin entered: listed as a moderator, or as an invisible observer. Null for the student and teacher. */
+  moderatorMode: "visible" | "hidden" | null;
 };
 
 // Fire-and-forget: a missed attendance beat shouldn't block leaving the
@@ -48,6 +50,10 @@ function recordAttendance(bookingId: string, action: "join" | "leave") {
 
 export default function SessionRoomPage(props: PageProps<"/session/[id]/room">) {
   const { id } = use(props.params);
+  // Admins choose how to enter from the calendar or class page
+  // (?mode=visible | ?mode=hidden). Ignored server-side for the student and teacher.
+  const search = use(props.searchParams);
+  const requestedMode = (Array.isArray(search.mode) ? search.mode[0] : search.mode) === "hidden" ? "hidden" : "visible";
   const router = useRouter();
   const { session, ready } = useSession();
 
@@ -99,7 +105,11 @@ export default function SessionRoomPage(props: PageProps<"/session/[id]/room">) 
       if (cancelled) return;
       setBooking(bookingBody.booking);
 
-      const tokenRes = await fetch(`/api/bookings/${id}/video-token`, { method: "POST" });
+      const tokenRes = await fetch(`/api/bookings/${id}/video-token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: requestedMode }),
+      });
       const tokenBody = await tokenRes.json().catch(() => ({}));
       if (cancelled) return;
       if (!tokenRes.ok) {
@@ -112,11 +122,15 @@ export default function SessionRoomPage(props: PageProps<"/session/[id]/room">) 
     return () => {
       cancelled = true;
     };
-  }, [ready, session, id]);
+  }, [ready, session, id, requestedMode]);
 
   if (!ready || !session) return null;
 
-  const dashboardHref = session.role === "mentor" ? "/mentor/sessions" : "/student/sessions";
+  const dashboardHref =
+    session.role === "mentor" ? "/mentor/sessions" : session.role === "student" ? "/student/sessions" : "/admin/calendar";
+  // An invisible observer must not open anything the others can see — the
+  // whiteboard connection would show up there — so it's video-only.
+  const isHiddenObserver = videoAuth?.moderatorMode === "hidden";
 
   if (booking === null) {
     return (
@@ -150,16 +164,21 @@ export default function SessionRoomPage(props: PageProps<"/session/[id]/room">) 
             <span className="text-sm font-medium">
               {booking.subject.name} with {counterpartName}
             </span>
-            {videoAuth?.isModerator ? (
+            {isHiddenObserver ? (
+              <Badge tone="outline-dark" className="gap-1">
+                <EyeOff className="h-3 w-3" aria-hidden />
+                Observing invisibly
+              </Badge>
+            ) : videoAuth?.isModerator ? (
               <Badge tone="outline-dark" className="gap-1">
                 <ShieldCheck className="h-3 w-3" aria-hidden />
-                Observing
+                Moderator · visible
               </Badge>
             ) : null}
           </div>
         ) : null}
         <div className="flex items-center gap-3">
-          {booking && !error ? (
+          {booking && !error && !isHiddenObserver ? (
             <button
               type="button"
               onClick={() => setBoardActive((active) => !active)}
@@ -217,6 +236,8 @@ export default function SessionRoomPage(props: PageProps<"/session/[id]/room">) 
               <LiveKitRoom
                 token={videoAuth.token}
                 serverUrl={videoAuth.serverUrl}
+                // Moderators of either kind arrive with camera and mic off; a
+                // visible one can switch them on from the controls.
                 audio={!videoAuth.isModerator}
                 video={!videoAuth.isModerator}
                 connect
@@ -228,15 +249,17 @@ export default function SessionRoomPage(props: PageProps<"/session/[id]/room">) 
                   router.push(dashboardHref);
                 }}
               >
-                <VideoStage compact={isBoardActive} />
+                <VideoStage compact={isBoardActive} observer={isHiddenObserver} />
                 <RoomAudioRenderer />
                 <SessionSoundCues />
               </LiveKitRoom>
             </div>
 
-            <div className={isBoardActive ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
-              <WhiteboardPanel bookingId={id} active={isBoardActive} />
-            </div>
+            {isHiddenObserver ? null : (
+              <div className={isBoardActive ? "flex min-h-0 flex-1 flex-col" : "hidden"}>
+                <WhiteboardPanel bookingId={id} active={isBoardActive} />
+              </div>
+            )}
 
             {!isBoardActive && peerBoardOpenEvent && (
               <div className="pointer-events-none absolute inset-x-0 top-4 z-40 flex justify-center">

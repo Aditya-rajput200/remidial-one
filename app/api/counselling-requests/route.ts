@@ -11,6 +11,7 @@ import { counsellingRequestNotificationEmail, counsellingRequestConfirmationEmai
 import { appUrl } from "@/lib/email/app-url";
 import { SITE_EMAIL } from "@/lib/seo";
 import { forwardLeadToCrm } from "@/lib/integrations/crmWebhook";
+import { toCrmAttribution, describeAttribution } from "@/lib/leads/attribution";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { LeadStatus } from "@/lib/generated/prisma/enums";
 
@@ -65,9 +66,15 @@ export async function POST(request: NextRequest) {
         email: body.email,
         phone: body.phone,
         className: body.classBand,
-        learningRequirements: [body.focusArea, body.message].filter(Boolean).join(" — ") || undefined,
+        learningRequirements:
+          [body.focusArea, body.message, body.attribution ? `Attribution: ${describeAttribution(body.attribution)}` : null]
+            .filter(Boolean)
+            .join(" — ") || undefined,
         preferredContactTime: body.preferredTime,
-        source: "book-counselling",
+        ...toCrmAttribution(body.attribution, "book-counselling"),
+        // The CRM keys its CounsellingBooking creation on source/formName ===
+        // "book-counselling" — formName above carries that, so `source` is free
+        // to hold the attribution trail.
         submittedAt: created.createdAt.toISOString(),
       }),
     ]);

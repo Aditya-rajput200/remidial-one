@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import { toClientSession, type ApiRole, type Session } from "@/lib/auth/session";
+import { clearApiCache } from "@/lib/client/apiCache";
 
 type SignupInput = { name: string; email: string; password: string; role: "student" | "mentor" | "parent" };
 type LoginInput = { email: string; password: string };
@@ -49,7 +49,6 @@ export function SessionProvider({
 }) {
   const [session, setSession] = useState<Session | null>(initialSession ?? null);
   const [ready, setReady] = useState(initialSession !== undefined);
-  const router = useRouter();
 
   useEffect(() => {
     if (initialSession !== undefined) return;
@@ -75,7 +74,10 @@ export function SessionProvider({
       body: JSON.stringify({ ...input, role: CLIENT_TO_API_ROLE[input.role] }),
     });
     const result = await parseAuthResponse(response);
-    if (result.ok) setSession(result.session);
+    if (result.ok) {
+      clearApiCache();
+      setSession(result.session);
+    }
     return result;
   }, []);
 
@@ -86,17 +88,25 @@ export function SessionProvider({
       body: JSON.stringify(input),
     });
     const result = await parseAuthResponse(response);
-    if (result.ok) setSession(result.session);
+    if (result.ok) {
+      // Client caches are keyed by URL, not user — never let a previous
+      // account's cached data render for the new one.
+      clearApiCache();
+      setSession(result.session);
+    }
     return result;
   }, []);
 
   const logout = useCallback(async () => {
     await fetch("/api/auth/logout", { method: "POST" });
+    clearApiCache();
     setSession(null);
-    // replace, not push — logging out shouldn't leave the now-unauthorized
-    // dashboard page one "back" tap away.
-    router.replace("/login");
-  }, [router]);
+    // A full (not client-side) navigation: it drops the Next.js router cache
+    // and every in-memory client cache, so nothing from this account can be
+    // reused by whoever signs in next on this device. `replace` keeps the
+    // now-unauthorized dashboard out of the back stack.
+    window.location.replace("/login");
+  }, []);
 
   const refreshSession = useCallback(async () => {
     const response = await fetch("/api/auth/me");

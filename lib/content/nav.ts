@@ -109,7 +109,7 @@ export const megaNav: MegaNavItem[] = [
             { label: "Computer Science", href: "/online-tuition/computer-science" },
             { label: "Social Science", href: "/online-tuition/social-science" },
           ],
-          seeAll: { label: "All subjects", href: "/subjects" },
+          seeAll: { label: "All subjects", href: "/online-tuition/all-classes-and-subjects" },
         },
         {
           heading: "Skills",
@@ -199,7 +199,7 @@ export const footerNav: { heading: string; links: NavLink[] }[] = [
       { label: "Personalized Learning", href: "/personalized-learning", icon: Target },
       { label: "Remedial Classes", href: "/remedial-classes", icon: BookOpen },
       { label: "Learning Gap Assessment", href: "/learning-gap-assessment", icon: ClipboardCheck },
-      { label: "Subjects", href: "/subjects", icon: BookOpen },
+      { label: "Subjects", href: "/online-tuition/all-classes-and-subjects", icon: BookOpen },
       { label: "Classes", href: "/classes", icon: Layers },
       { label: "Skills", href: "/skills", icon: Sparkles },
       { label: "Knowledge & Values", href: "/knowledge", icon: Compass },

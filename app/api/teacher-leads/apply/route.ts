@@ -9,6 +9,7 @@ import { teacherLeadNotificationEmail } from "@/lib/email/templates";
 import { notifyPermissionHolders } from "@/lib/notifications/create";
 import { appUrl } from "@/lib/email/app-url";
 import { SITE_EMAIL } from "@/lib/seo";
+import { describeAttribution } from "@/lib/leads/attribution";
 
 // Public endpoint — the "Become a Mentor" application form
 // (app/(marketing)/become-a-mentor) is unauthenticated by design, so it's
@@ -38,10 +39,15 @@ export async function POST(request: NextRequest) {
         whatsapp: body.whatsapp,
         city: body.city,
         state: body.state,
-        source: "website",
+        // "website · <first-touch channel>" so mentor-acquisition reporting can
+        // tell organic job-page traffic from direct/referral applicants.
+        source: body.attribution?.firstSource ? `website · ${body.attribution.firstSource}` : "website",
         interestedSubjects: body.interestedSubjects,
         interestedGrades: body.interestedGrades,
-        message: body.message,
+        message:
+          [body.message, body.attribution ? `[Attribution: ${describeAttribution(body.attribution)}]` : null]
+            .filter(Boolean)
+            .join("\n\n") || undefined,
       },
     });
 

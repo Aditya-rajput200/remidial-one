@@ -1,0 +1,60 @@
+import "server-only";
+import { prisma } from "@/lib/db/prisma";
+import { SITE_URL } from "@/lib/seo";
+import { sitemapEntries, type SitemapGroup } from "@/lib/seo/inventory";
+import { isRedirectedPath } from "@/lib/seo/redirects";
+
+// Split sitemaps, one per page family, behind a sitemap index at /sitemap.xml.
+// Splitting matters for the plan's batch-publishing gate: Search Console
+// reports "submitted vs indexed" per sitemap file, so each family's indexing
+// rate can be read directly before the next batch is launched.
+
+export type SitemapFile = SitemapGroup | "blog";
+
+export const SITEMAP_FILES: SitemapFile[] = ["pages", "tuition", "learn", "skills", "mentors", "blog"];
+
+export type SitemapUrl = { loc: string; lastmod: string; priority?: number };
+
+export async function sitemapUrls(file: SitemapFile): Promise<SitemapUrl[]> {
+  if (file === "blog") {
+    const posts = await prisma.blogPost.findMany({
+      where: { status: "PUBLISHED" },
+      select: { slug: true, updatedAt: true },
+      orderBy: { updatedAt: "desc" },
+    });
+    return posts
+      .filter((p) => !isRedirectedPath(`/blog/${p.slug}`))
+      .map((p) => ({ loc: `${SITE_URL}/blog/${p.slug}`, lastmod: p.updatedAt.toISOString().slice(0, 10), priority: 0.5 }));
+  }
+  return sitemapEntries(file).map((p) => ({
+    loc: `${SITE_URL}${p.path === "/" ? "" : p.path}`,
+    lastmod: p.lastModified,
+    priority: p.sitemapPriority,
+  }));
+}
+
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+export function renderUrlset(urls: SitemapUrl[]): string {
+  const body = urls
+    .map(
+      (u) =>
+        `<url><loc>${esc(u.loc)}</loc><lastmod>${u.lastmod}</lastmod>${
+          u.priority !== undefined ? `<priority>${u.priority.toFixed(1)}</priority>` : ""
+        }</url>`,
+    )
+    .join("");
+  return `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</urlset>`;
+}
+
+export function renderIndex(files: { file: SitemapFile; lastmod: string }[]): string {
+  const body = files
+    .map((f) => `<sitemap><loc>${SITE_URL}/sitemaps/${f.file}.xml</loc><lastmod>${f.lastmod}</lastmod></sitemap>`)
+    .join("");
+  return `<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${body}</sitemapindex>`;
+}
+
+export const XML_HEADERS = {
+  "Content-Type": "application/xml; charset=utf-8",
+  "Cache-Control": "public, max-age=0, s-maxage=3600, stale-while-revalidate=86400",
+};

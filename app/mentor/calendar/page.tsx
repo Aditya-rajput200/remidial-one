@@ -14,13 +14,13 @@ function sameDay(a: Date, b: Date) {
 }
 
 export default function MentorCalendarPage() {
-  const { data, updateSessionStatus, rescheduleSession } = useMentorData();
+  const { data } = useMentorData();
   const [selectedDate, setSelectedDate] = useState(new Date());
 
   if (!data) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Calendar" description="Your sessions and availability at a glance." />
+        <PageHeader title="Calendar" description="Your classes and availability at a glance." />
         <SkeletonCalendar />
       </div>
     );
@@ -30,7 +30,7 @@ export default function MentorCalendarPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Calendar" description="Your sessions and availability at a glance." />
+      <PageHeader title="Calendar" description="Your classes and availability at a glance." />
 
       <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
         <Calendar sessions={data.sessions} selectedDate={selectedDate} onSelectDate={setSelectedDate} />
@@ -42,17 +42,11 @@ export default function MentorCalendarPage() {
           {daySessions.length > 0 ? (
             <div className="flex flex-col gap-4">
               {daySessions.map((session) => (
-                <SessionCard
-                  key={session.id}
-                  session={session}
-                  onReschedule={rescheduleSession}
-                  onCancel={(id) => updateSessionStatus(id, "cancelled")}
-                  onMarkComplete={(id) => updateSessionStatus(id, "completed")}
-                />
+                <SessionCard key={session.id} session={session} viewer="mentor" timezone={data.timezone} />
               ))}
             </div>
           ) : (
-            <EmptyState icon={CalendarClock} title="No sessions on this day" description="Pick another date to see scheduled sessions." />
+            <EmptyState icon={CalendarClock} title="No classes on this day" description="Pick another date to see scheduled classes." />
           )}
         </div>
       </div>

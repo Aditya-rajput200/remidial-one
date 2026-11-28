@@ -15,11 +15,24 @@ import { errorResponse } from "@/lib/api/respond";
 // server-to-server with a bearer service token — there is no user session to
 // check here, the CRM is a separate app/database. Idempotent by email: a
 // second call with the same email never creates a duplicate account.
+// Every field past name/email is optional, so the CRM's existing payload keeps
+// working unchanged. The CRM deliberately cannot assign a teacher or create
+// subject requirements: those are the counsellor's enrolled-truth decisions
+// (see lib/students/onboarding.ts). subjectsOfInterest stays what it always
+// was — the lead-stage wish list.
 const bodySchema = z.object({
   name: z.string().min(1),
   email: z.string().email(),
   grade: z.string().optional(),
   subjectsOfInterest: z.array(z.string()).optional(),
+  phone: z.string().trim().max(30).optional(),
+  whatsapp: z.string().trim().max(30).optional(),
+  board: z.string().trim().max(60).optional(),
+  school: z.string().trim().max(160).optional(),
+  city: z.string().trim().max(80).optional(),
+  curriculum: z.string().trim().max(80).optional(),
+  learningGoals: z.string().trim().max(2000).optional(),
+  preferredTime: z.string().trim().max(120).optional(),
 });
 
 export async function POST(request: NextRequest) {
@@ -28,13 +41,43 @@ export async function POST(request: NextRequest) {
     const body = bodySchema.parse(await request.json());
     const email = body.email.toLowerCase().trim();
 
-    const existing = await prisma.user.findUnique({ where: { email } });
+    const profileFields = {
+      grade: body.grade,
+      subjectsOfInterest: body.subjectsOfInterest ?? [],
+      phone: body.phone,
+      whatsapp: body.whatsapp,
+      board: body.board,
+      school: body.school,
+      city: body.city,
+      curriculum: body.curriculum,
+      learningGoals: body.learningGoals,
+      preferredTime: body.preferredTime,
+    };
+
+    const existing = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true, role: true, studentProfile: { select: { id: true } } },
+    });
     if (existing) {
       if (existing.role !== "STUDENT") {
         return NextResponse.json(
           { error: "An account with this email already exists under a different role" },
           { status: 409 },
         );
+      }
+      // Still idempotent — never a second account for the same email — but a
+      // repeat call now refreshes the contact/academic detail the CRM has
+      // since collected, instead of discarding it. onboardedAt is untouched:
+      // only a counsellor completing onboarding sets that.
+      if (existing.studentProfile) {
+        await prisma.studentProfile.update({
+          where: { id: existing.studentProfile.id },
+          data: Object.fromEntries(
+            Object.entries(profileFields).filter(([key, value]) =>
+              key === "subjectsOfInterest" ? (value as string[]).length > 0 : value !== undefined,
+            ),
+          ),
+        });
       }
       return NextResponse.json({ userId: existing.id, created: false });
     }
@@ -47,12 +90,7 @@ export async function POST(request: NextRequest) {
         passwordHash,
         role: "STUDENT",
         status: "PENDING_VERIFICATION",
-        studentProfile: {
-          create: {
-            grade: body.grade,
-            subjectsOfInterest: body.subjectsOfInterest ?? [],
-          },
-        },
+        studentProfile: { create: profileFields },
       },
     });
 

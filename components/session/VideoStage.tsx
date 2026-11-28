@@ -73,7 +73,11 @@ function ParticipantTileWithAvatar({ trackRef: trackRefProp, compact }: TileProp
   );
 }
 
-type Props = { compact?: boolean };
+type Props = {
+  compact?: boolean;
+  /** An invisible observer can't publish anything, so the mic/camera/share controls would only fail. */
+  observer?: boolean;
+};
 
 /** Identifies a track for React keys — participant + source is unique across
  * the two sources this component queries, without pulling in
@@ -91,7 +95,7 @@ function trackKey(trackRef: TrackReferenceOrPlaceholder): string {
  * for use as the floating PiP while the whiteboard is active (see
  * app/session/[id]/room/page.tsx) — full mode is the default main view.
  */
-export function VideoStage({ compact = false }: Props) {
+export function VideoStage({ compact = false, observer = false }: Props) {
   const tracks = useTracks([
     { source: Track.Source.Camera, withPlaceholder: true },
     { source: Track.Source.ScreenShare, withPlaceholder: false },
@@ -148,7 +152,7 @@ export function VideoStage({ compact = false }: Props) {
           </GridLayout>
         </div>
       )}
-      {!compact && (
+      {!compact && !observer && (
         <div className="border-t border-white/10 bg-ink/95 px-2 py-1.5">
           <ControlBar
             variation="minimal"

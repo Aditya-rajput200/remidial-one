@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db/prisma";
 import { getCurrentUser } from "@/lib/auth/session.server";
@@ -8,17 +8,27 @@ import type { Session } from "@/lib/auth/session";
 import { SessionProvider } from "@/lib/auth/SessionProvider";
 import { DashboardGate } from "@/components/dashboard/DashboardGate";
 import { MentorOnboardingShell } from "@/components/dashboard/MentorOnboardingShell";
+import { DashboardShellSkeleton } from "@/components/dashboard/DashboardShellSkeleton";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// Resolves the session server-side (one DB query) so the dashboard renders
-// with a known session on first paint instead of the client fetching
-// /api/auth/me itself and blocking on a second round trip before the page's
-// own data hook can even start. See app/admin/layout.tsx for the same
-// pattern applied to /admin.
-export default async function MentorLayout({ children }: { children: ReactNode }) {
+// The layout itself does no I/O: the session + approval checks live in
+// <MentorGate> behind a Suspense boundary, so the dashboard frame streams to
+// the browser immediately instead of the whole response waiting on two DB
+// queries. Children only render after the gate passes.
+export default function MentorLayout({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<DashboardShellSkeleton />}>
+      <MentorGate>{children}</MentorGate>
+    </Suspense>
+  );
+}
+
+// Resolves the session server-side so the dashboard renders with a known
+// session on first paint instead of the client fetching /api/auth/me itself.
+async function MentorGate({ children }: { children: ReactNode }) {
   const user = await getCurrentUser();
   if (!user) redirect("/login?redirect=/mentor/dashboard");
   if (user.role !== "MENTOR") redirect("/");

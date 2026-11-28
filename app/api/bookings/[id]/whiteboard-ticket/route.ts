@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth/rbac";
 import { errorResponse } from "@/lib/api/respond";
 import { loadAccessibleWhiteboard } from "@/lib/whiteboard/access";
 import { mintWhiteboardTicket } from "@/lib/whiteboard/ticket";
+import { decideJoin } from "@/lib/classes/joinAccess";
 
 export async function POST(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -20,8 +21,14 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
     const { id } = await params;
     const { booking, whiteboard, isModerator, isMentor, permission } = await loadAccessibleWhiteboard(id, user);
 
-    if (booking.status === "CANCELLED") {
-      return NextResponse.json({ error: "This session was cancelled" }, { status: 400 });
+    // Same gate as the video token: the board belongs to the live class, so
+    // it opens and closes with the class's join window.
+    const decision = decideJoin(booking);
+    if (!decision.ok) {
+      return NextResponse.json(
+        { error: decision.error, code: decision.code, opensAt: decision.opensAt },
+        { status: decision.status },
+      );
     }
 
     const ticket = await mintWhiteboardTicket({

@@ -6,7 +6,6 @@ import { ForbiddenError } from "@/lib/auth/errors";
 import { errorResponse } from "@/lib/api/respond";
 import { recordAuditLog } from "@/lib/audit/log";
 import { loadAccessibleBooking } from "@/lib/bookings/access";
-import { Prisma } from "@/lib/generated/prisma/client";
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -48,12 +47,12 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   }
 }
 
+// Participants (the assigned student and teacher) can annotate a class, mark
+// it complete, and score it — but they cannot move or cancel it. Scheduling
+// is a counsellor/admin responsibility under the counsellor-gated model (see
+// docs/enhancement-audit-and-plan.md §5.4); those actions live on
+// app/api/admin/bookings/[id] and, from Phase 5, app/api/classes/[id].
 const patchSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("cancel"), reason: z.string().trim().max(500).optional() }),
-  z.object({
-    action: z.literal("reschedule"),
-    scheduledAt: z.coerce.date().refine((d) => d.getTime() > Date.now(), { message: "scheduledAt must be in the future" }),
-  }),
   z.object({ action: z.literal("complete") }),
   z.object({ action: z.literal("notes"), notes: z.string().trim().max(2000) }),
   z.object({ action: z.literal("rate"), rating: z.number().int().min(1).max(10), note: z.string().trim().max(500).optional() }),
@@ -112,52 +111,19 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       return NextResponse.json({ error: `Cannot modify a ${booking.status.toLowerCase()} booking` }, { status: 400 });
     }
 
-    if (body.action === "cancel") {
-      const updated = await prisma.booking.update({
-        where: { id },
-        data: { status: "CANCELLED", cancelledById: user.id, cancelReason: body.reason },
-      });
-      await recordAuditLog({
-        actorId: user.id,
-        action: "BOOKING_CANCELLED",
-        resourceType: "Booking",
-        resourceId: id,
-        metadata: { reason: body.reason },
-      });
-      return NextResponse.json({ booking: { id: updated.id, status: updated.status } });
+    // complete
+    if (booking.mentor.userId !== user.id) {
+      throw new ForbiddenError("Only the assigned teacher can mark a class complete");
     }
-
-    if (body.action === "complete") {
-      if (booking.mentor.userId !== user.id) {
-        throw new ForbiddenError("Only the assigned mentor can mark a session complete");
-      }
-      const updated = await prisma.booking.update({ where: { id }, data: { status: "COMPLETED" } });
-      await recordAuditLog({
-        actorId: user.id,
-        action: "BOOKING_COMPLETED",
-        resourceType: "Booking",
-        resourceId: id,
-      });
-      return NextResponse.json({ booking: { id: updated.id, status: updated.status } });
-    }
-
-    // reschedule
-    const updated = await prisma.booking.update({
-      where: { id },
-      data: { scheduledAt: body.scheduledAt, status: "CONFIRMED" },
-    });
+    const updated = await prisma.booking.update({ where: { id }, data: { status: "COMPLETED" } });
     await recordAuditLog({
       actorId: user.id,
-      action: "BOOKING_RESCHEDULED",
+      action: "BOOKING_COMPLETED",
       resourceType: "Booking",
       resourceId: id,
-      metadata: { scheduledAt: body.scheduledAt.toISOString() },
     });
-    return NextResponse.json({ booking: { id: updated.id, status: updated.status, scheduledAt: updated.scheduledAt } });
+    return NextResponse.json({ booking: { id: updated.id, status: updated.status } });
   } catch (error) {
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return NextResponse.json({ error: "This time slot was just booked. Please choose another time." }, { status: 409 });
-    }
     return errorResponse(error);
   }
 }

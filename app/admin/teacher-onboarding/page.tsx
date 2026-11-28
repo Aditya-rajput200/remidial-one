@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
+import { useApi, useDebouncedValue } from "@/lib/client/apiCache";
 import Link from "next/link";
 import { Workflow, Search } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
@@ -32,26 +33,20 @@ function statusTone(s: string): "lime" | "ink" | "outline" {
 }
 
 export default function AdminTeacherOnboardingPage() {
-  const [rows, setRows] = useState<Row[] | null>(null);
   const [q, setQ] = useState("");
   const [stage, setStage] = useState("");
   const [status, setStatus] = useState("");
   const [includeApproved, setIncludeApproved] = useState(false);
 
-  const load = useCallback(() => {
-    const params = new URLSearchParams();
-    if (q) params.set("q", q);
-    if (stage) params.set("stage", stage);
-    if (status) params.set("status", status);
-    if (includeApproved) params.set("includeApproved", "1");
-    fetch(`/api/teacher-onboarding?${params}`)
-      .then((r) => r.json())
-      .then((b) => setRows(b.applicants ?? []));
-  }, [q, stage, status, includeApproved]);
+  const debouncedQ = useDebouncedValue(q);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  const params = new URLSearchParams();
+  if (debouncedQ) params.set("q", debouncedQ);
+  if (stage) params.set("stage", stage);
+  if (status) params.set("status", status);
+  if (includeApproved) params.set("includeApproved", "1");
+  const { data } = useApi<{ applicants?: Row[] }>(`/api/teacher-onboarding?${params}`, { keepPreviousData: true });
+  const rows = data ? (data.applicants ?? []) : null;
 
   return (
     <div className="flex flex-col gap-6">

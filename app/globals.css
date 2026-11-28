@@ -332,3 +332,15 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Money-page mobile sticky CTA (components/leads/StickyLeadBar). While mounted
+   it sets body[data-sticky-bar]: pad the page so the bar never covers the
+   footer, and hide the generic floating WhatsApp button the bar replaces. */
+@media (max-width: 639px) {
+  body[data-sticky-bar] {
+    padding-bottom: 76px;
+  }
+  body[data-sticky-bar] [data-floating-contact] {
+    display: none;
+  }
+}

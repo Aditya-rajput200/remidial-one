@@ -1,195 +1,173 @@
 import Link from "next/link";
-import { Check, MapPin } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
-import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { FaqAccordion } from "@/components/ui/FaqAccordion";
-import { StepsList } from "@/components/ui/StepsList";
-import { TransformationCompare } from "@/components/ui/TransformationCompare";
 import { JsonLd } from "@/components/ui/JsonLd";
-import { serviceJsonLd, courseJsonLd, faqJsonLd } from "@/lib/seo";
+import { servicePageGraph, SITE_URL } from "@/lib/seo";
 import { serviceSubjects, serviceGrades, serviceBoards } from "@/lib/content/onlineTuition";
 import type { CityPage } from "@/lib/content/cities";
-
-const HOW_IT_WORKS_STEPS = [
-  {
-    title: "Share your requirement",
-    description: "Tell us the subject, class and board — CBSE, ICSE, IGCSE, IB or State.",
-  },
-  {
-    title: "Take a free assessment",
-    description: "A topic-level learning-gap assessment shows exactly where the student stands.",
-  },
-  {
-    title: "Get matched with a mentor",
-    description: "One mentor, chosen for the subject and the student — not the nearest available tutor.",
-  },
-  {
-    title: "Learn 1-to-1, paced to you",
-    description: "Sessions target the gaps the assessment found, at the student's own pace.",
-  },
-];
+import { cityDepth } from "@/lib/content/depth";
+import { PAGE_LASTMOD } from "@/lib/seo/inventory";
+import { MoneyPageHero, TUITION_HIGHLIGHTS } from "@/components/leads/MoneyPageHero";
+import { AnswerBlock, GapChecklist, GuideProse, RelatedLinks, mergeFaqs } from "@/components/content/DepthSections";
+import { FactSheet, FlowDiagram } from "@/components/content/Charts";
 
 export function CityTuitionPage({ city }: { city: CityPage }) {
   const path = `/online-tuition/${city.slug}`;
+  const local = cityDepth[city.slug];
+  // Keep only the city FAQs with city-specific answers; the generic ones are on /online-tuition.
+  const faqs = mergeFaqs(local?.faqs ?? [], local ? city.faqs.slice(2) : city.faqs);
 
   return (
     <>
       <JsonLd
-        data={serviceJsonLd({
-          name: city.h1,
-          description: city.metaDescription,
+        data={servicePageGraph({
           path,
-          areaServed: city.name,
+          title: city.title,
+          description: city.metaDescription,
+          serviceName: city.h1,
+          serviceType: city.primaryKeyword,
+          dateModified: PAGE_LASTMOD.cities,
+          keywords: [city.primaryKeyword, ...(local?.keywords.secondary ?? [])],
+          about: [`Online tuition in ${city.name}`, ...(local ? [`School education in ${local.state}`] : [])],
+          image: `${SITE_URL}/og/tuition/${city.slug}`,
+          areaServed: { type: "City", name: city.name, state: local?.state },
+          educationalLevel: "Classes 5–12",
+          citations: local?.sources.map((s) => ({ name: s.label, url: s.url })),
+          faqs,
         })}
       />
-      <JsonLd data={courseJsonLd({ name: city.h1, description: city.metaDescription, path })} />
-      <JsonLd data={faqJsonLd(city.faqs)} />
 
-      <Section className="pb-10 pt-10 sm:pt-14">
-        <Breadcrumbs
-          items={[
-            { name: "Home", path: "/" },
-            { name: "Online Tuition", path: "/online-tuition" },
-            { name: city.name, path },
-          ]}
-        />
-        <div className="mt-6 flex max-w-2xl flex-col gap-5">
+      <MoneyPageHero
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Online Tuition", path: "/online-tuition" },
+          { name: city.name, path },
+        ]}
+        eyebrow={
           <Badge tone="lime" className="w-fit">
             <MapPin className="mr-1 inline h-3.5 w-3.5" aria-hidden />
             {city.name}
           </Badge>
-          <h1 className="text-4xl font-semibold tracking-tight text-ink sm:text-5xl">{city.h1}</h1>
-          <p className="text-lg font-medium text-ink">{city.usp}</p>
-          <p className="text-lg leading-relaxed text-muted">{city.intro}</p>
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Button href="/learning-gap-assessment" variant="primary-lime" size="lg">
-              Start a Free Assessment
-            </Button>
-            <Button href="/mentors" variant="secondary-outline" size="lg">
-              Find a Tutor
-            </Button>
-          </div>
-        </div>
-      </Section>
+        }
+        h1={city.h1}
+        usp={city.usp}
+        intro={city.intro}
+        highlights={TUITION_HIGHLIGHTS}
+        form={{
+          pageFamily: "tuition-city",
+          heading: `Free learning-gap assessment in ${city.name}`,
+          subheading: "Sessions are live online, so there's no travel. Tell us the class and subject and a counsellor will WhatsApp you.",
+        }}
+      />
+
+      {local ? (
+        <>
+          <AnswerBlock question={local.answer.question} answer={local.answer.answer} />
+
+          <Section id="local-education">
+            <SectionHeading
+              eyebrow={`School education in ${local.state}`}
+              title={`Boards, exams and entrance tests for ${city.name} students`}
+              description={`The facts that shape how tuition is planned for a ${city.name} student: which board, which exams, and what comes after Class 12.`}
+            />
+            <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+              <FactSheet
+                title={`${city.name} at a glance`}
+                facts={local.facts}
+                caption="Official board and exam-authority websites are the authority for current rules and dates."
+              />
+              <FlowDiagram
+                title={`The exam path for a ${city.name} student`}
+                caption="Class 10 board, Class 12 board, then the entrance exam for the student's chosen course."
+                steps={local.examPath.map((step, i) => ({
+                  title: step,
+                  description: ["Secondary board exam", "Senior-secondary board exam", "Entrance exams and admissions"][i] ?? "",
+                }))}
+                vertical
+              />
+            </div>
+            <div className="mt-8">
+              <p className="text-sm font-medium text-ink">Official sources:</p>
+              <ul className="mt-2 flex flex-wrap gap-x-5 gap-y-1.5 text-sm">
+                {local.sources.map((s) => (
+                  <li key={s.url}>
+                    <a href={s.url} target="_blank" rel="noopener noreferrer" className="text-muted underline underline-offset-2 hover:text-ink">
+                      {s.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </Section>
+
+          <Section tone="surface">
+            <GapChecklist eyebrow={`What ${city.name} students need`} heading={local.localGaps.heading} intro={local.localGaps.intro} items={local.localGaps.items} />
+          </Section>
+        </>
+      ) : null}
 
       {/* Subjects we cover */}
-      <Section tone="surface">
+      <Section>
         <SectionHeading eyebrow="Subjects we cover" title={`Subjects available for online tuition in ${city.name}`} />
-        <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 flex flex-wrap gap-3">
           {serviceSubjects.map((s) => (
-            <Link key={s.slug} href={`/online-tuition/${s.slug}`}>
-              <Card interactive className="h-full">
-                <h3 className="text-base font-semibold text-ink">{s.navLabel}</h3>
-                <p className="mt-2 text-sm text-muted">{s.usp}</p>
-              </Card>
-            </Link>
-          ))}
-        </div>
-      </Section>
-
-      {/* Boards + classes */}
-      <Section>
-        <SectionHeading eyebrow="Boards" title={`CBSE, ICSE and State Boards in ${city.name}`} />
-        <div className="mt-6 flex flex-wrap gap-3">
-          {serviceBoards.map((b) => (
-            <Button key={b.slug} href={`/online-tuition/${b.slug}`} variant="secondary-outline" size="md">
-              {b.navLabel}
+            <Button key={s.slug} href={`/online-tuition/${s.slug}`} variant="secondary-outline" size="md">
+              {s.navLabel}
             </Button>
           ))}
         </div>
-        <div className="mt-12">
-          <SectionHeading eyebrow="Classes" title="Classes we cover" />
-          <div className="mt-6 flex flex-wrap gap-3">
-            {serviceGrades.map((g) => (
-              <Button key={g.slug} href={`/online-tuition/${g.slug}`} variant="secondary-outline" size="md">
-                {g.navLabel}
-              </Button>
-            ))}
+        <div className="mt-12 grid gap-10 lg:grid-cols-2">
+          <div>
+            <h3 className="text-lg font-semibold text-ink">Boards</h3>
+            <div className="mt-4 flex flex-wrap gap-3">
+              {serviceBoards.map((b) => (
+                <Button key={b.slug} href={`/online-tuition/${b.slug}`} variant="secondary-outline" size="md">
+                  {b.navLabel}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <div>
+            <h3 className="text-lg font-semibold text-ink">Classes</h3>
+            <div className="mt-4 flex flex-wrap gap-3">
+              {serviceGrades.map((g) => (
+                <Button key={g.slug} href={`/online-tuition/${g.slug}`} variant="secondary-outline" size="md">
+                  {g.navLabel}
+                </Button>
+              ))}
+            </div>
           </div>
         </div>
       </Section>
 
-      {/* How it works */}
+      {local ? <GuideProse eyebrow={`For ${city.name} families`} heading={local.guide.heading} paragraphs={local.guide.paragraphs} /> : null}
+
       <Section tone="surface">
-        <SectionHeading eyebrow="How it works" title="How online tuition works" align="center" />
-        <div className="mt-10">
-          <StepsList steps={HOW_IT_WORKS_STEPS} />
-        </div>
+        <p className="max-w-3xl text-sm leading-relaxed text-muted sm:text-base">
+          Sessions are live and online, so they work the same anywhere in {city.name}, including {city.localities.join(", ")}.
+          For fees, which depend on class, board, subject and sessions per week, book a{" "}
+          <Link href="/book-counselling" className="font-medium text-ink underline underline-offset-2">
+            free counselling call
+          </Link>{" "}
+          for an exact quote.
+        </p>
       </Section>
 
-      {/* Why parents choose */}
-      <Section>
-        <SectionHeading eyebrow="Why parents choose us" title={`Why parents in ${city.name} choose online tuition`} />
-        <ul className="mt-8 grid gap-4 sm:grid-cols-2">
-          {city.whyChoose.map((item) => (
-            <li key={item} className="flex items-start gap-3 rounded-2xl border border-border bg-white p-5 text-sm text-ink sm:text-base">
-              <Check className="mt-0.5 h-4 w-4 shrink-0 text-lime-ink" aria-hidden />
-              {item}
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      {/* Online vs home tuition */}
-      <Section tone="surface">
-        <SectionHeading
-          eyebrow="Online vs home tuition"
-          title={`Online vs Home Tuition in ${city.name}`}
-          description="Both can work. Here's the practical difference."
-        />
-        <TransformationCompare
-          className="mt-12"
-          leftLabel={`Home Tuition in ${city.name}`}
-          rightLabel="Online with Remedial One"
-          traditional={city.homePoints}
-          remedial={city.onlinePoints}
-        />
-      </Section>
-
-      {/* Cost */}
-      <Section>
-        <SectionHeading eyebrow="Cost" title={`How much does online tuition cost in ${city.name}?`} />
-        <div className="mt-6 max-w-3xl">
-          <p className="text-base leading-relaxed text-muted sm:text-lg">{city.costInfo}</p>
-          <div className="mt-6">
-            <Button href="/book-counselling" variant="primary-black" size="lg">
-              Get a Free Quote
-            </Button>
-          </div>
-        </div>
-      </Section>
-
-      {/* How to choose */}
-      <Section tone="surface">
-        <SectionHeading eyebrow="How to choose" title="How to choose an online tutor" />
-        <ul className="mt-8 flex flex-col gap-3">
-          {city.howToChoose.map((item) => (
-            <li key={item} className="flex items-start gap-3 text-sm text-ink sm:text-base">
-              <Check className="mt-0.5 h-4 w-4 shrink-0 text-lime-ink" aria-hidden />
-              {item}
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      {/* Localities served */}
-      <Section>
-        <SectionHeading
-          eyebrow="Areas we serve"
-          title={`Online tuition across ${city.name}`}
-          description={`Online tuition works the same wherever a student is connected — including ${city.localities.join(", ")}, and anywhere else in or around ${city.name}.`}
-        />
-      </Section>
+      {local ? (
+        <Section>
+          <RelatedLinks title={`Related pages for ${city.name} students`} links={local.keywords.related} />
+        </Section>
+      ) : null}
 
       {/* FAQ */}
       <Section tone="surface">
         <SectionHeading eyebrow="FAQ" title={`Questions about online tuition in ${city.name}`} />
         <div className="mt-8 max-w-3xl">
-          <FaqAccordion faqs={city.faqs} />
+          <FaqAccordion faqs={faqs} />
         </div>
       </Section>
 
@@ -198,8 +176,8 @@ export function CityTuitionPage({ city }: { city: CityPage }) {
           <h2 className="max-w-xl text-3xl font-semibold tracking-tight text-white sm:text-4xl">
             Find the right online tutor in {city.name}.
           </h2>
-          <Button href="/mentors" variant="primary-lime" size="lg">
-            Find a Tutor
+          <Button href="#lead-form" variant="primary-lime" size="lg">
+            Get a Free Gap Assessment
           </Button>
         </div>
       </Section>

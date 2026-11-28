@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { invalidateApi, useApi } from "@/lib/client/apiCache";
 import { CalendarClock } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -29,21 +30,17 @@ const STATUS_TONE: Record<string, "lime" | "ink" | "outline"> = {
 
 export default function AdminBookingsPage() {
   const [status, setStatus] = useState("");
-  const [bookings, setBookings] = useState<BookingRow[] | null>(null);
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
-  function load() {
-    const params = new URLSearchParams();
-    if (status) params.set("status", status);
-    fetch(`/api/admin/bookings?${params.toString()}`)
-      .then((res) => res.json())
-      .then((body) => setBookings(body.bookings));
-  }
-
-  useEffect(load, [status]);
+  const params = new URLSearchParams();
+  if (status) params.set("status", status);
+  const { data } = useApi<{ bookings: BookingRow[] }>(`/api/admin/bookings?${params.toString()}`, {
+    keepPreviousData: true,
+  });
+  const bookings = data?.bookings ?? null;
 
   async function cancelBooking(id: string) {
     if (!reason.trim()) return;
@@ -62,7 +59,8 @@ export default function AdminBookingsPage() {
     }
     setCancellingId(null);
     setReason("");
-    load();
+    // Refresh every cached status filter, not just the one on screen.
+    invalidateApi("/api/admin/bookings");
   }
 
   return (

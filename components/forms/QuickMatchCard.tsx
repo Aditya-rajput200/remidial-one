@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight } from "lucide-react";
-import { subjects } from "@/lib/content/subjects";
+import { subjects, subjectPagePath } from "@/lib/content/subjects";
 import { classBands } from "@/lib/content/classes";
 import { FormField } from "@/components/ui/FormField";
 import { Select } from "@/components/ui/Select";
@@ -29,7 +29,7 @@ export function QuickMatchCard({ className }: { className?: string }) {
     const query = params.toString() ? `?${params.toString()}` : "";
 
     if (subject) {
-      router.push(`/subjects/${subject}${query}`);
+      router.push(`${subjectPagePath(subject)}${query}`);
     } else if (classBand) {
       router.push(`/classes/${classBand}${query}`);
     } else {

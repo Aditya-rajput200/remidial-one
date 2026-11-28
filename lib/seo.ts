@@ -36,6 +36,8 @@ type BuildMetadataInput = {
   // pages so social and AI parsers treat them as standalone articles rather
   // than the site itself; everything else stays "website".
   ogType?: "website" | "article";
+  /** Absolute URL of a page-specific 1200x630 social image (defaults to the site card). */
+  image?: { url: string; alt: string };
 };
 
 export function buildMetadata({
@@ -44,8 +46,10 @@ export function buildMetadata({
   path,
   noIndex,
   ogType = "website",
+  image,
 }: BuildMetadataInput): Metadata {
   const url = `${SITE_URL}${path}`;
+  const ogImage = image ? { url: image.url, width: 1200, height: 630, alt: image.alt } : OG_IMAGE;
 
   return {
     title,
@@ -60,13 +64,13 @@ export function buildMetadata({
       siteName: SITE_NAME,
       type: ogType,
       locale: "en_IN",
-      images: [OG_IMAGE],
+      images: [ogImage],
     },
     twitter: {
       card: "summary_large_image",
       title: `${title} | ${SITE_NAME}`,
       description,
-      images: [OG_IMAGE.url],
+      images: [ogImage.url],
     },
     robots: noIndex
       ? { index: false, follow: false }
@@ -297,4 +301,85 @@ export function itemListJsonLd(input: {
       url: `${SITE_URL}${item.path}`,
     })),
   };
+}
+
+export const ORGANIZATION_ID = `${SITE_URL}/#organization`;
+
+/**
+ * One connected JSON-LD @graph for a content-rich service page: WebPage
+ * (with speakable answer, keywords, citations and primary image), Service and,
+ * when the page shows FAQs, FAQPage. Every value must mirror visible content —
+ * no prices, ratings or reviews (we publish none). BreadcrumbList is emitted
+ * separately by <Breadcrumbs>.
+ */
+export function servicePageGraph(input: {
+  path: string;
+  title: string;
+  description: string;
+  serviceName: string;
+  serviceType: string;
+  dateModified: string;
+  keywords: string[];
+  about: string[];
+  image?: string;
+  areaServed?: { type: "City" | "Country"; name: string; state?: string };
+  educationalLevel?: string;
+  citations?: { name: string; url: string }[];
+  faqs?: { question: string; answer: string }[];
+}) {
+  const url = `${SITE_URL}${input.path}`;
+  const areaServed = input.areaServed
+    ? {
+        "@type": input.areaServed.type,
+        name: input.areaServed.name,
+        ...(input.areaServed.state ? { containedInPlace: { "@type": "State", name: input.areaServed.state } } : {}),
+      }
+    : { "@type": "Country", name: "India" };
+
+  const graph: Record<string, unknown>[] = [
+    {
+      "@type": "WebPage",
+      "@id": `${url}#webpage`,
+      url,
+      name: input.title,
+      description: input.description,
+      inLanguage: "en-IN",
+      dateModified: input.dateModified,
+      isPartOf: { "@type": "WebSite", "@id": `${SITE_URL}/#website`, name: SITE_NAME, url: SITE_URL },
+      about: input.about.map((name) => ({ "@type": "Thing", name })),
+      keywords: input.keywords.join(", "),
+      mainEntity: { "@id": `${url}#service` },
+      speakable: { "@type": "SpeakableSpecification", cssSelector: ["h1", "[data-speakable]"] },
+      ...(input.image ? { primaryImageOfPage: { "@type": "ImageObject", url: input.image, width: 1200, height: 630 } } : {}),
+      ...(input.citations?.length
+        ? { citation: input.citations.map((c) => ({ "@type": "CreativeWork", name: c.name, url: c.url })) }
+        : {}),
+    },
+    {
+      "@type": "Service",
+      "@id": `${url}#service`,
+      name: input.serviceName,
+      serviceType: input.serviceType,
+      description: input.description,
+      url,
+      provider: { "@type": "EducationalOrganization", "@id": ORGANIZATION_ID, name: SITE_NAME, url: SITE_URL },
+      areaServed,
+      availableChannel: { "@type": "ServiceChannel", serviceUrl: url, name: "Live online 1-to-1 sessions" },
+      audience: {
+        "@type": "EducationalAudience",
+        educationalRole: "student",
+        ...(input.educationalLevel ? { audienceType: input.educationalLevel } : {}),
+      },
+    },
+  ];
+
+  if (input.faqs?.length) {
+    graph.push({
+      "@type": "FAQPage",
+      "@id": `${url}#faq`,
+      mainEntity: input.faqs.map((f) => ({ "@type": "Question", name: f.question, acceptedAnswer: { "@type": "Answer", text: f.answer } })),
+    });
+  }
+
+  return { "@context": "https://schema.org", "@graph": graph };
 }

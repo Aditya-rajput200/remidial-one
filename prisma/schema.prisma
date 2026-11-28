@@ -74,6 +74,11 @@ enum BookingStatus {
   CANCELLED
   COMPLETED
   NO_SHOW
+  // Superseded by a replacement class. The original row is kept (not
+  // mutated in place) and linked via rescheduledTo, so "this class moved
+  // twice" stays answerable — and so a reminder queued against the old
+  // instant can be cancelled rather than silently retargeted.
+  RESCHEDULED
 }
 
 enum WhiteboardObjectType {
@@ -169,6 +174,19 @@ model User {
   contactMessageActivities     ContactMessageActivity[]
 
   notifications Notification[]
+
+  classesScheduled        Booking[]                   @relation("BookingScheduler")
+  bookingTopicsAssigned   Booking[]                   @relation("BookingTopicAssigner")
+  classReportsAuthored    ClassReport[]               @relation("ClassReportAuthor")
+  homeworkAuthored        Homework[]                  @relation("HomeworkAuthor")
+  packagesCreated         Package[]                   @relation("PackageCreator")
+  packagesAssigned        StudentPackage[]            @relation("PackageAssigner")
+  paymentsPayable         Payment[]                   @relation("PaymentPayer")
+  paymentsRequested       Payment[]                   @relation("PaymentRequester")
+  studentsCounselled      StudentProfile[]            @relation("StudentCounsellor")
+  studentsOnboarded       StudentProfile[]            @relation("StudentOnboardedBy")
+  requirementsAssigned    StudentSubjectRequirement[] @relation("RequirementAssigner")
+  messagesSent            Message[]                   @relation("MessageSender")
 
   teacherLeadsAssigned          TeacherLead[]              @relation("TeacherLeadAssignee")
   teacherLeadActivities         TeacherLeadActivity[]
@@ -292,13 +310,38 @@ model StudentProfile {
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
-  parentLinks ParentChildLink[]
-  bookings    Booking[]
+  // --- Onboarding (counsellor-led) -------------------------------------
+  // Contact + academic context captured during onboarding. Kept here rather
+  // than on User because they describe the learner, not the login.
+  phone  String?
+  whatsapp String?
+  board  String?
+  school String?
+  city   String?
+  // The counsellor who owns this student's coordination. Nullable: students
+  // provisioned straight from the CRM webhook have none until a counsellor
+  // picks them up.
+  assignedCounsellorId String?
+  assignedCounsellor   User?   @relation("StudentCounsellor", fields: [assignedCounsellorId], references: [id], onDelete: SetNull)
+  // Set once the onboarding wizard completes — the marker that this profile
+  // is a real enrolled student rather than a bare provisioned account.
+  onboardedAt   DateTime?
+  onboardedById String?
+  onboardedBy   User?     @relation("StudentOnboardedBy", fields: [onboardedById], references: [id], onDelete: SetNull)
+
+  parentLinks  ParentChildLink[]
+  bookings     Booking[]
+  requirements StudentSubjectRequirement[]
+  threads      MessageThread[]
+  packages     StudentPackage[]
 
   assessmentAssignments AssessmentAssignment[]
   studentAssessments    StudentAssessment[]
   learningProfile       StudentLearningProfile?
   recommendations       Recommendation[]
+
+  @@index([assignedCounsellorId])
+  @@index([onboardedAt])
 }
 
 model MentorProfile {
@@ -362,6 +405,8 @@ model MentorProfile {
   grades       Grade[]
   availability MentorAvailability[]
   bookings     Booking[]
+  requirements StudentSubjectRequirement[]
+  threads      MessageThread[]
 
   lead               TeacherLead?
   onboardingStages   TeacherOnboardingStage[]
@@ -430,6 +475,12 @@ model Subject {
   mentors  MentorProfile[]
   bookings Booking[]
 
+  requirements StudentSubjectRequirement[]
+  threads      MessageThread[]
+
+  packages        Package[]
+  studentPackages StudentPackage[]
+
   chapters    Chapter[]
   assessments Assessment[]
   questions   Question[]
@@ -449,6 +500,95 @@ model Grade {
 
   subjects Subject[]
   mentors  MentorProfile[]
+}
+
+// What a student is actually enrolled to learn, per subject — the record a
+// counsellor fills during onboarding and the thing classes are scheduled
+// against. StudentProfile.subjectsOfInterest stays as the lead-stage wish
+// list (it predates this model and the marketing funnel writes it); this
+// table is the enrolled truth, with the teacher assignment on it.
+enum RequirementStatus {
+  ACTIVE
+  PAUSED
+  COMPLETED
+  DROPPED
+}
+
+model StudentSubjectRequirement {
+  id        String         @id @default(cuid())
+  studentId String
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject   Subject        @relation(fields: [subjectId], references: [id])
+  // Denormalized label (e.g. "Class 9") rather than a Grade FK: the same
+  // string Booking.gradeLabel already carries, so scheduling can copy it
+  // straight across without a join.
+  gradeLabel     String?
+  goals          String?
+  classesPerWeek Int      @default(1)
+  // Free-form preferred windows, e.g. ["Mon 17:00-18:00", "Thu 17:00"].
+  preferredSlots String[] @default([])
+
+  // The assigned teacher for this subject. Nullable until a counsellor
+  // assigns one; classes can only be scheduled once it is set.
+  assignedMentorId String?
+  assignedMentor   MentorProfile? @relation(fields: [assignedMentorId], references: [id], onDelete: SetNull)
+  assignedAt       DateTime?
+  assignedById     String?
+  assignedBy       User?          @relation("RequirementAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+
+  status    RequirementStatus @default(ACTIVE)
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+
+  bookings Booking[]
+
+  // One requirement per student per subject — re-enrolling in a subject
+  // reuses (and reactivates) the row instead of creating a second one.
+  @@unique([studentId, subjectId])
+  @@index([assignedMentorId])
+  @@index([status])
+}
+
+// ---------------------------------------------------------------------------
+// Student <-> teacher messaging. Replaces the localStorage demo thread that
+// the dashboards used to render (the retired lib/data/* layer). One thread
+// per student/mentor pair — a student messages their assigned teacher, not a
+// per-subject inbox — with subjectId kept as context for the header only.
+// ---------------------------------------------------------------------------
+
+model MessageThread {
+  id        String         @id @default(cuid())
+  studentId String
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  mentorId  String
+  mentor    MentorProfile  @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+  subjectId String?
+  subject   Subject?       @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  // Denormalized so an inbox can be sorted without aggregating Message.
+  lastMessageAt DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+
+  messages Message[]
+
+  @@unique([studentId, mentorId])
+  @@index([studentId, lastMessageAt])
+  @@index([mentorId, lastMessageAt])
+}
+
+model Message {
+  id       String        @id @default(cuid())
+  threadId String
+  thread   MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  senderId String
+  sender   User          @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  body     String
+  // Null until the other participant opens the thread.
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([threadId, createdAt])
+  @@index([threadId, readAt])
 }
 
 // Recurring weekly availability. dayOfWeek follows JS Date#getDay (0 = Sunday
@@ -479,6 +619,52 @@ model Booking {
   studentNotes     String?
   cancelledById    String?
   cancelReason     String?
+
+  // --- Scheduling (Phase 5) -------------------------------------------
+  // The enrolled subject this class serves. Nullable because the bookings
+  // that predate counsellor-led scheduling have no requirement to point at;
+  // new classes are always scheduled against one, which is where the
+  // subject and the assigned teacher come from.
+  requirementId String?
+  requirement   StudentSubjectRequirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
+  // The package this class is drawn from. Nullable: classes that predate
+  // advance payment have none, and the balance ledger treats "no package" as
+  // uncovered rather than as free (see lib/payments/balance.ts).
+  studentPackageId String?
+  studentPackage   StudentPackage? @relation(fields: [studentPackageId], references: [id], onDelete: SetNull)
+  // The counsellor/admin who scheduled it — students and teachers cannot.
+  scheduledById String?
+  scheduledBy   User?   @relation("BookingScheduler", fields: [scheduledById], references: [id], onDelete: SetNull)
+  // Reschedule chain: the replacement class points back at the one it
+  // supersedes. @unique keeps it 1:1 — a class is replaced at most once.
+  rescheduledFromId String?  @unique
+  rescheduledFrom   Booking? @relation("BookingReschedule", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
+  rescheduledTo     Booking? @relation("BookingReschedule")
+  rescheduledAt     DateTime?
+  rescheduleReason  String?
+  // Bumped on every reschedule/cancel so a meeting link minted for an older
+  // generation stops working — a forwarded link dies when the class moves.
+  // Phase 6 enforces this in the video-token route.
+  meetingTokenVersion Int @default(1)
+
+  // --- Timetable (Phase 8) ---------------------------------------------
+  // Groups the classes created by one "schedule daily for N weeks" action, so
+  // the series can be shown, emailed and (later) edited as one timetable.
+  // Null for a one-off class and for everything that predates series.
+  seriesId String?
+  // What this class will cover. Usually blank at scheduling time and filled
+  // in later by the teacher or a counsellor. Free text is the source of truth
+  // for display; topicId optionally ties it to the assessment catalog
+  // (Chapter -> Topic) when the topic exists there, for analytics.
+  plannedTopic      String?
+  topicId           String?
+  topic             Topic?    @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  topicAssignedById String?
+  topicAssignedBy   User?     @relation("BookingTopicAssigner", fields: [topicAssignedById], references: [id], onDelete: SetNull)
+  topicAssignedAt   DateTime?
+  // When the teacher's class report recorded completion — distinct from the
+  // scheduled time and from actualEndedAt (the last disconnect).
+  completedAt DateTime?
   // Mentor-given score for a completed session — the input to the student
   // stats/score dashboard (see app/student/progress). Only settable by the
   // assigned mentor once status is COMPLETED (see app/api/bookings/[id]).
@@ -497,6 +683,8 @@ model Booking {
   attendance SessionAttendance[]
   notes      Note[]
   classNote  ClassNote?
+  report     ClassReport?
+  homework   Homework[]
 
   // Double-booking guard: a partial unique index on (mentorId, scheduledAt)
   // WHERE status IN ('PENDING','CONFIRMED') is created directly in
@@ -508,6 +696,12 @@ model Booking {
   @@index([studentId])
   @@index([mentorId])
   @@index([scheduledAt])
+  // Calendar range queries filter on both at once (see app/api/calendar).
+  @@index([scheduledAt, status])
+  @@index([requirementId])
+  // Balance queries count a package's active + completed classes.
+  @@index([studentPackageId, status])
+  @@index([seriesId])
 }
 
 // One row per join; a reconnect opens a new row rather than reusing the old
@@ -566,6 +760,297 @@ model ClassNote {
 
   @@index([bookingId])
   @@index([generatedById])
+}
+
+// ---------------------------------------------------------------------------
+// Packages, advance payment, invoices (Phase 4 — see
+// docs/enhancement-audit-and-plan.md).
+//
+// Money is stored as an INTEGER COUNT OF MINOR UNITS (paise for INR), never a
+// float and never a Decimal. Razorpay's API is denominated in minor units, so
+// this keeps one representation from our column to their API with no rounding
+// step in between. (MentorProfile.hourlyRate predates this and stays Decimal;
+// it is an advertised rate, not a charged amount.)
+//
+// Nothing in here is ever written from a client-reported success. A package
+// becomes ACTIVE in exactly one place: the signature-verified webhook
+// (app/api/payments/webhook) — see lib/payments/razorpay.ts.
+// ---------------------------------------------------------------------------
+
+enum PackageKind {
+  /** A fixed number of classes, e.g. a 10-class pack. */
+  FIXED_CLASSES
+  /** A month of classes at the enrolled classes-per-week. */
+  MONTHLY
+  /** Counsellor-defined count and price. */
+  CUSTOM
+}
+
+enum StudentPackageStatus {
+  /** Assigned but no payment requested yet — the counsellor is still editing. */
+  DRAFT
+  /** Payment requested; the parent has a live payment link. */
+  AWAITING_PAYMENT
+  /** Paid and verified. The only status classes can be scheduled against. */
+  ACTIVE
+  /** Every purchased class is scheduled or completed. */
+  EXHAUSTED
+  /** validUntil passed with classes unused. */
+  EXPIRED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  /** Our row exists; the provider order/link has been created. */
+  CREATED
+  /** The provider told us a payment attempt is in flight. */
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum PaymentProvider {
+  RAZORPAY
+}
+
+/// Catalog of sellable packages. Editing one never rewrites history: an
+/// assigned StudentPackage snapshots the name, price and class count.
+model Package {
+  id          String      @id @default(cuid())
+  name        String
+  description String?
+  kind        PackageKind @default(FIXED_CLASSES)
+  /// Null for MONTHLY, where the entitlement comes from classesPerWeek.
+  classCount  Int?
+  priceMinor  Int
+  currency    String      @default("INR")
+  validityDays Int        @default(90)
+  isActive    Boolean     @default(true)
+  /// Empty = usable for any subject.
+  subjects    Subject[]
+  createdById String?
+  createdBy   User?       @relation("PackageCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  studentPackages StudentPackage[]
+
+  @@index([isActive])
+}
+
+/// A package assigned to a student. The balance is NOT stored: scheduled and
+/// completed counts are derived from the Booking rows pointing at this row, so
+/// a cancelled or rescheduled class can never leave a stale counter behind
+/// (the brief's "handle cancelled and rescheduled classes without duplicate
+/// charges or incorrect package balances").
+model StudentPackage {
+  id        String         @id @default(cuid())
+  studentId String
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  packageId String?
+  package   Package?       @relation(fields: [packageId], references: [id], onDelete: SetNull)
+
+  // --- Frozen at assignment -------------------------------------------
+  name             String
+  kind             PackageKind
+  classesPurchased Int
+  priceMinor       Int
+  currency         String      @default("INR")
+  /// Copied from the catalog. Validity runs from the day payment is verified,
+  /// not the day a counsellor drafted the package, so validFrom/validUntil
+  /// are computed in the webhook from this.
+  validityDays     Int         @default(90)
+
+  /// Empty = any subject. Snapshotted from the catalog, then editable.
+  subjects Subject[]
+
+  status         StudentPackageStatus @default(DRAFT)
+  validFrom      DateTime?
+  validUntil     DateTime?
+  paymentDueDate DateTime?
+  /// Set by the webhook when payment is verified; the gate for scheduling.
+  activatedAt    DateTime?
+  cancelledAt    DateTime?
+  cancelReason   String?
+  notes          String?
+
+  assignedById String?
+  assignedBy   User?    @relation("PackageAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  payments Payment[]
+  invoices Invoice[]
+  bookings Booking[]
+
+  @@index([studentId, status])
+  @@index([status, paymentDueDate])
+  @@index([validUntil])
+}
+
+/// One payment attempt against a package. providerPaymentId is unique, which
+/// is what makes a duplicate charge unrecordable — a replayed webhook for the
+/// same payment can't create a second row.
+model Payment {
+  id               String         @id @default(cuid())
+  studentPackageId String
+  studentPackage   StudentPackage @relation(fields: [studentPackageId], references: [id], onDelete: Cascade)
+  /// Who was asked to pay — normally the linked parent.
+  payerUserId String?
+  payer       User?   @relation("PaymentPayer", fields: [payerUserId], references: [id], onDelete: SetNull)
+
+  amountMinor Int
+  currency    String          @default("INR")
+  provider    PaymentProvider @default(RAZORPAY)
+  status      PaymentStatus   @default(CREATED)
+
+  /// Razorpay payment-link id (plink_…) — the hosted page we email the parent.
+  providerLinkId String? @unique
+  /// The short-lived URL of that link. Not a credential: it identifies a
+  /// payment request, and the provider authenticates the payer.
+  providerLinkUrl String?
+  /// Razorpay order id (order_…) when one is created.
+  providerOrderId String?
+  /// Razorpay payment id (pay_…). Unique and the idempotency key for success.
+  providerPaymentId String? @unique
+
+  verifiedAt    DateTime?
+  failureReason String?
+  /// The provider payload we acted on, for dispute resolution. Never contains
+  /// card data — Razorpay-hosted checkout means we never receive any.
+  rawPayload Json?
+
+  requestedById String?
+  requestedBy   User?    @relation("PaymentRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  invoice Invoice?
+
+  @@index([studentPackageId, status])
+  @@index([status, createdAt])
+}
+
+/// Dedupe log for provider webhooks. Razorpay retries, and a retry must not
+/// re-apply an effect, so every delivery is recorded by its provider event id
+/// before it is acted on.
+model PaymentWebhookEvent {
+  id              String   @id @default(cuid())
+  providerEventId String   @unique
+  eventType       String
+  signatureValid  Boolean
+  handled         Boolean  @default(false)
+  handlerError    String?
+  payload         Json
+  receivedAt      DateTime @default(now())
+
+  @@index([eventType, receivedAt])
+}
+
+/// A receipt for a verified payment. Numbered from a Postgres sequence created
+/// in the migration, so numbers are gapless and monotonic even under
+/// concurrent webhooks. No tax breakdown yet — see the open questions in
+/// docs/enhancement-audit-and-plan.md before invoicing for GST.
+model Invoice {
+  id       String @id @default(cuid())
+  /// Human-facing, e.g. "RO-000042".
+  number   String @unique
+  /// The raw sequence value behind `number`, kept so ordering never depends
+  /// on parsing the formatted string.
+  sequence Int    @unique
+
+  studentPackageId String
+  studentPackage   StudentPackage @relation(fields: [studentPackageId], references: [id], onDelete: Cascade)
+  paymentId        String?        @unique
+  payment          Payment?       @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  /// [{ description, quantity, unitAmountMinor, amountMinor }]
+  lineItems   Json
+  totalMinor  Int
+  currency    String   @default("INR")
+  billedToName  String
+  billedToEmail String
+  issuedAt    DateTime @default(now())
+
+  @@index([studentPackageId])
+}
+
+// ---------------------------------------------------------------------------
+// The teacher's record of a class (Phase 8 — see
+// docs/enhancement-audit-and-plan.md). Filing the report is what marks a class
+// COMPLETED (or NO_SHOW when the student was absent): the brief requires that a
+// class is never counted complete until the teacher records it. Progress
+// reports are built from these rows — nothing in them is fabricated.
+// ---------------------------------------------------------------------------
+
+/// Teacher-recorded attendance. Kept separate from SessionAttendance (the
+/// system's join/leave log): a student can be connected but absent in any
+/// useful sense, or attend from a phone the system didn't see.
+enum ClassAttendanceMark {
+  PRESENT
+  LATE
+  ABSENT
+}
+
+enum HomeworkStatus {
+  ASSIGNED
+  SUBMITTED
+  REVIEWED
+}
+
+model ClassReport {
+  id        String  @id @default(cuid())
+  bookingId String  @unique
+  booking   Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  attendance    ClassAttendanceMark
+  topicsCovered String[]            @default([])
+  summary       String?
+  /// 1–5, the teacher's read of how well the student followed the class.
+  understanding Int?
+  /// 1–5.
+  participation Int?
+  strengths     String?
+  /// "Areas requiring improvement" in the brief's words.
+  improvements  String?
+  /// Visible to the student and their parents.
+  remarks       String?
+
+  submittedById String?
+  submittedBy   User?    @relation("ClassReportAuthor", fields: [submittedById], references: [id], onDelete: SetNull)
+  submittedAt   DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([submittedAt])
+}
+
+/// Homework set at the end of a class. Always tied to the class it came from,
+/// so student, teacher and subject are read off the booking rather than
+/// duplicated here.
+model Homework {
+  id           String         @id @default(cuid())
+  bookingId    String
+  booking      Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  title        String
+  instructions String?
+  dueAt        DateTime?
+  status       HomeworkStatus @default(ASSIGNED)
+
+  /// The student's note when marking it done.
+  submissionNote String?
+  submittedAt    DateTime?
+  /// The teacher's response once reviewed.
+  feedback   String?
+  reviewedAt DateTime?
+
+  createdById String?
+  createdBy   User?    @relation("HomeworkAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([bookingId])
+  @@index([status, dueAt])
 }
 
 enum BlogStatus {
@@ -1066,6 +1551,7 @@ model Topic {
   questions Question[]
 
   topicMetrics TopicMetric[]
+  bookings     Booking[]
 
   @@unique([chapterId, name])
   @@index([chapterId])
@@ -1773,6 +2259,32 @@ enum NotificationType {
   NEW_TEACHER_LEAD
   TEACHER_FORM_SUBMITTED
   TEACHER_READY_FOR_VERIFICATION
+  // Student onboarding / assignment
+  STUDENT_ONBOARDED
+  TEACHER_ASSIGNED
+  PARENT_LINKED
+  // Classes
+  CLASS_SCHEDULED
+  CLASS_RESCHEDULED
+  CLASS_CANCELLED
+  CLASS_REMINDER
+  CLASS_COMPLETED
+  // Packages / payments
+  PAYMENT_REQUESTED
+  PAYMENT_RECEIVED
+  PAYMENT_FAILED
+  PACKAGE_ACTIVATED
+  PACKAGE_LOW_BALANCE
+  PACKAGE_EXPIRING
+  // Learning
+  NEW_MESSAGE
+  NEW_NOTE
+  NEW_ASSESSMENT
+  ASSESSMENT_RESULT
+  PROGRESS_REPORT
+  HOMEWORK_ASSIGNED
+  HOMEWORK_SUBMITTED
+  HOMEWORK_REVIEWED
   // Generic fallback
   GENERAL
 }

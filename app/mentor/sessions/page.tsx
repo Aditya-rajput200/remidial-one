@@ -6,12 +6,12 @@ import { SessionTabs } from "@/components/dashboard/SessionTabs";
 import { SkeletonSessionList } from "@/components/dashboard/DashboardSkeletons";
 
 export default function MentorSessionsPage() {
-  const { data, updateSessionStatus, rescheduleSession, rateSession } = useMentorData();
+  const { data } = useMentorData();
 
   if (!data) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Sessions" description="All sessions with your students, upcoming and past." />
+        <PageHeader title="Classes" description="All classes with your students, upcoming and past." />
         <SkeletonSessionList count={3} />
       </div>
     );
@@ -19,14 +19,11 @@ export default function MentorSessionsPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Sessions" description="All sessions with your students, upcoming and past." />
-      <SessionTabs
-        sessions={data.sessions}
-        onReschedule={rescheduleSession}
-        onCancel={(id) => updateSessionStatus(id, "cancelled")}
-        onMarkComplete={(id) => updateSessionStatus(id, "completed")}
-        onRate={rateSession}
-      />
+      <PageHeader title="Classes" description="All classes with your students, upcoming and past." />
+      {/* A teacher completes and scores a class by filing its report;
+          rescheduling and cancelling belong to the counsellor
+          (docs/enhancement-audit-and-plan.md §5.4). */}
+      <SessionTabs sessions={data.sessions} viewer="mentor" timezone={data.timezone} />
     </div>
   );
 }

@@ -20,6 +20,8 @@ export const PERMISSIONS = {
 
   "students.read": "View any student's profile and records",
   "students.manage": "Suspend, reactivate, or edit any student",
+  "students.onboard": "Onboard a student — create the profile, subject requirements, and parent link",
+  "students.assign": "Assign a counsellor or a teacher to a student",
 
   "mentors.read": "View any mentor's profile and records",
   "mentors.approve": "Approve or reject mentor applications",
@@ -33,6 +35,7 @@ export const PERMISSIONS = {
 
   "bookings.read": "View any booking",
   "bookings.manage": "Cancel, reschedule, or modify any booking",
+  "classes.schedule": "Schedule, reschedule, or cancel a student's classes",
 
   "meetings.read": "View meeting/session metadata",
   "meetings.join": "Join a meeting as the assigned participant",
@@ -53,7 +56,9 @@ export const PERMISSIONS = {
 
   "resources.manage": "Approve, hide, delete, or categorize resources",
 
+  "packages.manage": "Create learning packages and assign them to students",
   "payments.read": "View transactions, invoices, and refunds",
+  "payments.request": "Send a payment request to a parent for an assigned package",
   "payments.refund": "Issue a refund",
 
   "notifications.send": "Send platform notifications to users",
@@ -84,15 +89,20 @@ const ADMIN_BASELINE: PermissionKey[] = [
   "teacher_leads.manage",
   "teacher_onboarding.read",
   "teacher_onboarding.manage",
+  "students.onboard",
+  "students.assign",
   "bookings.read",
   "bookings.manage",
+  "classes.schedule",
   "meetings.read",
   "recordings.read",
   "attendance.read",
   "attendance.correct",
   "assessments.read",
   "resources.manage",
+  "packages.manage",
   "payments.read",
+  "payments.request",
   "notifications.send",
   "support.read",
   "support.manage",
@@ -119,10 +129,27 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, PermissionKey[]> = {
   SUPER_ADMIN: ALL_PERMISSION_KEYS,
   CONTENT_MANAGER: ["cms.read", "cms.update", "cms.publish", "resources.manage"],
   SUPPORT_AGENT: ["users.read", "students.read", "mentors.read", "support.read", "support.manage"],
-  FINANCE_MANAGER: ["payments.read"],
+  FINANCE_MANAGER: ["payments.read", "students.read", "bookings.read"],
   MODERATOR: ["meetings.read", "meetings.join_any", "meetings.moderate", "recordings.read", "whiteboard.moderate_any"],
   // Early lead funnel + student-side counseling only. No teacher_onboarding.*
   // (documents/evaluations/assignment stay hidden from counselors until an
   // explicit per-user grant), matching Module 5's business rule.
-  COUNSELOR: ["teacher_leads.read", "teacher_leads.manage", "students.read", "support.read"],
+  // Student-side coordination is the counsellor's job: onboard, assign,
+  // schedule, and chase payment. Deliberately NOT payments.refund (they must
+  // not be able to reverse a verified transaction) and still no
+  // teacher_onboarding.* — see the Role enum comment in schema.prisma.
+  COUNSELOR: [
+    "teacher_leads.read",
+    "teacher_leads.manage",
+    "students.read",
+    "students.onboard",
+    "students.assign",
+    "bookings.read",
+    "classes.schedule",
+    "attendance.read",
+    "packages.manage",
+    "payments.read",
+    "payments.request",
+    "support.read",
+  ],
 };

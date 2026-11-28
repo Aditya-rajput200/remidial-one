@@ -27,3 +27,22 @@ export function recordAuditLog(input: AuditLogInput) {
     },
   });
 }
+
+/**
+ * Several entries in one INSERT — for actions that touch many rows at once,
+ * like scheduling a two-month timetable, where one entry per class keeps each
+ * class individually traceable without 60 round trips.
+ */
+export function recordAuditLogs(inputs: AuditLogInput[]) {
+  if (inputs.length === 0) return Promise.resolve({ count: 0 });
+  return prisma.auditLog.createMany({
+    data: inputs.map((input) => ({
+      actorId: input.actorId,
+      action: input.action,
+      resourceType: input.resourceType,
+      resourceId: input.resourceId,
+      metadata: input.metadata as Prisma.InputJsonValue | undefined,
+      ip: input.ip,
+    })),
+  });
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { UserPlus, Search, ArrowRight } from "lucide-react";
+import { UserPlus, Search, ArrowRight, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -70,6 +70,7 @@ export default function AdminTeacherLeadsPage() {
   const [appLink, setAppLink] = useState("");
   const [copied, setCopied] = useState(false);
   const [showNew, setShowNew] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [nl, setNl] = useState({ name: "", email: "", phone: "", city: "", subjects: "", message: "" });
 
   const load = useCallback(() => {
@@ -174,6 +175,27 @@ export default function AdminTeacherLeadsPage() {
     setSelectedId(body.id);
   }
 
+  async function deleteLead(lead: { id: string; name: string; mentorProfile: { id: string } | null }) {
+    const warning = lead.mentorProfile
+      ? `Delete the lead "${lead.name}"?\n\nThis lead is already converted — their onboarding profile and account are kept, only the lead record and its activity history are removed. This cannot be undone.`
+      : `Delete the lead "${lead.name}" and all of its activity history? This cannot be undone.`;
+    if (!window.confirm(warning)) return;
+    setDeletingId(lead.id);
+    setErr("");
+    const res = await fetch(`/api/teacher-leads/${lead.id}`, { method: "DELETE" });
+    setDeletingId(null);
+    if (!res.ok) {
+      setErr((await res.json().catch(() => ({}))).error ?? "Could not delete the lead.");
+      return;
+    }
+    if (selectedId === lead.id) {
+      setSelectedId(null);
+      setAppLink("");
+    }
+    setRows((prev) => (prev ? prev.filter((r) => r.id !== lead.id) : prev));
+    load();
+  }
+
   async function sendApplication() {
     if (!selectedId) return;
     setBusy(true);
@@ -266,7 +288,22 @@ export default function AdminTeacherLeadsPage() {
                       </td>
                       <td className="px-4 py-3 text-muted">{r.assignedTo?.name ?? "—"}</td>
                       <td className="px-4 py-3 text-right text-muted">
-                        {r.mentorProfile ? <span className="text-xs text-lime-ink">Converted</span> : <ArrowRight className="ml-auto h-4 w-4" aria-hidden />}
+                        <div className="flex items-center justify-end gap-3">
+                          {r.mentorProfile ? <span className="text-xs text-lime-ink">Converted</span> : <ArrowRight className="h-4 w-4" aria-hidden />}
+                          <button
+                            type="button"
+                            title="Delete lead"
+                            aria-label={`Delete lead ${r.name}`}
+                            disabled={deletingId === r.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteLead(r);
+                            }}
+                            className="rounded-md p-1 text-muted hover:bg-error/10 hover:text-error disabled:opacity-40"
+                          >
+                            <Trash2 className="h-4 w-4" aria-hidden />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -370,6 +407,18 @@ export default function AdminTeacherLeadsPage() {
                   </li>
                 ))}
               </ul>
+            </div>
+
+            <div className="border-t border-border pt-4">
+              <button
+                type="button"
+                disabled={deletingId === detail.id}
+                onClick={() => deleteLead(detail)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-error/30 px-3 py-2 text-sm font-medium text-error hover:bg-error/10 disabled:opacity-40"
+              >
+                <Trash2 className="h-4 w-4" aria-hidden />
+                {deletingId === detail.id ? "Deleting…" : "Delete lead"}
+              </button>
             </div>
           </aside>
         ) : (

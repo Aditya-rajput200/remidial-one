@@ -9,6 +9,8 @@ import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 import { classBands } from "@/lib/content/classes";
 import { cn } from "@/lib/cn";
+import { getAttribution } from "@/lib/analytics/attribution";
+import { trackEvent } from "@/lib/analytics/events";
 
 type FormValues = {
   parentName: string;
@@ -101,12 +103,13 @@ export function CounsellingForm() {
       const res = await fetch("/api/counselling-requests", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(values),
+        body: JSON.stringify({ ...values, attribution: getAttribution() }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         throw new Error(body?.error ?? "Something went wrong. Please try again.");
       }
+      trackEvent("counselling_booked", { lead_type: "student", placement: "counselling-form", class_level: values.classBand });
       setSubmitted(true);
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Something went wrong. Please try again.");

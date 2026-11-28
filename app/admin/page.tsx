@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useApi } from "@/lib/client/apiCache";
 import { GraduationCap, Users, CalendarClock, XCircle, UserPlus } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -17,13 +17,7 @@ type DashboardStats = {
 };
 
 export default function AdminDashboardPage() {
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-
-  useEffect(() => {
-    fetch("/api/admin/dashboard")
-      .then((res) => res.json())
-      .then(setStats);
-  }, []);
+  const { data: stats } = useApi<DashboardStats>("/api/admin/dashboard");
 
   return (
     <div className="flex flex-col gap-6">

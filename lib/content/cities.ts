@@ -103,8 +103,8 @@ function buildCityPage(seed: CitySeed): CityPage {
     title: `Online Tuition in ${name} — 1-to-1 Classes`,
     metaDescription: `Online tuition in ${name} with a personal 1-to-1 mentor for Classes 5–12. Assessment-led sessions matched to CBSE, ICSE, IGCSE, IB and State boards. Book a free assessment.`,
     primaryKeyword: `online tuition in ${name}`,
-    intro: `Online tuition in ${name} means one mentor teaching one student, live — no batches, no shared pace. ${context} A learning-gap assessment comes first, so every ${name} student's sessions are built around the topics they actually need, whether that's board-exam preparation or catching up on a specific chapter.`,
-    usp: `1-to-1 online tuition for ${name} families — assessment-led, matched to your board and class, on a schedule that works around you.`,
+    intro: `${context} Sessions are 1-to-1 and live, and every plan starts from a learning-gap assessment matched to the student's own board.`,
+    usp: `Online tuition for ${name} students on CBSE, ICSE, IGCSE, IB and the state board, with one mentor per student.`,
     localities,
     whyChoose: [
       context,

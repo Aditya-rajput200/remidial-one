@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { Flame, Star, Sparkles, RefreshCw, MessageSquareQuote } from "lucide-react";
-import { ResponsiveContainer, LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, BarChart, Bar } from "recharts";
+import { onApiCacheClear } from "@/lib/client/apiCache";
 import { useStudentData } from "@/lib/data/useStudentData";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -12,13 +13,26 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { SkeletonStatCards } from "@/components/dashboard/DashboardSkeletons";
 import { computeStudentStats } from "@/lib/stats/studentStats";
 import { cn } from "@/lib/cn";
+import { ProgressReportView } from "@/components/dashboard/ProgressReportView";
 
-const CHART_COLORS = {
-  lime: "#2fb201",
-  limeDeep: "#248900",
-  muted: "#8a8d84",
-  border: "#e6e7e0",
-};
+// recharts is heavy — load the charts lazily so the stats paint first.
+const chartFallback = () => <Skeleton className="h-full w-full rounded-xl" />;
+const ScoreTrendChart = dynamic(() => import("@/components/dashboard/ProgressCharts").then((m) => m.ScoreTrendChart), {
+  ssr: false,
+  loading: chartFallback,
+});
+const SubjectScoreChart = dynamic(
+  () => import("@/components/dashboard/ProgressCharts").then((m) => m.SubjectScoreChart),
+  { ssr: false, loading: chartFallback }
+);
+
+// Last generated insight for this tab, so revisiting the page doesn't fire a
+// fresh (slow, billed) AI generation every time. "Regenerate" still forces
+// one; cleared with the other client caches on login/logout.
+let lastInsight: string | null = null;
+onApiCacheClear(() => {
+  lastInsight = null;
+});
 
 function formatShortDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" });
@@ -31,7 +45,9 @@ type InsightState =
   | { status: "unavailable"; reason: string };
 
 function AiInsightCard({ enabled }: { enabled: boolean }) {
-  const [state, setState] = useState<InsightState>({ status: "idle" });
+  const [state, setState] = useState<InsightState>(() =>
+    lastInsight ? { status: "ready", insight: lastInsight } : { status: "idle" }
+  );
 
   async function generate() {
     setState({ status: "loading" });
@@ -46,6 +62,7 @@ function AiInsightCard({ enabled }: { enabled: boolean }) {
         setState({ status: "unavailable", reason });
         return;
       }
+      lastInsight = body.insight;
       setState({ status: "ready", insight: body.insight });
     } catch {
       setState({ status: "unavailable", reason: "Could not reach the AI service. Check your connection and try again." });
@@ -54,7 +71,7 @@ function AiInsightCard({ enabled }: { enabled: boolean }) {
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (enabled) generate();
+    if (enabled && !lastInsight) generate();
   }, [enabled]);
 
   if (!enabled) return null;
@@ -117,7 +134,7 @@ export default function StudentProgressPage() {
   if (!data || !stats) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Progress" description="Your scores and stats, subject by subject." />
+        <PageHeader title="Progress" description="Built from your teachers' report after every class." />
         <SkeletonStatCards count={4} />
         <Skeleton className="h-72 w-full rounded-2xl" />
       </div>
@@ -127,12 +144,9 @@ export default function StudentProgressPage() {
   if (stats.totalSessions === 0) {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader title="Progress" description="Your scores and stats, subject by subject." />
-        <EmptyState
-          icon={Flame}
-          title="No sessions yet"
-          description="Complete your first session to start building your stats and score history here."
-        />
+        <PageHeader title="Progress" description="Built from your teachers' report after every class." />
+        {/* No completed classes yet — the report shows its own empty state. */}
+        <ProgressReportView classLinkBase="/student/classes" />
       </div>
     );
   }
@@ -143,7 +157,7 @@ export default function StudentProgressPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Progress" description="Your scores and stats, subject by subject." />
+      <PageHeader title="Progress" description="Built from your teachers' report after every class." />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
@@ -156,8 +170,8 @@ export default function StudentProgressPage() {
               : undefined
           }
         />
-        <StatCard icon={Flame} value={stats.totalSessions} label="Sessions completed" />
-        <StatCard icon={MessageSquareQuote} value={stats.ratedSessions} label="Sessions scored by mentors" />
+        <StatCard icon={Flame} value={stats.totalSessions} label="Classes completed" />
+        <StatCard icon={MessageSquareQuote} value={stats.ratedSessions} label="Classes scored by teachers" />
         <StatCard
           icon={Star}
           value={topSubject?.subjectName ?? "—"}
@@ -166,6 +180,13 @@ export default function StudentProgressPage() {
         />
       </div>
 
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold text-ink">Progress report</h2>
+        <ProgressReportView classLinkBase="/student/classes" />
+      </section>
+
+      <h2 className="pt-2 text-lg font-semibold text-ink">Scores</h2>
+
       <AiInsightCard enabled={stats.ratedSessions > 0} />
 
       {stats.ratedSessions > 0 ? (
@@ -173,42 +194,14 @@ export default function StudentProgressPage() {
           <div className="flex flex-col gap-4 rounded-2xl border border-border bg-white p-6">
             <h3 className="text-base font-semibold text-ink">Score trend</h3>
             <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={trendData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                  <CartesianGrid stroke={CHART_COLORS.border} vertical={false} />
-                  <XAxis dataKey="date" tick={{ fontSize: 12, fill: CHART_COLORS.muted }} axisLine={false} tickLine={false} />
-                  <YAxis domain={[0, 10]} tick={{ fontSize: 12, fill: CHART_COLORS.muted }} axisLine={false} tickLine={false} />
-                  <Tooltip
-                    contentStyle={{ borderRadius: 12, border: `1px solid ${CHART_COLORS.border}`, fontSize: 13 }}
-                    formatter={(value) => [`${value}/10`, "Score"]}
-                  />
-                  <Line
-                    type="monotone"
-                    dataKey="rating"
-                    stroke={CHART_COLORS.limeDeep}
-                    strokeWidth={2.5}
-                    dot={{ r: 4, fill: CHART_COLORS.limeDeep }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
+              <ScoreTrendChart data={trendData} />
             </div>
           </div>
 
           <div className="flex flex-col gap-4 rounded-2xl border border-border bg-white p-6">
             <h3 className="text-base font-semibold text-ink">Score by subject</h3>
             <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={subjectData} margin={{ top: 8, right: 8, left: -20, bottom: 0 }}>
-                  <CartesianGrid stroke={CHART_COLORS.border} vertical={false} />
-                  <XAxis dataKey="name" tick={{ fontSize: 12, fill: CHART_COLORS.muted }} axisLine={false} tickLine={false} />
-                  <YAxis domain={[0, 10]} tick={{ fontSize: 12, fill: CHART_COLORS.muted }} axisLine={false} tickLine={false} />
-                  <Tooltip
-                    contentStyle={{ borderRadius: 12, border: `1px solid ${CHART_COLORS.border}`, fontSize: 13 }}
-                    formatter={(value, _name, item) => [`${value}/10 (${item.payload.count} sessions)`, "Average"]}
-                  />
-                  <Bar dataKey="average" fill={CHART_COLORS.lime} radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+              <SubjectScoreChart data={subjectData} />
             </div>
           </div>
         </div>

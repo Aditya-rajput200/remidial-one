@@ -9,23 +9,19 @@ import { cn } from "@/lib/cn";
 
 const TABS: { key: SessionStatus; label: string }[] = [
   { key: "upcoming", label: "Upcoming" },
-  { key: "completed", label: "Completed" },
+  { key: "completed", label: "Past" },
   { key: "cancelled", label: "Cancelled" },
 ];
 
 export function SessionTabs({
   sessions,
-  onReschedule,
-  onCancel,
-  onMarkComplete,
-  onRate,
+  viewer,
+  timezone,
   emptyAction,
 }: {
   sessions: DashboardSession[];
-  onReschedule?: (id: string, date: string) => void;
-  onCancel?: (id: string) => void;
-  onMarkComplete?: (id: string) => void;
-  onRate?: (id: string, rating: number, note?: string) => Promise<boolean> | void;
+  viewer: "student" | "mentor";
+  timezone: string;
   emptyAction?: ReactNode;
 }) {
   const [tab, setTab] = useState<SessionStatus>("upcoming");
@@ -35,15 +31,17 @@ export function SessionTabs({
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex gap-1 rounded-full border border-border bg-white p-1 w-fit">
+      <div className="flex w-fit gap-1 rounded-full border border-border bg-white p-1" role="tablist">
         {TABS.map((t) => (
           <button
             key={t.key}
             type="button"
+            role="tab"
+            aria-selected={tab === t.key}
             onClick={() => setTab(t.key)}
             className={cn(
               "rounded-full px-4 py-1.5 text-sm font-medium transition-colors duration-150",
-              tab === t.key ? "bg-ink text-white" : "text-muted hover:text-ink"
+              tab === t.key ? "bg-ink text-white" : "text-muted hover:text-ink",
             )}
           >
             {t.label} ({sessions.filter((s) => s.status === t.key).length})
@@ -54,21 +52,14 @@ export function SessionTabs({
       {filtered.length > 0 ? (
         <div className="flex flex-col gap-4">
           {filtered.map((session) => (
-            <SessionCard
-              key={session.id}
-              session={session}
-              onReschedule={onReschedule}
-              onCancel={onCancel}
-              onMarkComplete={onMarkComplete}
-              onRate={onRate}
-            />
+            <SessionCard key={session.id} session={session} viewer={viewer} timezone={timezone} />
           ))}
         </div>
       ) : (
         <EmptyState
           icon={CalendarClock}
-          title={`No ${tab} sessions`}
-          description={`You don't have any ${tab} sessions right now.`}
+          title={tab === "completed" ? "No past classes" : `No ${tab} classes`}
+          description={tab === "upcoming" ? "Your counsellor schedules classes — they'll appear here." : "Nothing here yet."}
           action={emptyAction}
         />
       )}

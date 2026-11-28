@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { cookies, headers } from "next/headers";
+import { after } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { generateRawToken, hashToken } from "@/lib/auth/tokens";
 import { SESSION_COOKIE } from "@/lib/auth/constants";
@@ -71,9 +72,15 @@ export const getCurrentSession = cache(async () => {
   }
 
   if (Date.now() - session.lastSeenAt.getTime() > LAST_SEEN_THROTTLE_MS) {
-    await prisma.session.update({
-      where: { id: session.id },
-      data: { lastSeenAt: new Date() },
+    // Bookkeeping only — run it after the response is sent so it never adds
+    // a DB round trip to the request's critical path.
+    const sessionId = session.id;
+    after(async () => {
+      await prisma.session
+        .update({ where: { id: sessionId }, data: { lastSeenAt: new Date() } })
+        .catch(() => {
+          /* best-effort; a missed lastSeenAt bump is harmless */
+        });
     });
   }
 

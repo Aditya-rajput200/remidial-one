@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useApi, useDebouncedValue } from "@/lib/client/apiCache";
 import { UsersRound, Search } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -49,25 +50,15 @@ function roleLabel(role: string) {
 export default function AdminUsersPage() {
   const [q, setQ] = useState("");
   const [role, setRole] = useState("");
-  const [users, setUsers] = useState<UserRow[] | null>(null);
-  const [error, setError] = useState("");
+  const debouncedQ = useDebouncedValue(q);
 
-  useEffect(() => {
-    const params = new URLSearchParams({ limit: "50" });
-    if (q) params.set("q", q);
-    if (role) params.set("role", role);
-    fetch(`/api/admin/users?${params.toString()}`)
-      .then(async (res) => {
-        const body = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(body?.error || `Request failed (${res.status})`);
-        return body;
-      })
-      .then((body) => {
-        setError("");
-        setUsers(body.users);
-      })
-      .catch((err) => setError(err instanceof Error ? err.message : "Could not load users."));
-  }, [q, role]);
+  const params = new URLSearchParams({ limit: "50" });
+  if (debouncedQ) params.set("q", debouncedQ);
+  if (role) params.set("role", role);
+  const { data, error } = useApi<{ users: UserRow[] }>(`/api/admin/users?${params.toString()}`, {
+    keepPreviousData: true,
+  });
+  const users = data?.users ?? null;
 
   return (
     <div className="flex flex-col gap-6">

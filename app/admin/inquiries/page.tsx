@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Inbox,
   Search,
@@ -14,6 +15,7 @@ import {
   MessageCircle,
   AlertTriangle,
   UserRound,
+  UserPlus,
 } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -264,6 +266,27 @@ function DetailPanel({
   const name = kind === "counselling" ? (detail as CounsellingDetail).studentName : (detail as ContactDetail).name;
   const phone = detail.phone;
 
+  // Who the submitted email actually belongs to matters: on a counselling
+  // request the submitter is usually the parent, so prefilling it as the
+  // student's login would create the student account on the parent's address.
+  // Only relation === "student" means the address is the learner's own.
+  const convertHref = (() => {
+    if (kind !== "counselling") return null;
+    const c = detail as CounsellingDetail;
+    const params = new URLSearchParams({ counsellingRequestId: c.id, name: c.studentName });
+    if (c.relation === "student") {
+      params.set("email", c.email);
+    } else {
+      params.set("parentName", c.parentName);
+      params.set("parentEmail", c.email);
+    }
+    if (c.phone) params.set("phone", c.phone);
+    if (c.classBand) params.set("grade", c.classBand);
+    if (c.focusArea) params.set("goals", c.focusArea);
+    if (c.preferredTime) params.set("preferredTime", c.preferredTime);
+    return `/admin/students/new?${params.toString()}`;
+  })();
+
   return (
     <aside className="flex flex-col gap-5 rounded-2xl border border-border bg-white p-5">
       {/* Header — avatar, name, status, type */}
@@ -310,6 +333,15 @@ function DetailPanel({
               WhatsApp
             </a>
           </>
+        ) : null}
+        {convertHref ? (
+          <Link
+            href={convertHref}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3.5 text-xs font-semibold text-ink transition hover:border-ink/40"
+          >
+            <UserPlus className="h-3.5 w-3.5" aria-hidden />
+            Convert to student
+          </Link>
         ) : null}
       </div>
 

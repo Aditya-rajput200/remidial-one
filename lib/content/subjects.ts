@@ -176,3 +176,14 @@ export const subjects: Subject[] = [
 export function getSubjectBySlug(slug: string) {
   return subjects.find((subject) => subject.slug === slug);
 }
+
+/**
+ * Canonical public page for a subject. /subjects/{slug} was consolidated into
+ * /online-tuition/{slug} (see lib/seo/redirects.ts) — link here directly so
+ * internal links never hop through a redirect.
+ */
+export function subjectPagePath(slug: string): string {
+  if (slug === "mathematics") return "/online-tuition/maths";
+  if (slug === "communication-skills") return "/skills";
+  return `/online-tuition/${slug}`;
+}

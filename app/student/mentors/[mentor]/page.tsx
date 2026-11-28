@@ -2,7 +2,7 @@
 
 import { useEffect, useState, use } from "react";
 import { notFound } from "next/navigation";
-import { UserRound, MessageSquare, CalendarPlus } from "lucide-react";
+import { UserRound, MessageSquare } from "lucide-react";
 import { useStudentData } from "@/lib/data/useStudentData";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { SessionCard } from "@/components/dashboard/SessionCard";
@@ -27,7 +27,7 @@ type MentorDetail = {
 
 export default function StudentMentorDetailPage(props: PageProps<"/student/mentors/[mentor]">) {
   const { mentor: mentorId } = use(props.params);
-  const { data, updateSessionStatus, rescheduleSession } = useStudentData();
+  const { data } = useStudentData();
   const [mentor, setMentor] = useState<MentorDetail | null | undefined>(undefined);
 
   useEffect(() => {
@@ -52,7 +52,7 @@ export default function StudentMentorDetailPage(props: PageProps<"/student/mento
         </div>
         <SkeletonDetailHeader />
         <div className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold text-ink">Session history</h2>
+          <h2 className="text-lg font-semibold text-ink">Class history</h2>
           <SkeletonSessionList count={2} />
         </div>
       </div>
@@ -67,16 +67,10 @@ export default function StudentMentorDetailPage(props: PageProps<"/student/mento
         title={mentor.name}
         description={mentor.subjects.map((s) => s.name).join(", ") || "Mentor"}
         action={
-          <div className="flex gap-2">
-            <Button href="/student/messages" variant="secondary-outline" size="sm" className="gap-1.5">
-              <MessageSquare className="h-4 w-4" aria-hidden />
-              Message
-            </Button>
-            <Button href={`/book/${mentorId}`} variant="primary-lime" size="sm" className="gap-1.5">
-              <CalendarPlus className="h-4 w-4" aria-hidden />
-              Book a Session
-            </Button>
-          </div>
+          <Button href="/student/messages" variant="primary-lime" size="sm" className="gap-1.5">
+            <MessageSquare className="h-4 w-4" aria-hidden />
+            Message
+          </Button>
         }
       />
 
@@ -98,28 +92,18 @@ export default function StudentMentorDetailPage(props: PageProps<"/student/mento
       </div>
 
       <div className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold text-ink">Session history</h2>
+        <h2 className="text-lg font-semibold text-ink">Class history</h2>
         {history.length > 0 ? (
           <div className="flex flex-col gap-4">
             {history.map((s) => (
-              <SessionCard
-                key={s.id}
-                session={s}
-                onReschedule={rescheduleSession}
-                onCancel={(id) => updateSessionStatus(id, "cancelled")}
-              />
+              <SessionCard key={s.id} session={s} viewer="student" timezone={data.timezone} />
             ))}
           </div>
         ) : (
           <EmptyState
             icon={UserRound}
-            title="No sessions yet"
-            description="Book your first session with this mentor to get started."
-            action={
-              <Button href={`/book/${mentorId}`} variant="primary-black">
-                Book a Session
-              </Button>
-            }
+            title="No classes yet"
+            description="Classes with this teacher will appear here once your advisor schedules them."
           />
         )}
       </div>

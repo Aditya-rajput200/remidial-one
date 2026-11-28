@@ -4,10 +4,14 @@ import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
-import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { FaqAccordion } from "@/components/ui/FaqAccordion";
 import { JsonLd } from "@/components/ui/JsonLd";
-import { buildMetadata, serviceJsonLd, faqJsonLd, itemListJsonLd } from "@/lib/seo";
+import { buildMetadata, servicePageGraph, itemListJsonLd } from "@/lib/seo";
+import { coreDepth } from "@/lib/content/depth/core";
+import { BOARD_COMPARISON } from "@/lib/content/depth/boards";
+import { PAGE_LASTMOD } from "@/lib/seo/inventory";
+import { AnswerBlock, GuideProse, mergeFaqs } from "@/components/content/DepthSections";
+import { ComparisonTable, FlowDiagram } from "@/components/content/Charts";
 import {
   coreServicePage,
   serviceSubjects,
@@ -16,6 +20,7 @@ import {
 } from "@/lib/content/onlineTuition";
 import { learnSubjects } from "@/lib/content/learn";
 import { cityPages } from "@/lib/content/cities";
+import { MoneyPageHero, TUITION_HIGHLIGHTS } from "@/components/leads/MoneyPageHero";
 
 const page = coreServicePage;
 
@@ -27,17 +32,25 @@ export function generateMetadata() {
   });
 }
 
+const faqs = mergeFaqs(page.faqs, coreDepth.faqs);
+
 export default function OnlineTuitionPage() {
   return (
     <>
       <JsonLd
-        data={serviceJsonLd({
-          name: "Online Tuition — 1-to-1",
-          description: page.metaDescription,
+        data={servicePageGraph({
           path: "/online-tuition",
+          title: page.title,
+          description: page.metaDescription,
+          serviceName: "Online Tuition, 1-to-1",
+          serviceType: "Online tuition",
+          dateModified: PAGE_LASTMOD.tuition,
+          keywords: coreDepth.keywords,
+          about: ["Online tuition", "One-to-one tutoring"],
+          educationalLevel: "Classes 5–12",
+          faqs,
         })}
       />
-      <JsonLd data={faqJsonLd(page.faqs)} />
       <JsonLd
         data={itemListJsonLd({
           name: "Online tuition service pages",
@@ -50,28 +63,29 @@ export default function OnlineTuitionPage() {
         })}
       />
 
-      <Section className="pb-10 pt-10 sm:pt-14">
-        <Breadcrumbs
-          items={[
-            { name: "Home", path: "/" },
-            { name: "Online Tuition", path: "/online-tuition" },
-          ]}
+      <MoneyPageHero
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Online Tuition", path: "/online-tuition" },
+        ]}
+        h1={page.h1}
+        usp={page.usp}
+        intro={page.intro}
+        highlights={TUITION_HIGHLIGHTS}
+        form={{ pageFamily: "tuition-core" }}
+      />
+
+      <AnswerBlock question={coreDepth.answer.question} answer={coreDepth.answer.answer} />
+
+      <Section>
+        <FlowDiagram title="How online tuition works at Remedial One" steps={coreDepth.steps} />
+        <ComparisonTable
+          className="mt-6"
+          title={coreDepth.formats.title}
+          columns={coreDepth.formats.columns}
+          rows={coreDepth.formats.rows}
+          caption={coreDepth.formats.caption}
         />
-        <div className="mt-6 flex max-w-2xl flex-col gap-5">
-          <h1 className="text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-            {page.h1}
-          </h1>
-          <p className="text-lg font-medium text-ink">{page.usp}</p>
-          <p className="text-lg leading-relaxed text-muted">{page.intro}</p>
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Button href="/learning-gap-assessment" variant="primary-lime" size="lg">
-              Start a Free Assessment
-            </Button>
-            <Button href="/book-counselling" variant="secondary-outline" size="lg">
-              Book Free Counselling
-            </Button>
-          </div>
-        </div>
       </Section>
 
       <Section tone="surface">
@@ -81,7 +95,7 @@ export default function OnlineTuitionPage() {
             <ul className="mt-6 flex flex-col gap-3">
               {page.covers.map((item) => (
                 <li key={item} className="flex items-start gap-3 text-sm text-ink sm:text-base">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-lime-ink" aria-hidden />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-lime-deep" aria-hidden />
                   {item}
                 </li>
               ))}
@@ -92,7 +106,7 @@ export default function OnlineTuitionPage() {
             <ul className="mt-6 flex flex-col gap-3">
               {page.whyOneToOne.map((item) => (
                 <li key={item} className="flex items-start gap-3 text-sm text-ink sm:text-base">
-                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-lime-ink" aria-hidden />
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-lime-deep" aria-hidden />
                   {item}
                 </li>
               ))}
@@ -162,10 +176,23 @@ export default function OnlineTuitionPage() {
         </div>
       </Section>
 
+      <Section>
+        <SectionHeading eyebrow="Boards" title="Online tuition for every school board" description="Sessions follow the student's own board and textbook. Here's how the main boards differ." />
+        <ComparisonTable
+          className="mt-8"
+          title={BOARD_COMPARISON.title}
+          columns={BOARD_COMPARISON.columns}
+          rows={BOARD_COMPARISON.rows}
+          caption={BOARD_COMPARISON.caption}
+        />
+      </Section>
+
+      <GuideProse eyebrow="Choosing well" heading={coreDepth.choose.heading} paragraphs={coreDepth.choose.paragraphs} />
+
       <Section tone="surface">
         <SectionHeading eyebrow="FAQ" title="Questions about online tuition" />
         <div className="mt-8 max-w-3xl">
-          <FaqAccordion faqs={page.faqs} />
+          <FaqAccordion faqs={faqs} />
         </div>
       </Section>
 

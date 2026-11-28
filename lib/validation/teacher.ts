@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TECH_ASSESSMENT_ITEMS, TECH_ASSESSMENT_STATES, DEMO_RATING_CATEGORIES } from "@/lib/teacher/constants";
+import { attributionSchema } from "@/lib/validation/leads";
 
 // Honeypot — see lib/validation/leads.ts for the rationale.
 const honeypot = z.string().max(0).optional().or(z.literal(""));
@@ -18,6 +19,7 @@ export const teacherLeadSchema = z.object({
   interestedSubjects: z.array(z.string().trim().max(80)).max(20).default([]),
   interestedGrades: z.array(z.string().trim().max(80)).max(20).default([]),
   message: z.string().trim().max(2000).optional(),
+  attribution: attributionSchema,
   website: honeypot,
 });
 

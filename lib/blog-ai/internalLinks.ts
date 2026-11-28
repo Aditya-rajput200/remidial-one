@@ -20,12 +20,14 @@ const TARGET_ROUTES: { match: RegExp; url: string }[] = [
   { match: /personali[sz]ed|individual learning|tailored/i, url: "/personalized-learning" },
   { match: /one[- ]to[- ]one|1[- ]to[- ]1|1:1|private tuition|individual tuition/i, url: "/one-to-one-tuition" },
   { match: /become a mentor|join as|hiring|teach with|career/i, url: "/become-a-mentor" },
-  { match: /mentor|tutor|teacher/i, url: "/mentors" },
+  // Tutor mentions link to the tuition money page, not /mentors (which has no
+  // published profiles yet — a dead end for a reader ready to act).
+  { match: /mentor|tutor|teacher/i, url: "/online-tuition" },
   { match: /how it works|method|process|approach/i, url: "/one-to-one-tuition#how-it-works" },
   { match: /pricing|price|cost|\bfee\b|\bplan\b/i, url: "/one-to-one-tuition" },
   { match: /online tuition|online class|online coaching/i, url: "/online-tuition" },
   { match: /learn|library|concept|study guide|resource/i, url: "/learn" },
-  { match: /subject/i, url: "/subjects" },
+  { match: /subject/i, url: "/online-tuition/all-classes-and-subjects" },
   { match: /\bclass(es)?\b|\bgrade\b/i, url: "/classes" },
   { match: /skill/i, url: "/skills" },
   { match: /faq|frequently asked|common question/i, url: "/faq" },

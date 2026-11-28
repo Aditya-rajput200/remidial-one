@@ -392,11 +392,23 @@ export const concepts: Concept[] = [
           "Grouping the factors in pairs shows the same thing: 1024 = (2 × 2 × 2 × 2 × 2) × (2 × 2 × 2 × 2 × 2) = 32 × 32.",
         ],
       },
+      {
+        heading: "By the long-division method",
+        body: [
+          "Group the digits in pairs from the right: 10 | 24. The largest square not more than 10 is 9 = 3², so the first digit of the root is 3, leaving a remainder of 1.",
+          "Bring down the next pair to make 124. Double the root so far (3 × 2 = 6) and find the digit d for which 6d × d is at most 124. That digit is 2, because 62 × 2 = 124 exactly. The remainder is 0, so √1024 = 32.",
+          "A quick estimate checks it: 30² = 900 and 35² = 1225, so the root lies between 30 and 35. A square ending in 4 has a root ending in 2 or 8, which leaves 32.",
+        ],
+      },
     ],
     workedExamples: [
       {
         prompt: "Confirm √1024 = 32.",
         steps: ["32 × 32 = 32 × 30 + 32 × 2", "= 960 + 64", "= 1024. ✓"],
+      },
+      {
+        prompt: "Find √10.24.",
+        steps: ["10.24 = 1024 ÷ 100", "√10.24 = √1024 ÷ √100 = 32 ÷ 10", "= 3.2"],
       },
     ],
     faqs: [
@@ -443,6 +455,16 @@ export const concepts: Concept[] = [
         ],
       },
     ],
+    workedExamples: [
+      {
+        prompt: "Convert 0.75 tonnes to kilograms.",
+        steps: ["Multiply by 1,000.", "0.75 × 1,000 = 750", "0.75 tonnes = 750 kg."],
+      },
+      {
+        prompt: "Convert 4,200 kg to tonnes.",
+        steps: ["Divide by 1,000.", "4,200 ÷ 1,000 = 4.2", "4,200 kg = 4.2 tonnes."],
+      },
+    ],
     faqs: [
       { question: "How many kg are in 1 ton?", answer: "1 metric tonne = 1,000 kg." },
       { question: "How do you convert tons to kg?", answer: "Multiply the number of metric tonnes by 1,000. So 2.5 tonnes = 2,500 kg." },
@@ -483,11 +505,28 @@ export const concepts: Concept[] = [
           "On the international (short-scale) system, one billion is a thousand million. In the Indian numbering system the same value is 100 crore, since 1 crore = 10 million. So 1 billion = 1,000 million = 100 crore.",
         ],
       },
+      {
+        heading: "Going the other way: millions to billions",
+        body: [
+          "To turn millions into billions, divide by 1,000 instead of multiplying. 4,500 million ÷ 1,000 = 4.5 billion. Moving the decimal point three places to the left does the same job.",
+        ],
+      },
+    ],
+    workedExamples: [
+      {
+        prompt: "Convert 3.75 billion to million.",
+        steps: ["Multiply by 1,000.", "3.75 × 1,000 = 3,750", "3.75 billion = 3,750 million."],
+      },
+      {
+        prompt: "Convert 450 million to billion.",
+        steps: ["Divide by 1,000.", "450 ÷ 1,000 = 0.45", "450 million = 0.45 billion."],
+      },
     ],
     faqs: [
       { question: "How many millions make a billion?", answer: "1,000 million make 1 billion." },
       { question: "How many zeros are in a billion?", answer: "A billion has nine zeros: 1,000,000,000." },
       { question: "What is 1 billion in the Indian system?", answer: "1 billion equals 100 crore (1 crore = 10 million)." },
+      { question: "Has a billion always meant 1,000 million?", answer: "Not everywhere. Older British usage once called a million million a billion (the long scale). Today the UK, India and the US all use the short scale, where 1 billion = 1,000 million." },
     ],
     related: [
       { subjectSlug: "conversions", slug: "ton-to-kg", label: "1 ton to kg" },
@@ -586,6 +625,12 @@ export const concepts: Concept[] = [
         ],
       },
     ],
+    workedExamples: [
+      {
+        prompt: "Calculate the molar mass of acetone, C₃H₆O.",
+        steps: ["Carbon: 3 × 12.01 = 36.03", "Hydrogen: 6 × 1.008 = 6.048", "Oxygen: 1 × 16.00 = 16.00", "Total: 36.03 + 6.048 + 16.00 = 58.08 g/mol (to two decimal places)."],
+      },
+    ],
     faqs: [
       { question: "What is the chemical formula of acetone?", answer: "The molecular formula is C₃H₆O, commonly written (CH₃)₂CO." },
       { question: "What is the IUPAC name of acetone?", answer: "Propan-2-one (also called propanone)." },
@@ -627,6 +672,16 @@ export const concepts: Concept[] = [
           "Natural indicators come from plants — litmus (from lichen), turmeric, and red cabbage juice all change colour with acidity. Synthetic indicators like phenolphthalein and methyl orange are made in the lab and give sharper, more reliable colour changes for titrations.",
           "Olfactory indicators (such as onion or vanilla) change smell rather than colour, useful for visually impaired students.",
         ],
+      },
+    ],
+    workedExamples: [
+      {
+        prompt: "A solution turns phenolphthalein pink and turns red litmus blue. Is it acidic or basic?",
+        steps: ["Phenolphthalein is pink only in a base.", "Red litmus turns blue only in a base.", "Both tests agree, so the solution is basic."],
+      },
+      {
+        prompt: "What colour will methyl orange show in lemon juice?",
+        steps: ["Lemon juice is acidic (it contains citric acid).", "Methyl orange is red in acid.", "So the solution turns red."],
       },
     ],
     faqs: [
@@ -673,6 +728,18 @@ export const concepts: Concept[] = [
           "Action words can describe things you can see (jump, kick, dance) or things you cannot see happening but still do (think, know, believe).",
         ],
       },
+      {
+        heading: "Action words and time",
+        body: [
+          "Action words change their form to show when something happens: I walk (now), I walked (in the past), I will walk (in the future). Spotting this change is the first step toward learning tenses.",
+        ],
+      },
+    ],
+    workedExamples: [
+      {
+        prompt: "Find the action words: 'Riya runs to school and reads a book.'",
+        steps: ["Ask what Riya does.", "She runs, and she reads.", "The action words are 'runs' and 'reads'."],
+      },
     ],
     faqs: [
       { question: "What are action words?", answer: "Action words are verbs — they show what someone or something does, like run, eat or write." },
@@ -714,6 +781,18 @@ export const concepts: Concept[] = [
           "A common naming word names any one of a group — boy, city, river. A proper naming word names one particular one and always starts with a capital letter — Arjun, Mumbai, Ganga.",
           "Some naming words name things you cannot see or touch, like feelings and ideas: love, courage, freedom. These are called abstract nouns.",
         ],
+      },
+      {
+        heading: "One or many: singular and plural",
+        body: [
+          "Most naming words add -s to show more than one: one book, two books. Some change differently: box becomes boxes, and child becomes children.",
+        ],
+      },
+    ],
+    workedExamples: [
+      {
+        prompt: "Find the naming words: 'Arjun took his dog to the park in Pune.'",
+        steps: ["Ask who or what the sentence is about, and where.", "Arjun (a person), dog (an animal), park (a place), Pune (a place).", "Arjun and Pune are proper naming words, so they start with capital letters."],
       },
     ],
     faqs: [

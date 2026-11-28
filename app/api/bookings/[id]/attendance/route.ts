@@ -16,22 +16,26 @@ const bodySchema = z.discriminatedUnion("action", [
  * rather than reusing the old one, so a participant's full in/out history is
  * preserved — actualStartedAt/actualEndedAt on Booking are just the
  * first-join/last-leave summary derived from those rows.
+ *
+ * A moderator's join and leave are logged (admins see them on the session
+ * details page) but never move the class's own timing: those times describe
+ * the student and teacher's class, are shown to both of them, and would
+ * otherwise give away a hidden observer who arrived first or left last.
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const user = await requireUser();
     const { id: bookingId } = await params;
     const body = bodySchema.parse(await request.json());
-    const { booking } = await loadAccessibleBooking(bookingId, user);
+    const { booking, isModerator } = await loadAccessibleBooking(bookingId, user);
 
     if (body.action === "join") {
       const now = new Date();
       await prisma.$transaction([
         prisma.sessionAttendance.create({ data: { bookingId, userId: user.id, joinedAt: now } }),
-        prisma.booking.update({
-          where: { id: bookingId },
-          data: booking.actualStartedAt ? {} : { actualStartedAt: now },
-        }),
+        ...(isModerator || booking.actualStartedAt
+          ? []
+          : [prisma.booking.update({ where: { id: bookingId }, data: { actualStartedAt: now } })]),
       ]);
       return NextResponse.json({ ok: true });
     }
@@ -46,7 +50,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       ...(openAttendance
         ? [prisma.sessionAttendance.update({ where: { id: openAttendance.id }, data: { leftAt: now } })]
         : []),
-      prisma.booking.update({ where: { id: bookingId }, data: { actualEndedAt: now } }),
+      ...(isModerator ? [] : [prisma.booking.update({ where: { id: bookingId }, data: { actualEndedAt: now } })]),
     ]);
     return NextResponse.json({ ok: true });
   } catch (error) {

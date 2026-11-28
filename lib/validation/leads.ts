@@ -11,6 +11,55 @@ import { z } from "zod";
 // validation error, so bots don't learn to leave the field blank.
 const honeypot = z.string().optional();
 
+// Client-captured attribution (lib/analytics/attribution.ts). Every field is
+// optional and length-capped: it is untrusted, best-effort marketing metadata,
+// so a malformed value is truncated rather than allowed to fail the lead.
+const attrString = (max: number) =>
+  z
+    .string()
+    .optional()
+    .transform((v) => (v ? v.trim().slice(0, max) || undefined : undefined));
+
+export const attributionSchema = z
+  .object({
+    firstLandingPage: attrString(500),
+    firstReferrer: attrString(200),
+    firstSource: attrString(200),
+    utmSource: attrString(100),
+    utmMedium: attrString(100),
+    utmCampaign: attrString(150),
+    utmTerm: attrString(150),
+    utmContent: attrString(150),
+    firstSeenAt: attrString(40),
+    conversionPage: attrString(300),
+  })
+  .partial()
+  .optional()
+  .catch(undefined);
+
+export type AttributionInput = z.infer<typeof attributionSchema>;
+
+// The short inline form on money pages: name, WhatsApp, class, subject — the
+// minimum the plan allows. No email: asking for it here measurably costs leads,
+// and counselling happens on WhatsApp anyway.
+export const inlineLeadSchema = z.object({
+  studentName: z.string().trim().min(1, "Please enter a name.").max(120),
+  whatsapp: z
+    .string()
+    .trim()
+    .transform((v) => v.replace(/[\s\-()]/g, ""))
+    .pipe(z.string().regex(/^\+?\d{10,15}$/, "Enter a valid WhatsApp number (10 digits, or with country code).")),
+  classLevel: z.string().trim().min(1, "Please choose a class.").max(40),
+  subject: z.string().trim().min(1, "Please choose a subject.").max(60),
+  board: z.string().trim().max(40).optional(),
+  /** Learning need the page is about, e.g. "remedial", "board exam revision". */
+  need: z.string().trim().max(120).optional(),
+  /** lib/seo/inventory PageFamily of the page the form sits on. */
+  pageFamily: z.string().trim().max(40).optional(),
+  attribution: attributionSchema,
+  website: honeypot,
+});
+
 export const counsellingRequestSchema = z.object({
   parentName: z.string().trim().min(1, "Please enter a parent or guardian name.").max(120),
   studentName: z.string().trim().min(1, "Please enter the student's name.").max(120),
@@ -21,6 +70,7 @@ export const counsellingRequestSchema = z.object({
   focusArea: z.string().trim().max(200).optional(),
   preferredTime: z.enum(["morning", "afternoon", "evening"]).optional(),
   message: z.string().trim().max(2000).optional(),
+  attribution: attributionSchema,
   website: honeypot,
 });
 

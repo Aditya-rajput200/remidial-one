@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useApi, useDebouncedValue } from "@/lib/client/apiCache";
 import { ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Badge } from "@/components/ui/Badge";
@@ -21,15 +22,14 @@ type AuditRow = {
 
 export default function AdminAuditPage() {
   const [action, setAction] = useState("");
-  const [logs, setLogs] = useState<AuditRow[] | null>(null);
+  const debouncedAction = useDebouncedValue(action);
 
-  useEffect(() => {
-    const params = new URLSearchParams();
-    if (action) params.set("action", action);
-    fetch(`/api/admin/audit?${params.toString()}`)
-      .then((res) => res.json())
-      .then((body) => setLogs(body.logs));
-  }, [action]);
+  const params = new URLSearchParams();
+  if (debouncedAction) params.set("action", debouncedAction);
+  const { data } = useApi<{ logs: AuditRow[] }>(`/api/admin/audit?${params.toString()}`, {
+    keepPreviousData: true,
+  });
+  const logs = data?.logs ?? null;
 
   return (
     <div className="flex flex-col gap-6">
