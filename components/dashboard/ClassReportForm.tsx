@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { CheckCircle2, Plus, Trash2, Upload } from "lucide-react";
+import { Plus, Trash2, Upload } from "lucide-react";
 import { fetchJson, invalidateApi } from "@/lib/client/apiCache";
 import type { ClassRecord } from "@/lib/classes/reports";
 import { ClassRecordHeader } from "@/components/dashboard/ClassRecordView";
@@ -12,6 +12,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { Badge } from "@/components/ui/Badge";
 import { cn } from "@/lib/cn";
 import { useNow } from "@/lib/client/useNow";
+import { confirmToast, toast, toastError } from "@/lib/toast";
 
 type Attendance = "PRESENT" | "LATE" | "ABSENT";
 
@@ -61,26 +62,28 @@ export function ClassReportForm({
   const [noteFile, setNoteFile] = useState<File | null>(null);
 
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [saved, setSaved] = useState("");
 
   const absent = attendance === "ABSENT";
 
   async function removeExistingHomework(id: string, title: string) {
-    if (!window.confirm(`Remove "${title}"? The student will no longer see it.`)) return;
+    const ok = await confirmToast(`Remove "${title}"?`, {
+      description: "The student will no longer see it.",
+      confirmLabel: "Remove",
+      destructive: true,
+    });
+    if (!ok) return;
     try {
       await fetchJson(`/api/homework/${id}`, { method: "DELETE" });
+      toast.success("Homework removed");
       onSaved();
     } catch (removeError) {
-      setError(removeError instanceof Error ? removeError.message : "Couldn't remove that homework.");
+      toastError(removeError, "Couldn't remove that homework.");
     }
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
-    setError("");
-    setSaved("");
 
     const drafts = homework.filter((item) => item.title.trim());
 
@@ -127,7 +130,7 @@ export function ClassReportForm({
       setHomework([]);
       setNoteTitle("");
       setNoteFile(null);
-      setSaved(
+      toast.success(
         existing
           ? "Report updated."
           : result.status === "NO_SHOW"
@@ -139,7 +142,7 @@ export function ClassReportForm({
       invalidateApi("/api/progress");
       onSaved();
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Couldn't save the report.");
+      toastError(submitError, "Couldn't save the report.");
     } finally {
       setBusy(false);
     }
@@ -342,18 +345,6 @@ export function ClassReportForm({
         </div>
         {noteFile && !noteTitle.trim() ? <p className="text-xs text-error">Give the file a title to share it.</p> : null}
       </section>
-
-      {error ? (
-        <p role="alert" className="text-sm font-medium text-error">
-          {error}
-        </p>
-      ) : null}
-      {saved ? (
-        <p className="flex items-center gap-2 rounded-xl bg-lime-soft p-3 text-sm font-medium text-ink">
-          <CheckCircle2 className="h-4 w-4" aria-hidden />
-          {saved}
-        </p>
-      ) : null}
 
       <div className="flex flex-wrap gap-3">
         <Button type="submit" variant="primary-lime" disabled={busy || (Boolean(noteFile) && !noteTitle.trim())} className="gap-1.5">

@@ -18,6 +18,7 @@ import {
   type QuestionType,
 } from "@/components/assessment/QuestionEditorForm";
 import { STATUS_TONE, STATUS_LABEL } from "@/components/assessment/status";
+import { confirmToast, fetchWithToast, toast } from "@/lib/toast";
 
 type BankQuestion = {
   id: string;
@@ -59,22 +60,34 @@ export default function QuestionBankPage() {
   }, [refetch]);
 
   async function approve(id: string) {
-    await fetch(`/api/questions/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: "APPROVED" }),
-    });
+    await fetchWithToast(
+      `/api/questions/${id}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "APPROVED" }),
+      },
+      { error: "Could not approve the question.", success: "Question approved" },
+    );
     await refetch();
   }
 
   async function archive(id: string) {
-    if (!window.confirm("Archive this question? It will no longer appear in search but stays linked to any test that already uses it.")) return;
-    await fetch(`/api/questions/${id}`, { method: "DELETE" });
+    const ok = await confirmToast("Archive this question?", {
+      description: "It will no longer appear in search but stays linked to any test that already uses it.",
+      confirmLabel: "Archive",
+    });
+    if (!ok) return;
+    await fetchWithToast(`/api/questions/${id}`, { method: "DELETE" }, { error: "Could not archive the question.", success: "Question archived" });
     await refetch();
   }
 
   async function duplicate(id: string) {
-    await fetch(`/api/questions/${id}/duplicate`, { method: "POST" });
+    await fetchWithToast(
+      `/api/questions/${id}/duplicate`,
+      { method: "POST" },
+      { error: "Could not duplicate the question.", success: "Question duplicated" },
+    );
     await refetch();
   }
 
@@ -160,15 +173,13 @@ export default function QuestionBankPage() {
 function CreateQuestionForm({ onCreated }: { onCreated: () => void }) {
   const [draft, setDraft] = useState<QuestionDraft>(defaultDraft());
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
 
   async function handleSubmit() {
     if (!draft.text.trim()) {
-      setError("Add question text.");
+      toast.error("Add question text.");
       return;
     }
     setSaving(true);
-    setError("");
     const res = await fetch("/api/questions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -177,9 +188,10 @@ function CreateQuestionForm({ onCreated }: { onCreated: () => void }) {
     setSaving(false);
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      setError(body?.error ?? "Could not create question.");
+      toast.error(body?.error ?? "Could not create question.");
       return;
     }
+    toast.success("Question saved");
     setDraft(defaultDraft());
     onCreated();
   }
@@ -191,7 +203,6 @@ function CreateQuestionForm({ onCreated }: { onCreated: () => void }) {
         <Button variant="primary-lime" onClick={handleSubmit} disabled={saving}>
           {saving ? "Saving…" : "Save Question"}
         </Button>
-        {error ? <p className="text-xs font-medium text-error">{error}</p> : null}
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import { AUDIT_ACTIONS } from "@/lib/audit/actions";
 import { assignCounsellorSchema } from "@/lib/validation/students";
 import { OnboardingValidationError } from "@/lib/students/errors";
 import { createNotification } from "@/lib/notifications/create";
+import { Prisma } from "@/lib/generated/prisma/client";
 
 /** Full onboarding state for one student: requirements, teachers, parents. */
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -141,6 +142,78 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
 
     return NextResponse.json({ student: { id, assignedCounsellorId } });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}
+
+/**
+ * Hard-deletes a student (the User row + everything that cascades from it:
+ * StudentProfile, subject requirements, parent links, message threads,
+ * assessment assignments, sessions, notifications). Mirrors the mentor delete
+ * rule: refused once the student has real history — classes, packages (which
+ * cascade into Payment rows), assessment attempts, or payments — so billing
+ * and academic records are never silently wiped. Disable the account instead.
+ * Linked parent accounts are kept. SUPER_ADMIN by default (users.delete is
+ * not in the ADMIN baseline).
+ */
+export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const actor = await requirePermission("users.delete");
+    const { id } = await params;
+
+    const student = await prisma.studentProfile.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        userId: true,
+        user: { select: { name: true, email: true } },
+        _count: { select: { bookings: true, packages: true, studentAssessments: true } },
+      },
+    });
+    if (!student) return NextResponse.json({ error: "Student not found" }, { status: 404 });
+
+    const payments = await prisma.payment.count({ where: { payerUserId: student.userId } });
+    const { bookings, packages, studentAssessments } = student._count;
+
+    if (bookings > 0 || packages > 0 || studentAssessments > 0 || payments > 0) {
+      const what = [
+        bookings > 0 && "classes",
+        packages > 0 && "packages",
+        payments > 0 && "payments",
+        studentAssessments > 0 && "test attempts",
+      ].filter(Boolean);
+      return NextResponse.json(
+        {
+          error: `${student.user.name} has ${what.join(", ")} on record and can't be deleted. Disable the account instead to keep the history intact.`,
+        },
+        { status: 409 },
+      );
+    }
+
+    try {
+      await prisma.user.delete({ where: { id: student.userId } });
+    } catch (error) {
+      // A RESTRICT edge we didn't pre-check (e.g. whiteboard or feedback rows
+      // authored by this user) — report it instead of a generic 500.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+        return NextResponse.json(
+          { error: "This student has other activity on record and can't be deleted. Disable the account instead." },
+          { status: 409 },
+        );
+      }
+      throw error;
+    }
+
+    await recordAuditLog({
+      actorId: actor.id,
+      action: AUDIT_ACTIONS.STUDENT_DELETED,
+      resourceType: "StudentProfile",
+      resourceId: id,
+      metadata: { name: student.user.name, email: student.user.email, userId: student.userId },
+    });
+
+    return NextResponse.json({ ok: true });
   } catch (error) {
     return errorResponse(error);
   }

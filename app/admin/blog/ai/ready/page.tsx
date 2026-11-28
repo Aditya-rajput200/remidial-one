@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonTable } from "@/components/dashboard/DashboardSkeletons";
 import { blogAiApi } from "@/components/admin/blog-ai/api";
 import { cn } from "@/lib/cn";
+import { confirmToast, toast } from "@/lib/toast";
 
 type Row = {
   id: string;
@@ -26,7 +27,6 @@ export default function ReadyToPublishPage() {
   const [rows, setRows] = useState<Row[] | null>(null);
   const [publishingId, setPublishingId] = useState<string | null>(null);
   const [published, setPublished] = useState<Record<string, string>>({});
-  const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
@@ -53,15 +53,22 @@ export default function ReadyToPublishPage() {
   }, [reloadKey]);
 
   async function publish(id: string) {
-    if (!confirm("Publish this post now with no further edits?")) return;
-    setError(null);
+    const ok = await confirmToast("Publish this post now?", {
+      description: "It goes live with no further edits.",
+      confirmLabel: "Publish",
+    });
+    if (!ok) return;
     setPublishingId(id);
     try {
       const res = await blogAiApi.approve({ blogPostId: id });
       setPublished((prev) => ({ ...prev, [id]: res.liveUrl }));
       setRows((prev) => prev?.filter((r) => r.id !== id) ?? null);
+      toast.success("Post published", {
+        description: res.liveUrl,
+        action: { label: "View", onClick: () => window.open(res.liveUrl, "_blank", "noopener") },
+      });
     } catch (e) {
-      setError(`${id}: ${(e as Error).message}`);
+      toast.error(`Publish failed: ${(e as Error).message}`);
     } finally {
       setPublishingId(null);
     }
@@ -96,12 +103,6 @@ export default function ReadyToPublishPage() {
             ))}
           </ul>
         </div>
-      ) : null}
-
-      {error ? (
-        <p className="rounded-xl bg-error-soft px-4 py-3 text-sm font-medium text-error" role="alert">
-          {error}
-        </p>
       ) : null}
 
       {rows === null ? (

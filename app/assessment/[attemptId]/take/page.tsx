@@ -7,6 +7,7 @@ import { useSession } from "@/lib/auth/SessionProvider";
 import { Button } from "@/components/ui/Button";
 import { AnswerInput } from "@/components/assessment/AnswerInput";
 import { MathText } from "@/components/assessment/MathText";
+import { fetchWithToast, toast, toastResponseError } from "@/lib/toast";
 
 type QuestionItem = {
   moduleQuestionId: string;
@@ -100,7 +101,15 @@ export default function TakeAssessmentPage() {
   }, [data?.attempt.serverExpiresAt]);
 
   const handleSubmit = useCallback(async () => {
-    await fetch(`/api/student/attempts/${attemptId}/submit`, { method: "POST" });
+    const res = await fetch(`/api/student/attempts/${attemptId}/submit`, { method: "POST" }).catch(() => null);
+    if (!res?.ok) {
+      // Don't flip to the "submitted" screen on a failed request — the
+      // student can retry with the Submit button.
+      if (res) await toastResponseError(res, "Couldn't submit your assessment. Please try again.");
+      else toast.error("Couldn't submit your assessment. Check your connection and try again.");
+      return;
+    }
+    toast.success("Assessment submitted");
     setSubmitted(true);
   }, [attemptId]);
 
@@ -139,26 +148,42 @@ export default function TakeAssessmentPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ response }),
+      }).catch(() => null);
+      if (res?.ok) {
+        window.localStorage.removeItem(localKey(attemptId, moduleQuestionId));
+        return;
+      }
+      // Fixed id: repeated failures update one toast instead of stacking.
+      toast.warning("Answer not synced yet", {
+        id: "answer-autosave",
+        description: "It's saved on this device and will be restored when you reconnect.",
       });
-      if (res.ok) window.localStorage.removeItem(localKey(attemptId, moduleQuestionId));
     }, 600);
   }
 
   async function uploadAttachment(moduleQuestionId: string, file: File) {
     const formData = new FormData();
     formData.set("file", file);
-    const res = await fetch(`/api/student/attempts/${attemptId}/answers/${moduleQuestionId}/attachment`, { method: "POST", body: formData });
-    if (res.ok) await load();
+    const res = await fetchWithToast(
+      `/api/student/attempts/${attemptId}/answers/${moduleQuestionId}/attachment`,
+      { method: "POST", body: formData },
+      { error: "Could not upload the file.", success: "File attached" },
+    );
+    if (res) await load();
   }
 
   async function toggleMarkForReview() {
     if (!currentQuestion) return;
     const marked = currentQuestion.state !== "MARKED_FOR_REVIEW" && currentQuestion.state !== "ANSWERED_MARKED";
-    await fetch(`/api/student/attempts/${attemptId}/mark-review/${currentQuestion.moduleQuestionId}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ marked }),
-    });
+    await fetchWithToast(
+      `/api/student/attempts/${attemptId}/mark-review/${currentQuestion.moduleQuestionId}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ marked }),
+      },
+      { error: "Could not update the review mark." },
+    );
     await load();
   }
 

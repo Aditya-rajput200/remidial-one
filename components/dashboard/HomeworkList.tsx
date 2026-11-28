@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Textarea } from "@/components/ui/Textarea";
 import { cn } from "@/lib/cn";
+import { confirmToast, toast, toastError } from "@/lib/toast";
 
 const FILTERS = [
   { key: "open", label: "To do" },
@@ -92,11 +93,8 @@ function HomeworkItem({ item, viewer }: { item: HomeworkDto; viewer: "student" |
   const [mode, setMode] = useState<"view" | "act">("view");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-
-  async function send(body: unknown, method: "PATCH" | "DELETE" = "PATCH") {
+  async function send(body: unknown, method: "PATCH" | "DELETE" = "PATCH", successMessage?: string) {
     setBusy(true);
-    setError("");
     try {
       await fetchJson(`/api/homework/${item.id}`, {
         method,
@@ -107,8 +105,9 @@ function HomeworkItem({ item, viewer }: { item: HomeworkDto; viewer: "student" |
       invalidateApi("/api/progress");
       setMode("view");
       setText("");
+      if (successMessage) toast.success(successMessage);
     } catch (sendError) {
-      setError(sendError instanceof Error ? sendError.message : "Something went wrong.");
+      toastError(sendError);
     } finally {
       setBusy(false);
     }
@@ -160,12 +159,6 @@ function HomeworkItem({ item, viewer }: { item: HomeworkDto; viewer: "student" |
         </p>
       ) : null}
 
-      {error ? (
-        <p role="alert" className="text-xs font-medium text-error">
-          {error}
-        </p>
-      ) : null}
-
       {mode === "act" ? (
         <div className="flex flex-col gap-2">
           <Textarea
@@ -180,7 +173,11 @@ function HomeworkItem({ item, viewer }: { item: HomeworkDto; viewer: "student" |
               variant="primary-black"
               disabled={busy}
               onClick={() =>
-                send(viewer === "student" ? { action: "submit", note: text } : { action: "review", feedback: text })
+                send(
+                  viewer === "student" ? { action: "submit", note: text } : { action: "review", feedback: text },
+                  "PATCH",
+                  viewer === "student" ? "Homework handed in" : "Feedback sent",
+                )
               }
             >
               {busy ? "Saving…" : viewer === "student" ? "Hand it in" : "Mark reviewed"}
@@ -210,8 +207,13 @@ function HomeworkItem({ item, viewer }: { item: HomeworkDto; viewer: "student" |
               variant="ghost"
               className="gap-1.5 text-error hover:bg-error-soft"
               disabled={busy}
-              onClick={() => {
-                if (window.confirm(`Remove "${item.title}"? The student will no longer see it.`)) void send(null, "DELETE");
+              onClick={async () => {
+                const ok = await confirmToast(`Remove "${item.title}"?`, {
+                  description: "The student will no longer see it.",
+                  confirmLabel: "Remove",
+                  destructive: true,
+                });
+                if (ok) void send(null, "DELETE", "Homework removed");
               }}
             >
               <Trash2 className="h-4 w-4" aria-hidden />

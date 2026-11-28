@@ -15,6 +15,7 @@ import {
   type QuestionDraft,
   type QuestionType,
 } from "@/components/assessment/QuestionEditorForm";
+import { toast, toastResponseError } from "@/lib/toast";
 
 type BankQuestion = {
   id: string;
@@ -129,12 +130,19 @@ function FromBankTab({ onAdd }: { onAdd: (questionId: string, marks: number) => 
                   disabled={addingId === question.id}
                   onClick={async () => {
                     setAddingId(question.id);
-                    await fetch(`/api/questions/${question.id}`, {
+                    const res = await fetch(`/api/questions/${question.id}`, {
                       method: "PATCH",
                       headers: { "Content-Type": "application/json" },
                       body: JSON.stringify({ status: "APPROVED" }),
-                    });
-                    setResults((prev) => prev && prev.map((r) => (r.id === question.id ? { ...r, status: "APPROVED" } : r)));
+                    }).catch(() => null);
+                    if (res?.ok) {
+                      setResults((prev) => prev && prev.map((r) => (r.id === question.id ? { ...r, status: "APPROVED" } : r)));
+                      toast.success("Question approved");
+                    } else if (res) {
+                      await toastResponseError(res, "Could not approve the question.");
+                    } else {
+                      toast.error("Could not approve the question.");
+                    }
                     setAddingId(null);
                   }}
                 >
@@ -165,15 +173,13 @@ function FromBankTab({ onAdd }: { onAdd: (questionId: string, marks: number) => 
 function CreateNewTab({ onAdd }: { onAdd: (questionId: string, marks: number) => Promise<void> }) {
   const [draft, setDraft] = useState<QuestionDraft>(defaultDraft());
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
 
   async function handleCreate() {
     if (!draft.text.trim()) {
-      setError("Add question text.");
+      toast.error("Add question text.");
       return;
     }
     setSaving(true);
-    setError("");
     const res = await fetch("/api/questions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -182,7 +188,7 @@ function CreateNewTab({ onAdd }: { onAdd: (questionId: string, marks: number) =>
     setSaving(false);
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      setError(body?.error ?? "Could not create question.");
+      toast.error(body?.error ?? "Could not create question.");
       return;
     }
     const body = await res.json();
@@ -197,7 +203,6 @@ function CreateNewTab({ onAdd }: { onAdd: (questionId: string, marks: number) =>
         <Button variant="primary-lime" onClick={handleCreate} disabled={saving} className="gap-1.5">
           <Plus className="h-4 w-4" /> {saving ? "Creating…" : "Create & Add to Module"}
         </Button>
-        {error ? <p className="text-xs font-medium text-error">{error}</p> : null}
       </div>
     </div>
   );
@@ -210,7 +215,7 @@ function GenerateAiTab({ onDone }: { onDone: () => void }) {
   const [difficulty, setDifficulty] = useState("MEDIUM");
   const [cognitiveLevel, setCognitiveLevel] = useState("UNDERSTAND");
   const [counts, setCounts] = useState<Record<string, number>>({ MCQ: 5 });
-  const [status, setStatus] = useState<{ state: "idle" | "loading" | "done" | "error"; message?: string }>({ state: "idle" });
+  const [status, setStatus] = useState<{ state: "idle" | "loading" | "done" | "error" }>({ state: "idle" });
 
   async function handleGenerate() {
     setStatus({ state: "loading" });
@@ -221,10 +226,14 @@ function GenerateAiTab({ onDone }: { onDone: () => void }) {
     });
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setStatus({ state: "error", message: body?.error ?? "Generation failed." });
+      setStatus({ state: "error" });
+      toast.error(body?.error ?? "Generation failed.");
       return;
     }
-    setStatus({ state: "done", message: `Generated ${body.created} draft question(s) (${body.rejected} rejected). Review them in "From Bank".` });
+    setStatus({ state: "done" });
+    toast.success(`Generated ${body.created} draft question(s)`, {
+      description: `${body.rejected} rejected. Review them in "From Bank".`,
+    });
   }
 
   return (
@@ -274,9 +283,6 @@ function GenerateAiTab({ onDone }: { onDone: () => void }) {
         <Button variant="primary-lime" className="gap-1.5" onClick={handleGenerate} disabled={status.state === "loading"}>
           <Sparkles className="h-4 w-4" /> {status.state === "loading" ? "Generating…" : "Generate with AI"}
         </Button>
-        {status.message ? (
-          <p className={`text-xs font-medium ${status.state === "error" ? "text-error" : "text-muted"}`}>{status.message}</p>
-        ) : null}
         {status.state === "done" ? (
           <Button variant="secondary-outline" size="sm" onClick={onDone}>
             Review Drafts

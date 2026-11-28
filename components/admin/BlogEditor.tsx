@@ -12,6 +12,7 @@ import { RichTextEditor } from "@/components/admin/RichTextEditor";
 import { BlogCoverUploader } from "@/components/admin/BlogCoverUploader";
 import { slugify } from "@/lib/blog/slugify-client";
 import { useSession } from "@/lib/auth/SessionProvider";
+import { toast } from "@/lib/toast";
 
 export type BlogPostFormValue = {
   id?: string;
@@ -68,7 +69,6 @@ export function BlogEditor({ initial }: { initial?: BlogPostFormValue }) {
   const [tagInput, setTagInput] = useState("");
   const [seoOpen, setSeoOpen] = useState(false);
   const [saving, setSaving] = useState<"draft" | "publish" | null>(null);
-  const [error, setError] = useState("");
   const [autosaveStatus, setAutosaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
 
   const lastSavedRef = useRef(JSON.stringify(buildAutosavePayload(initial ?? EMPTY)));
@@ -158,12 +158,11 @@ export function BlogEditor({ initial }: { initial?: BlogPostFormValue }) {
 
   async function handleSave(status: "DRAFT" | "PUBLISHED") {
     if (!value.title.trim() || !value.excerpt.trim() || !value.content.trim()) {
-      setError("Title, excerpt, and content are required.");
+      toast.error("Title, excerpt, and content are required.");
       return;
     }
 
     setSaving(status === "PUBLISHED" ? "publish" : "draft");
-    setError("");
 
     const payload = { ...value, status };
     const endpoint = value.id ? `/api/admin/blog/${value.id}` : "/api/admin/blog";
@@ -179,10 +178,11 @@ export function BlogEditor({ initial }: { initial?: BlogPostFormValue }) {
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       const detail = body?.issues?.[0]?.message;
-      setError(detail ?? body?.error ?? "Could not save post.");
+      toast.error(detail ?? body?.error ?? "Could not save post.");
       return;
     }
 
+    toast.success(status === "PUBLISHED" ? "Post published" : "Draft saved");
     router.push("/admin/blog");
     router.refresh();
   }
@@ -350,9 +350,7 @@ export function BlogEditor({ initial }: { initial?: BlogPostFormValue }) {
             {saving === "publish" ? "Publishing…" : "Publish"}
           </Button>
         ) : null}
-        {error ? (
-          <p className="text-xs font-medium text-error">{error}</p>
-        ) : autosaveStatus === "saving" ? (
+        {autosaveStatus === "saving" ? (
           <p className="text-xs text-muted">Saving…</p>
         ) : autosaveStatus === "saved" ? (
           <p className="text-xs text-muted">All changes saved</p>

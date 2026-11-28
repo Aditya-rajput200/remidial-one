@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { Button } from "@/components/ui/Button";
+import { toast } from "@/lib/toast";
 
 type Subject = { id: string; name: string };
 
@@ -23,7 +24,6 @@ export default function NewAssessmentPage() {
   const [attemptLimit, setAttemptLimit] = useState(1);
   const [negativeMarkingEnabled, setNegativeMarkingEnabled] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -37,11 +37,10 @@ export default function NewAssessmentPage() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (!title.trim() || durationMinutes < 1) {
-      setError("Give the assessment a title and a valid duration.");
+      toast.error("Give the assessment a title and a valid duration.");
       return;
     }
     setSubmitting(true);
-    setError("");
     const res = await fetch("/api/assessments", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -58,10 +57,11 @@ export default function NewAssessmentPage() {
     setSubmitting(false);
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      setError(body?.error ?? "Could not create assessment.");
+      toast.error(body?.error ?? "Could not create assessment.");
       return;
     }
     const body = await res.json();
+    toast.success("Assessment created", { description: "Now add modules and questions." });
     router.push(`/mentor/assessments/${body.assessment.id}/builder`);
   }
 
@@ -128,7 +128,6 @@ export default function NewAssessmentPage() {
             <Button type="submit" variant="primary-lime" disabled={submitting}>
               {submitting ? "Creating…" : "Create & Continue to Builder"}
             </Button>
-            {error ? <p className="text-xs font-medium text-error">{error}</p> : null}
           </div>
         </form>
       </Card>

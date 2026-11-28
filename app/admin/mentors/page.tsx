@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useApi, useDebouncedValue } from "@/lib/client/apiCache";
-import { GraduationCap, Search } from "lucide-react";
+import { useApi, useDebouncedValue, invalidateApi } from "@/lib/client/apiCache";
+import { GraduationCap, Search, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/Select";
 import { Input } from "@/components/ui/Input";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonTable } from "@/components/dashboard/DashboardSkeletons";
+import { confirmToast, toast } from "@/lib/toast";
 
 type MentorRow = {
   id: string;
@@ -36,10 +37,32 @@ export default function AdminMentorsPage() {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
   if (debouncedQ) params.set("q", debouncedQ);
-  const { data } = useApi<{ mentors: MentorRow[] }>(`/api/admin/mentors?${params.toString()}`, {
+  const { data, mutate } = useApi<{ mentors: MentorRow[] }>(`/api/admin/mentors?${params.toString()}`, {
     keepPreviousData: true,
   });
   const mentors = data?.mentors ?? null;
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  async function deleteMentor(mentor: MentorRow) {
+    const ok = await confirmToast(`Delete ${mentor.user.name}'s mentor account?`, {
+      description:
+        "This cannot be undone. Mentors with classes or authored content on record can't be deleted — suspend them instead.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
+    setDeletingId(mentor.id);
+    const res = await fetch(`/api/admin/mentors/${mentor.id}`, { method: "DELETE" });
+    setDeletingId(null);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      toast.error(body?.error ?? "Could not delete this mentor.");
+      return;
+    }
+    toast.success("Mentor account deleted");
+    mutate((prev) => (prev ? { mentors: prev.mentors.filter((m) => m.id !== mentor.id) } : prev));
+    invalidateApi("/api/admin/mentors");
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -54,6 +77,7 @@ export default function AdminMentorsPage() {
           <option value="REJECTED">Rejected</option>
         </Select>
       </div>
+
 
       {mentors === null ? (
         <SkeletonTable rows={6} cols={4} />
@@ -82,9 +106,21 @@ export default function AdminMentorsPage() {
                   </td>
                   <td className="px-4 py-3 text-muted">{mentor._count.bookings}</td>
                   <td className="px-4 py-3 text-right">
-                    <Button href={`/admin/mentors/${mentor.id}`} size="sm" variant="secondary-outline">
-                      View
-                    </Button>
+                    <div className="flex items-center justify-end gap-2">
+                      <Button href={`/admin/mentors/${mentor.id}`} size="sm" variant="secondary-outline">
+                        View
+                      </Button>
+                      <button
+                        type="button"
+                        title="Delete mentor"
+                        aria-label={`Delete mentor ${mentor.user.name}`}
+                        disabled={deletingId === mentor.id}
+                        onClick={() => deleteMentor(mentor)}
+                        className="rounded-md p-2 text-muted hover:bg-error/10 hover:text-error disabled:opacity-40"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { useApi, useDebouncedValue } from "@/lib/client/apiCache";
-import { UsersRound, Search } from "lucide-react";
+import { useCallback, useState } from "react";
+import { invalidateApi, useApi, useDebouncedValue } from "@/lib/client/apiCache";
+import { UsersRound, Search, UserPlus } from "lucide-react";
+import { useSession } from "@/lib/auth/SessionProvider";
+import { StaffAccountDialog, type PendingStaff } from "./StaffAccountDialog";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -20,17 +22,9 @@ type UserRow = {
   createdAt: string;
 };
 
-const ROLE_OPTIONS = [
-  "STUDENT",
-  "MENTOR",
-  "PARENT",
-  "ADMIN",
-  "SUPER_ADMIN",
-  "CONTENT_MANAGER",
-  "SUPPORT_AGENT",
-  "FINANCE_MANAGER",
-  "MODERATOR",
-];
+// Staff only — students and mentors are managed from their own admin pages.
+// Keep in sync with STAFF_ROLES in lib/validation/users.ts.
+const ROLE_OPTIONS = ["SUPER_ADMIN", "ADMIN", "COUNSELOR"];
 
 const STATUS_TONE: Record<string, "lime" | "ink" | "outline"> = {
   ACTIVE: "lime",
@@ -40,6 +34,7 @@ const STATUS_TONE: Record<string, "lime" | "ink" | "outline"> = {
 };
 
 function roleLabel(role: string) {
+  if (role === "COUNSELOR") return "Counsellor";
   return role
     .toLowerCase()
     .split("_")
@@ -59,15 +54,20 @@ export default function AdminUsersPage() {
     keepPreviousData: true,
   });
   const users = data?.users ?? null;
+  const { session } = useSession();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [pending, setPending] = useState<PendingStaff | null>(null);
+  const closeDialog = useCallback(() => setDialogOpen(false), []);
+  const refreshList = useCallback(() => invalidateApi("/api/admin/users"), []);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Users & Roles"
-        description="Every account on the platform. Change a role or grant/revoke individual permissions from a user's detail page."
+        description="Staff accounts — Super Admins, Admins and Counsellors. Add a staff member with email OTP verification, or change a role and permissions from their detail page."
       />
 
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <Input placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} className="max-w-xs" />
         <Select value={role} onChange={(e) => setRole(e.target.value)} className="max-w-xs">
           <option value="">All roles</option>
@@ -77,7 +77,26 @@ export default function AdminUsersPage() {
             </option>
           ))}
         </Select>
+        <Button
+          size="sm"
+          className="ml-auto"
+          onClick={() => {
+            setPending(null);
+            setDialogOpen(true);
+          }}
+        >
+          <UserPlus className="h-4 w-4" />
+          Add staff member
+        </Button>
       </div>
+
+      <StaffAccountDialog
+        open={dialogOpen}
+        pending={pending}
+        canCreateAdmins={session?.role === "super_admin"}
+        onClose={closeDialog}
+        onChanged={refreshList}
+      />
 
       {error ? <p className="text-sm font-medium text-error">{error}</p> : null}
 
@@ -110,9 +129,23 @@ export default function AdminUsersPage() {
                   </td>
                   <td className="px-4 py-3 text-muted">{new Date(user.createdAt).toLocaleDateString()}</td>
                   <td className="px-4 py-3 text-right">
-                    <Button href={`/admin/users/${user.id}`} size="sm" variant="secondary-outline">
-                      Manage
-                    </Button>
+                    <div className="flex justify-end gap-2">
+                      {user.status === "PENDING_VERIFICATION" ? (
+                        <Button
+                          size="sm"
+                          variant="primary-lime"
+                          onClick={() => {
+                            setPending({ id: user.id, name: user.name, email: user.email, role: user.role });
+                            setDialogOpen(true);
+                          }}
+                        >
+                          Verify OTP
+                        </Button>
+                      ) : null}
+                      <Button href={`/admin/users/${user.id}`} size="sm" variant="secondary-outline">
+                        Manage
+                      </Button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -120,7 +153,11 @@ export default function AdminUsersPage() {
           </table>
         </div>
       ) : (
-        <EmptyState icon={q || role ? Search : UsersRound} title="No users found" description="Try a different search or filter." />
+        <EmptyState
+          icon={q || role ? Search : UsersRound}
+          title="No staff found"
+          description={q || role ? "Try a different search or filter." : "Add your first staff member to get started."}
+        />
       )}
     </div>
   );

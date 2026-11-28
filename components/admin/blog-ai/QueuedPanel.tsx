@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { blogAiApi } from "./api";
 import type { SerializedDraft } from "./api";
 import { SEARCH_INTENT_LABELS } from "@/lib/blog-ai/statusMeta";
+import { toast } from "@/lib/toast";
 
 // Shown by the wizard for a bulk-queued row that has no outline yet. Running
 // the outline promotes it to OUTLINE_READY and the wizard advances to step 2.
@@ -25,8 +26,12 @@ export function QueuedPanel({
     setError(null);
     try {
       const { draft: updated } = await blogAiApi.generateQueuedOutline(draft.id);
-      if (updated.status === "OUTLINE_READY") onOutlineReady(updated);
-      else setError(updated.generationError || "Generation did not complete.");
+      // Failures stay inline (they persist on the draft as generationError);
+      // success gets a toast as the panel swaps to the outline review.
+      if (updated.status === "OUTLINE_READY") {
+        toast.success("Outline ready for review");
+        onOutlineReady(updated);
+      } else setError(updated.generationError || "Generation did not complete.");
     } catch (e) {
       setError((e as Error).message);
     } finally {

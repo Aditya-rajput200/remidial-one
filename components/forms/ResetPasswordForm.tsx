@@ -3,17 +3,17 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircle2, Info } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
+import { toast, toastError } from "@/lib/toast";
 
 export function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const token = searchParams.get("token") ?? "";
 
-  const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -24,12 +24,11 @@ export function ResetPasswordForm() {
     const confirm = String(formData.get("confirmPassword") ?? "");
 
     if (password !== confirm) {
-      setError("Passwords do not match");
+      toast.error("Passwords do not match");
       return;
     }
 
     setSubmitting(true);
-    setError("");
     try {
       const response = await fetch("/api/auth/reset-password", {
         method: "POST",
@@ -38,11 +37,14 @@ export function ResetPasswordForm() {
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setError(body?.error ?? "This reset link is invalid or has expired");
+        toast.error(body?.error ?? "This reset link is invalid or has expired");
         return;
       }
       setDone(true);
+      toast.success("Password updated", { description: "Redirecting you to log in…" });
       setTimeout(() => router.push("/login"), 1500);
+    } catch (error) {
+      toastError(error);
     } finally {
       setSubmitting(false);
     }
@@ -97,13 +99,6 @@ export function ResetPasswordForm() {
         <Button type="submit" variant="primary-lime" size="lg" className="w-full" disabled={submitting}>
           {submitting ? "Updating…" : "Update password"}
         </Button>
-
-        {error ? (
-          <div className="flex items-start gap-2 rounded-xl bg-surface p-3 text-xs text-muted">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span>{error}</span>
-          </div>
-        ) : null}
       </form>
     </div>
   );

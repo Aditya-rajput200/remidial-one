@@ -3,6 +3,7 @@ import { Geist, Caveat } from "next/font/google";
 import "./globals.css";
 import { SessionProvider } from "@/lib/auth/SessionProvider";
 import { JsonLd } from "@/components/ui/JsonLd";
+import { Toaster } from "@/components/ui/Toaster";
 import { SITE_NAME, SITE_TAGLINE, SITE_URL, organizationJsonLd, websiteJsonLd } from "@/lib/seo";
 
 const geist = Geist({
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <JsonLd data={organizationJsonLd()} />
         <JsonLd data={websiteJsonLd()} />
         <SessionProvider>{children}</SessionProvider>
+        <Toaster />
       </body>
     </html>
   );

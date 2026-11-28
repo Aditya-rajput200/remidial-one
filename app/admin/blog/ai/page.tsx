@@ -12,6 +12,7 @@ import { BulkAddPanel } from "@/components/admin/blog-ai/BulkAddPanel";
 import { blogAiApi } from "@/components/admin/blog-ai/api";
 import { isQueued } from "@/lib/blog-ai/statusMeta";
 import { cn } from "@/lib/cn";
+import { confirmToast, toast, toastError, toastResponseError } from "@/lib/toast";
 
 type Row = {
   id: string;
@@ -62,7 +63,6 @@ export default function AiBlogListPage() {
   const [reloadKey, setReloadKey] = useState(0);
   const [generatingIds, setGeneratingIds] = useState<string[]>([]);
   const [batchRunning, setBatchRunning] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
   const [autoRunning, setAutoRunning] = useState(false);
   const [togglingAuto, setTogglingAuto] = useState<string | null>(null);
   const [total, setTotal] = useState(0);
@@ -127,8 +127,9 @@ export default function AiBlogListPage() {
     patchRow(id, { autoApproved: next });
     try {
       await blogAiApi.setAutoApprove(id, next);
-    } catch {
+    } catch (e) {
       patchRow(id, { autoApproved: !next }); // revert on failure
+      toastError(e, "Couldn't update auto-generation for this topic.");
     } finally {
       setTogglingAuto(null);
     }
@@ -142,24 +143,29 @@ export default function AiBlogListPage() {
     setKnownCategories((c) => (c.includes(next) ? c : [...c, next].sort()));
     try {
       await blogAiApi.setCategory(id, next);
-    } catch {
+      toast.success(`Moved to "${next}"`);
+    } catch (e) {
       patchRow(id, { category: prev });
+      toastError(e, "Couldn't change the category.");
     }
   }
 
   async function runAutoNow() {
-    setNotice(null);
     setAutoRunning(true);
     try {
       const res = await blogAiApi.runAutoBatch(1);
-      setNotice(
-        res.generated > 0
-          ? `Generated ${res.generated} draft — check "Needs review". ${res.remaining} topic${res.remaining === 1 ? "" : "s"} still queued.`
-          : `Nothing generated (${res.remaining} approved topic${res.remaining === 1 ? "" : "s"} queued, ${res.failed} failed).`,
-      );
+      if (res.generated > 0) {
+        toast.success(`Generated ${res.generated} draft`, {
+          description: `Check "Needs review". ${res.remaining} topic${res.remaining === 1 ? "" : "s"} still queued.`,
+        });
+      } else {
+        toast.info("Nothing generated", {
+          description: `${res.remaining} approved topic${res.remaining === 1 ? "" : "s"} queued, ${res.failed} failed.`,
+        });
+      }
       setReloadKey((k) => k + 1);
     } catch (e) {
-      setNotice(`Auto-generation failed: ${(e as Error).message}`);
+      toast.error(`Auto-generation failed: ${(e as Error).message}`);
     } finally {
       setAutoRunning(false);
     }
@@ -182,44 +188,69 @@ export default function AiBlogListPage() {
   }
 
   async function runBatch() {
-    setNotice(null);
     setBatchRunning(true);
     const targets = queuedRows.map((r) => r.id);
     let done = 0;
+    let succeeded = 0;
+    let rateLimited = false;
     for (const id of targets) {
       const outcome = await generateOne(id);
       done += 1;
+      if (outcome === "ok") succeeded += 1;
       if (outcome === "rate_limited") {
-        setNotice(`Stopped after ${done} — hourly AI generation limit reached. Resume later.`);
+        rateLimited = true;
+        toast.warning(`Stopped after ${done}`, { description: "Hourly AI generation limit reached. Resume later." });
         break;
       }
     }
     setBatchRunning(false);
+    if (!rateLimited && targets.length > 0) {
+      const failed = done - succeeded;
+      if (failed === 0) toast.success(`Generated ${succeeded} outline${succeeded === 1 ? "" : "s"}`);
+      else
+        toast.warning(`Generated ${succeeded} of ${done} outlines`, {
+          description: `${failed} failed — see the rows marked as failed.`,
+        });
+    }
   }
 
   async function handleDelete(id: string) {
-    if (!confirm("Delete this row? A published post stays live; only the draft record is removed.")) return;
+    const ok = await confirmToast("Delete this row?", {
+      description: "A published post stays live; only the draft record is removed.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     setDeletingId(id);
     const res = await fetch(`/api/admin/blog/ai/${id}`, { method: "DELETE" });
     setDeletingId(null);
     if (res.ok) {
       setRows((prev) => prev?.filter((r) => r.id !== id) ?? null);
       setTotal((t) => Math.max(0, t - 1));
+      toast.success("Row deleted");
+    } else {
+      await toastResponseError(res, "Could not delete this row.");
     }
   }
 
   const [publishingId, setPublishingId] = useState<string | null>(null);
 
   async function publishOne(id: string) {
-    if (!confirm("Publish this post now with no further edits?")) return;
-    setNotice(null);
+    const ok = await confirmToast("Publish this post now?", {
+      description: "It goes live with no further edits.",
+      confirmLabel: "Publish",
+    });
+    if (!ok) return;
     setPublishingId(id);
     try {
       const res = await blogAiApi.approve({ blogPostId: id });
       patchRow(id, { status: "PUBLISHED", publishedAt: new Date().toISOString(), slug: res.draft.slug });
-      setNotice(`Published — live at ${res.liveUrl}`);
+      toast.success("Post published", {
+        description: res.liveUrl,
+        action: { label: "View", onClick: () => window.open(res.liveUrl, "_blank", "noopener") },
+      });
     } catch (e) {
-      setNotice(`Publish failed: ${(e as Error).message}`);
+      toast.error(`Publish failed: ${(e as Error).message}`);
     } finally {
       setPublishingId(null);
     }
@@ -247,20 +278,14 @@ export default function AiBlogListPage() {
       {showBulk ? (
         <BulkAddPanel
           onClose={() => setShowBulk(false)}
-          onQueued={(count) => {
+          onQueued={() => {
+            // BulkAddPanel already toasts "N topics queued".
             setShowBulk(false);
-            setNotice(`Queued ${count} topic${count === 1 ? "" : "s"}. Generate outlines below.`);
             setFilter(null);
             setRows(null);
             setReloadKey((k) => k + 1);
           }}
         />
-      ) : null}
-
-      {notice ? (
-        <p className="rounded-xl bg-lime-soft px-4 py-3 text-sm text-ink" role="status">
-          {notice}
-        </p>
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm">

@@ -12,6 +12,7 @@ import { QaReportPanel } from "./QaReportPanel";
 import { CoverImagePanel } from "./CoverImagePanel";
 import { blogAiApi } from "./api";
 import type { SerializedDraft, QaReport, DraftResponse } from "./api";
+import { toast, toastError } from "@/lib/toast";
 
 export function DraftReview({
   draft,
@@ -34,7 +35,6 @@ export function DraftReview({
   const [rejectReason, setRejectReason] = useState("");
   const [showReject, setShowReject] = useState(false);
   const [busy, setBusy] = useState<"qa" | "regen" | "reject" | "approve" | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [published, setPublished] = useState<{ liveUrl: string; indexNow: string; wasUpdate: boolean } | null>(null);
 
   // A live post opens straight into the editor so wording/word count can be
@@ -55,7 +55,6 @@ export function DraftReview({
 
   async function reRunQa() {
     setBusy("qa");
-    setError(null);
     try {
       const res = await blogAiApi.qaReview(draft.id, {
         content: dirty ? markdown : undefined,
@@ -66,8 +65,9 @@ export function DraftReview({
             : undefined,
       });
       onQaReport(res);
+      toast.success("QA review updated");
     } catch (e) {
-      setError((e as Error).message);
+      toastError(e);
     } finally {
       setBusy(null);
     }
@@ -75,7 +75,6 @@ export function DraftReview({
 
   async function regenerate() {
     setBusy("regen");
-    setError(null);
     try {
       const res = await blogAiApi.regenerate({ blogPostId: draft.id, stage: "draft", feedback: feedback.trim() || undefined });
       setMarkdown(res.draft.content ?? "");
@@ -83,8 +82,9 @@ export function DraftReview({
       setMetaDescription(res.draft.metaDescription ?? "");
       setFeedback("");
       onQaReport(res);
+      toast.success("Draft regenerated");
     } catch (e) {
-      setError((e as Error).message);
+      toastError(e);
     } finally {
       setBusy(null);
     }
@@ -92,12 +92,12 @@ export function DraftReview({
 
   async function reject() {
     setBusy("reject");
-    setError(null);
     try {
       const { draft: updated } = await blogAiApi.reject(draft.id, rejectReason.trim() || undefined);
       onDraftUpdated(updated);
+      toast.success("Draft rejected");
     } catch (e) {
-      setError((e as Error).message);
+      toastError(e);
     } finally {
       setBusy(null);
     }
@@ -105,7 +105,6 @@ export function DraftReview({
 
   async function approve() {
     setBusy("approve");
-    setError(null);
     try {
       const res = await blogAiApi.approve({
         blogPostId: draft.id,
@@ -116,8 +115,9 @@ export function DraftReview({
       });
       onDraftUpdated(res.draft);
       setPublished({ liveUrl: res.liveUrl, indexNow: res.indexNow, wasUpdate: isLive });
+      toast.success(isLive ? "Live post updated" : "Post published");
     } catch (e) {
-      setError((e as Error).message);
+      toastError(e);
     } finally {
       setBusy(null);
     }
@@ -229,12 +229,6 @@ export function DraftReview({
               No QA report yet — run the QA check to scan this draft.
             </Card>
           )}
-
-          {error ? (
-            <p className="rounded-xl bg-error-soft px-4 py-3 text-sm font-medium text-error" role="alert">
-              {error}
-            </p>
-          ) : null}
 
           {/* Action bar */}
           <Card className="flex flex-col gap-3">

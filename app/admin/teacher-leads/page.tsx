@@ -12,6 +12,7 @@ import { FormField } from "@/components/ui/FormField";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonTable } from "@/components/dashboard/DashboardSkeletons";
 import { TEACHER_LEAD_STATUSES } from "@/lib/validation/teacher";
+import { confirmToast, toast, toastResponseError } from "@/lib/toast";
 
 type LeadRow = {
   id: string;
@@ -60,7 +61,6 @@ export default function AdminTeacherLeadsPage() {
   const [dueOnly, setDueOnly] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<LeadDetail | null>(null);
-  const [err, setErr] = useState("");
 
   // activity form
   const [outcome, setOutcome] = useState("CALL_CONNECTED");
@@ -106,18 +106,18 @@ export default function AdminTeacherLeadsPage() {
     else setDetail(null);
   }, [selectedId, loadDetail]);
 
-  async function patch(body: Record<string, unknown>) {
+  async function patch(body: Record<string, unknown>, successMessage: string) {
     if (!selectedId) return;
-    setErr("");
     const res = await fetch(`/api/teacher-leads/${selectedId}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
     if (!res.ok) {
-      setErr((await res.json().catch(() => ({}))).error ?? "Update failed.");
+      await toastResponseError(res, "Update failed.");
       return;
     }
+    toast.success(successMessage);
     loadDetail(selectedId);
     load();
   }
@@ -126,7 +126,6 @@ export default function AdminTeacherLeadsPage() {
     e.preventDefault();
     if (!selectedId) return;
     setBusy(true);
-    setErr("");
     const res = await fetch(`/api/teacher-leads/${selectedId}/activities`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -134,9 +133,10 @@ export default function AdminTeacherLeadsPage() {
     });
     setBusy(false);
     if (!res.ok) {
-      setErr((await res.json().catch(() => ({}))).error ?? "Could not log activity.");
+      await toastResponseError(res, "Could not log activity.");
       return;
     }
+    toast.success("Activity logged");
     setNote("");
     setFollowUp("");
     loadDetail(selectedId);
@@ -145,9 +145,8 @@ export default function AdminTeacherLeadsPage() {
 
   async function createLead(e: FormEvent) {
     e.preventDefault();
-    setErr("");
     if (!nl.name.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nl.email) || nl.phone.trim().length < 7) {
-      setErr("Enter a name, valid email, and phone number.");
+      toast.error("Enter a name, valid email, and phone number.");
       return;
     }
     setBusy(true);
@@ -166,9 +165,10 @@ export default function AdminTeacherLeadsPage() {
     setBusy(false);
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setErr(body?.error ?? "Could not create the lead.");
+      toast.error(body?.error ?? "Could not create the lead.");
       return;
     }
+    toast.success("Lead created");
     setShowNew(false);
     setNl({ name: "", email: "", phone: "", city: "", subjects: "", message: "" });
     load();
@@ -176,18 +176,22 @@ export default function AdminTeacherLeadsPage() {
   }
 
   async function deleteLead(lead: { id: string; name: string; mentorProfile: { id: string } | null }) {
-    const warning = lead.mentorProfile
-      ? `Delete the lead "${lead.name}"?\n\nThis lead is already converted — their onboarding profile and account are kept, only the lead record and its activity history are removed. This cannot be undone.`
-      : `Delete the lead "${lead.name}" and all of its activity history? This cannot be undone.`;
-    if (!window.confirm(warning)) return;
+    const ok = await confirmToast(`Delete the lead "${lead.name}"?`, {
+      description: lead.mentorProfile
+        ? "This lead is already converted — their onboarding profile and account are kept, only the lead record and its activity history are removed. This cannot be undone."
+        : "All of its activity history is deleted too. This cannot be undone.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     setDeletingId(lead.id);
-    setErr("");
     const res = await fetch(`/api/teacher-leads/${lead.id}`, { method: "DELETE" });
     setDeletingId(null);
     if (!res.ok) {
-      setErr((await res.json().catch(() => ({}))).error ?? "Could not delete the lead.");
+      await toastResponseError(res, "Could not delete the lead.");
       return;
     }
+    toast.success("Lead deleted");
     if (selectedId === lead.id) {
       setSelectedId(null);
       setAppLink("");
@@ -199,15 +203,15 @@ export default function AdminTeacherLeadsPage() {
   async function sendApplication() {
     if (!selectedId) return;
     setBusy(true);
-    setErr("");
     setCopied(false);
     const res = await fetch(`/api/teacher-leads/${selectedId}/send-application`, { method: "POST" });
     setBusy(false);
     const body = await res.json().catch(() => ({}));
     if (!res.ok) {
-      setErr(body.error ?? "Could not generate the application link.");
+      toast.error(body.error ?? "Could not generate the application link.");
       return;
     }
+    toast.success("Application link generated", { description: "Copy it below to share with the applicant." });
     setAppLink(body.applicationUrl ?? "");
     loadDetail(selectedId);
     load();
@@ -253,7 +257,6 @@ export default function AdminTeacherLeadsPage() {
         </form>
       ) : null}
 
-      {err ? <p className="text-sm font-medium text-error">{err}</p> : null}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
         <div>
@@ -327,7 +330,7 @@ export default function AdminTeacherLeadsPage() {
             </div>
 
             <FormField label="Status" htmlFor="d-status">
-              <Select id="d-status" value={detail.status} onChange={(e) => patch({ status: e.target.value })}>
+              <Select id="d-status" value={detail.status} onChange={(e) => patch({ status: e.target.value }, "Status updated")}>
                 {TEACHER_LEAD_STATUSES.map((s) => (
                   <option key={s} value={s}>{s.replaceAll("_", " ")}</option>
                 ))}
@@ -339,7 +342,7 @@ export default function AdminTeacherLeadsPage() {
                 id="d-notes"
                 defaultValue={detail.internalNotes ?? ""}
                 onBlur={(e) => {
-                  if (e.target.value !== (detail.internalNotes ?? "")) patch({ internalNotes: e.target.value });
+                  if (e.target.value !== (detail.internalNotes ?? "")) patch({ internalNotes: e.target.value }, "Notes saved");
                 }}
               />
             </FormField>
@@ -369,6 +372,7 @@ export default function AdminTeacherLeadsPage() {
                     onClick={() => {
                       navigator.clipboard?.writeText(appLink).then(() => {
                         setCopied(true);
+                        toast.success("Link copied");
                         setTimeout(() => setCopied(false), 1500);
                       });
                     }}

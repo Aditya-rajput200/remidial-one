@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { cn } from "@/lib/cn";
+import { toast, toastError } from "@/lib/toast";
 
 type Options = {
   subjects: { id: string; slug: string; name: string }[];
@@ -71,7 +72,6 @@ export function StudentOnboardingWizard({ prefill }: { prefill?: OnboardingPrefi
 
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
 
   const [name, setName] = useState(prefill?.name ?? "");
   const [email, setEmail] = useState(prefill?.email ?? "");
@@ -126,7 +126,6 @@ export function StudentOnboardingWizard({ prefill }: { prefill?: OnboardingPrefi
 
   async function submit() {
     setSubmitting(true);
-    setError("");
     try {
       const result = await fetchJson<{ studentProfileId: string; warnings: string[] }>("/api/counsellor/students", {
         method: "POST",
@@ -170,9 +169,12 @@ export function StudentOnboardingWizard({ prefill }: { prefill?: OnboardingPrefi
       invalidateApi("/api/counsellor/students");
       invalidateApi("/api/admin/students");
       invalidateApi("/api/counselling-requests");
+      toast.success("Student onboarded", {
+        description: result.warnings.length > 0 ? result.warnings.join("\n") : undefined,
+      });
       router.push(`/admin/students/${result.studentProfileId}`);
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Could not onboard this student.");
+      toastError(submitError, "Could not onboard this student.");
       setSubmitting(false);
     }
   }
@@ -543,12 +545,6 @@ export function StudentOnboardingWizard({ prefill }: { prefill?: OnboardingPrefi
           ))}
         </ul>
       ) : null}
-      {error ? (
-        <p role="alert" className="text-sm font-medium text-error">
-          {error}
-        </p>
-      ) : null}
-
       <div className="flex items-center justify-between gap-3">
         <Button
           type="button"

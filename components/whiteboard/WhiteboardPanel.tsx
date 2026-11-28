@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Presentation, WifiOff } from "lucide-react";
-import clsx from "clsx";
 import { useWhiteboardStore } from "./state/whiteboardStore";
 import { flattenUndoable, type UndoableAction } from "./state/undoRedoStack";
 import { useWhiteboardSocket } from "./useWhiteboardSocket";
@@ -11,6 +10,7 @@ import { Toolbar } from "./Toolbar";
 import { insertFilesOntoBoard } from "./upload/insertFilesOntoBoard";
 import type { WhiteboardOperationType } from "@/lib/whiteboard/protocol";
 import type { WhiteboardTool } from "./state/whiteboardStore";
+import { toast, toastError } from "@/lib/toast";
 
 type Props = {
   bookingId: string;
@@ -60,9 +60,7 @@ export function WhiteboardPanel({ bookingId, active = true }: Props) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const boardStageRef = useRef<BoardStageHandle | null>(null);
   const [isInserting, setIsInserting] = useState(false);
-  const [insertError, setInsertError] = useState<string | null>(null);
   const [isGeneratingNotes, setIsGeneratingNotes] = useState(false);
-  const [notesMessage, setNotesMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   // Raw toggle vs. the effective value below: a dropped/reconnecting socket
   // can't relay a "stop presenting", so the effective flag folds in
   // `status` too — computed at render time rather than synced back into
@@ -112,12 +110,11 @@ export function WhiteboardPanel({ bookingId, active = true }: Props) {
       event.target.value = ""; // allow re-selecting the same file later
       if (files.length === 0 || !activePageId) return;
 
-      setInsertError(null);
       setIsInserting(true);
       try {
         await insertFilesOntoBoard(files, { bookingId, pageId: activePageId, createObjectLocal, sendOp });
       } catch (error) {
-        setInsertError(error instanceof Error ? error.message : "Could not add that file to the board.");
+        toastError(error, "Could not add that file to the board.");
       } finally {
         setIsInserting(false);
       }
@@ -160,11 +157,10 @@ export function WhiteboardPanel({ bookingId, active = true }: Props) {
   const handleGenerateNotes = useCallback(async () => {
     const snapshot = boardStageRef.current?.getSnapshot();
     if (!snapshot) {
-      setNotesMessage({ tone: "error", text: "Could not capture the board — try again in a moment." });
+      toast.error("Could not capture the board — try again in a moment.");
       return;
     }
 
-    setNotesMessage(null);
     setIsGeneratingNotes(true);
     try {
       const response = await fetch(`/api/bookings/${bookingId}/class-notes`, {
@@ -174,12 +170,12 @@ export function WhiteboardPanel({ bookingId, active = true }: Props) {
       });
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
-        setNotesMessage({ tone: "error", text: body?.error ?? "Could not generate class notes." });
+        toast.error(body?.error ?? "Could not generate class notes.");
         return;
       }
-      setNotesMessage({ tone: "success", text: "Class notes generated — visible under Resources → Class Notes." });
+      toast.success("Class notes generated", { description: "Visible under Resources → Class Notes." });
     } catch {
-      setNotesMessage({ tone: "error", text: "Could not generate class notes. Check your connection and try again." });
+      toast.error("Could not generate class notes. Check your connection and try again.");
     } finally {
       setIsGeneratingNotes(false);
     }
@@ -296,21 +292,6 @@ export function WhiteboardPanel({ bookingId, active = true }: Props) {
           <span className="flex items-center gap-1.5 rounded-full bg-black/80 px-3 py-1 text-xs font-medium text-white">
             <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
             Adding document…
-          </span>
-        )}
-        {insertError && (
-          <span className="pointer-events-auto rounded-full bg-red-600/90 px-3 py-1 text-xs font-medium text-white">
-            {insertError}
-          </span>
-        )}
-        {notesMessage && (
-          <span
-            className={clsx(
-              "pointer-events-auto rounded-full px-3 py-1 text-xs font-medium text-white",
-              notesMessage.tone === "success" ? "bg-[#7A9C1F]/90" : "bg-red-600/90",
-            )}
-          >
-            {notesMessage.text}
           </span>
         )}
       </div>

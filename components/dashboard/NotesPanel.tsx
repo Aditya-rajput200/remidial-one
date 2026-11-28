@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { FormField } from "@/components/ui/FormField";
+import { confirmToast, toast, toastResponseError } from "@/lib/toast";
 
 type NoteDto = {
   id: string;
@@ -50,7 +51,6 @@ export function NotesPanel() {
   const [bookings, setBookings] = useState<BookingDto[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
 
   const refetch = useCallback(async () => {
     const response = await fetch("/api/notes");
@@ -92,30 +92,40 @@ export function NotesPanel() {
     const file = formData.get("file");
 
     if (!formData.get("bookingId") || !String(formData.get("title") ?? "").trim() || !(file instanceof File) || file.size === 0) {
-      setError("Choose a session, title, and file.");
+      toast.error("Choose a session, title, and file.");
       return;
     }
     formData.set("filename", file.name);
 
     setSubmitting(true);
-    setError("");
     const response = await fetch("/api/notes", { method: "POST", body: formData });
     setSubmitting(false);
 
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
-      setError(body?.error ?? "Could not upload note.");
+      toast.error(body?.error ?? "Could not upload note.");
       return;
     }
     form.reset();
     setShowForm(false);
+    toast.success("Note shared");
     await refetch();
   }
 
   async function handleDelete(id: string) {
-    if (!window.confirm("Delete this note? Students will no longer be able to download it.")) return;
+    const ok = await confirmToast("Delete this note?", {
+      description: "Students will no longer be able to download it.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     const response = await fetch(`/api/notes/${id}`, { method: "DELETE" });
-    if (response.ok) await refetch();
+    if (!response.ok) {
+      await toastResponseError(response, "Could not delete the note.");
+      return;
+    }
+    toast.success("Note deleted");
+    await refetch();
   }
 
   if (notes === null) return null;
@@ -158,7 +168,6 @@ export function NotesPanel() {
             <Button type="submit" variant="primary-lime" size="sm" disabled={submitting}>
               {submitting ? "Uploading…" : "Share Note"}
             </Button>
-            {error ? <p className="text-xs font-medium text-error">{error}</p> : null}
           </div>
         </form>
       ) : null}

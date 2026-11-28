@@ -10,6 +10,7 @@ import { parseBulkTopics } from "./parseBulkTopics";
 import { blogAiApi } from "./api";
 import type { DuplicateWarning } from "./api";
 import { SEARCH_INTENT_LABELS } from "@/lib/blog-ai/statusMeta";
+import { toast, toastError } from "@/lib/toast";
 
 const EXAMPLE = `# topic | primary keyword | secondary, keywords | word count | intent | category
 How to tell if your child has a maths learning gap | maths learning gap | remedial maths, class 8 maths | 1200 | informational
@@ -19,7 +20,6 @@ Preparing for CBSE Class 10 boards with a remedial plan | cbse class 10 preparat
 export function BulkAddPanel({ onClose, onQueued }: { onClose: () => void; onQueued: (count: number) => void }) {
   const [text, setText] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const [dupes, setDupes] = useState<DuplicateWarning[]>([]);
   const [createdCount, setCreatedCount] = useState(0);
   const [autoApprove, setAutoApprove] = useState(false);
@@ -28,13 +28,13 @@ export function BulkAddPanel({ onClose, onQueued }: { onClose: () => void; onQue
   const { items, errors } = useMemo(() => parseBulkTopics(text), [text]);
 
   async function handleSubmit() {
-    setError(null);
     setSubmitting(true);
     try {
       const { created, duplicateWarnings } = await blogAiApi.bulkCreate(items, {
         autoApprove,
         category: category.trim() || "General",
       });
+      toast.success(created === 1 ? "1 topic queued" : `${created} topics queued`);
       if (duplicateWarnings?.length) {
         // Rows are queued regardless — show the warnings, don't auto-close.
         setCreatedCount(created);
@@ -43,7 +43,7 @@ export function BulkAddPanel({ onClose, onQueued }: { onClose: () => void; onQue
         onQueued(created);
       }
     } catch (e) {
-      setError((e as Error).message);
+      toastError(e);
     } finally {
       setSubmitting(false);
     }
@@ -138,12 +138,6 @@ export function BulkAddPanel({ onClose, onQueued }: { onClose: () => void; onQue
             <li key={i}>{err}</li>
           ))}
         </ul>
-      ) : null}
-
-      {error ? (
-        <p className="rounded-xl bg-error-soft px-4 py-3 text-sm font-medium text-error" role="alert">
-          {error}
-        </p>
       ) : null}
 
       {dupes.length > 0 ? (

@@ -13,6 +13,7 @@ import { Select } from "@/components/ui/Select";
 import { SkeletonForm } from "@/components/dashboard/DashboardSkeletons";
 import { missingRequiredApplicationFields, REQUIRED_DOC_TYPES, REQUIRED_DOC_LABELS } from "@/lib/teacher/constants";
 import { cn } from "@/lib/cn";
+import { toast, toastError } from "@/lib/toast";
 
 const GENDERS = ["Male", "Female", "Other", "Prefer not to say"];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -85,8 +86,6 @@ export function TeacherOnboardingForm({
   const [prefDays, setPrefDays] = useState<string[]>([]);
   const [step, setStep] = useState(0);
   const [saving, setSaving] = useState(false);
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
   const [uploadingType, setUploadingType] = useState<string | null>(null);
   const [justSubmitted, setJustSubmitted] = useState(false);
   const [viewDetails, setViewDetails] = useState(false);
@@ -196,10 +195,8 @@ export function TeacherOnboardingForm({
     };
   }
 
-  async function save(doSubmit: boolean) {
+  async function save(doSubmit: boolean, silent = false) {
     setSaving(true);
-    setErr("");
-    setMsg("");
     try {
       const res = await fetch(stateUrl, {
         method: "PATCH",
@@ -208,12 +205,16 @@ export function TeacherOnboardingForm({
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body?.issues?.[0]?.message ?? body?.error ?? "Could not save.");
-      if (doSubmit) setJustSubmitted(true);
-      else setMsg("Progress saved.");
+      if (doSubmit) {
+        setJustSubmitted(true);
+        toast.success("Application submitted", { description: "Our team will review it and get back to you." });
+      } else if (!silent) {
+        toast.success("Progress saved");
+      }
       await load();
       return true;
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not save.");
+      toastError(e, "Could not save.");
       return false;
     } finally {
       setSaving(false);
@@ -221,19 +222,15 @@ export function TeacherOnboardingForm({
   }
 
   async function next() {
-    setErr("");
     if (step === 0 && !/^[\d+\-()\s]{7,}$/.test(form.phone?.trim() ?? "")) {
-      setErr("Enter a valid phone number to continue.");
+      toast.error("Enter a valid phone number to continue.");
       return;
     }
     // Persist progress silently on every step change so nothing is lost.
-    await save(false);
-    setMsg("");
+    await save(false, true);
     setStep((s) => Math.min(STEPS.length - 1, s + 1));
   }
   function back() {
-    setErr("");
-    setMsg("");
     setStep((s) => Math.max(0, s - 1));
   }
 
@@ -247,7 +244,6 @@ export function TeacherOnboardingForm({
     const type = pendingType.current;
     if (!file || !type) return;
     setUploadingType(type);
-    setErr("");
     try {
       // Single-slot types replace the existing file.
       const slot = DOC_SLOTS.find((d) => d.type === type);
@@ -265,8 +261,9 @@ export function TeacherOnboardingForm({
       if (fileRef.current) fileRef.current.value = "";
       await loadDocs();
       await load();
+      toast.success("Document uploaded");
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Upload failed.");
+      toastError(e, "Upload failed.");
     } finally {
       setUploadingType(null);
     }
@@ -277,6 +274,9 @@ export function TeacherOnboardingForm({
     if (res.ok) {
       await loadDocs();
       await load();
+      toast.success("Document removed");
+    } else {
+      toast.error("Could not remove the document.");
     }
   }
 
@@ -593,13 +593,6 @@ export function TeacherOnboardingForm({
               ) : null}
               <ReviewCard form={form} subjectNames={subjectNames} gradeNames={gradeNames} docs={docs} onEdit={setStep} />
             </div>
-          ) : null}
-
-          {err ? <p className="text-sm font-medium text-error">{err}</p> : null}
-          {msg ? (
-            <p className="inline-flex items-center gap-1.5 text-sm font-medium text-lime-ink">
-              <CheckCircle2 className="h-4 w-4" aria-hidden /> {msg}
-            </p>
           ) : null}
 
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">

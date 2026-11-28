@@ -27,7 +27,6 @@ export function MessageThread({
 }) {
   const [draft, setDraft] = useState("");
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Keep the newest message in view as the thread loads and grows.
@@ -42,11 +41,11 @@ export function MessageThread({
     if (!body || sending) return;
 
     setSending(true);
-    setError("");
     const ok = await onSend(body);
     setSending(false);
+    // Failure is surfaced as a toast by the caller (MessagesView.handleSend);
+    // the draft is kept so nothing typed is lost.
     if (ok) setDraft("");
-    else setError("Message not sent. Try again.");
   }
 
   return (
@@ -96,11 +95,6 @@ export function MessageThread({
             <span className="sr-only">Send</span>
           </Button>
         </div>
-        {error ? (
-          <p role="alert" className="px-2 text-xs font-medium text-error">
-            {error}
-          </p>
-        ) : null}
       </form>
     </div>
   );

@@ -13,6 +13,7 @@ import { getAttribution } from "@/lib/analytics/attribution";
 import { trackEvent } from "@/lib/analytics/events";
 import { contextualWhatsappHref } from "@/lib/leads/whatsapp";
 import { LEAD_CLASS_OPTIONS, LEAD_SUBJECT_OPTIONS } from "@/lib/leads/options";
+import { toast, toastError } from "@/lib/toast";
 
 export type InlineLeadFormProps = {
   /** lib/seo/inventory PageFamily — reported with the lead and every event. */
@@ -64,7 +65,6 @@ export function InlineLeadForm({
   });
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<"idle" | "submitting" | "done">("idle");
-  const [submitError, setSubmitError] = useState("");
   const idp = `lead-${pageFamily}`;
 
   function update<K extends keyof Values>(key: K, value: Values[K]) {
@@ -79,7 +79,6 @@ export function InlineLeadForm({
     if (Object.keys(nextErrors).length > 0) return;
 
     setStatus("submitting");
-    setSubmitError("");
     try {
       const res = await fetch("/api/leads", {
         method: "POST",
@@ -98,8 +97,9 @@ export function InlineLeadForm({
         subject: values.subject,
       });
       setStatus("done");
+      toast.success("Request received", { description: "We'll be in touch shortly." });
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
+      toastError(error);
       setStatus("idle");
     }
   }
@@ -220,11 +220,6 @@ export function InlineLeadForm({
             />
           </div>
 
-          {submitError ? (
-            <p className="rounded-xl bg-error-soft px-4 py-3 text-sm text-error" role="alert">
-              {submitError}
-            </p>
-          ) : null}
 
           <Button type="submit" variant="primary-lime" size="lg" disabled={status === "submitting"} className="w-full">
             {status === "submitting" ? "Sending…" : "Get my free assessment"}

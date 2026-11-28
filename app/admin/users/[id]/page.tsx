@@ -12,22 +12,15 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { SkeletonDetailHeader } from "@/components/dashboard/DashboardSkeletons";
 import { useSession } from "@/lib/auth/SessionProvider";
 import { PERMISSIONS, type PermissionKey } from "@/lib/auth/permissions";
+import { toast, toastError } from "@/lib/toast";
 
-const ROLE_OPTIONS = [
-  "STUDENT",
-  "MENTOR",
-  "PARENT",
-  "ADMIN",
-  "SUPER_ADMIN",
-  "CONTENT_MANAGER",
-  "SUPPORT_AGENT",
-  "FINANCE_MANAGER",
-  "MODERATOR",
-];
+// Only staff roles are assignable here (see STAFF_ROLES in lib/validation/users.ts).
+const ROLE_OPTIONS = ["SUPER_ADMIN", "ADMIN", "COUNSELOR"];
 
 const PERMISSION_KEYS = Object.keys(PERMISSIONS) as PermissionKey[];
 
 function roleLabel(role: string) {
+  if (role === "COUNSELOR") return "Counsellor";
   return role
     .toLowerCase()
     .split("_")
@@ -104,9 +97,9 @@ export default function AdminUserDetailPage(props: PageProps<"/admin/users/[id]"
 
   const isSelf = session?.id === user.id;
 
-  async function patch(body: Record<string, unknown>) {
+  // Load errors stay inline (`error`); action outcomes are toasts.
+  async function patch(body: Record<string, unknown>, successMessage: string) {
     setBusy(true);
-    setError("");
     try {
       const res = await fetch(`/api/admin/users/${id}`, {
         method: "PATCH",
@@ -115,9 +108,10 @@ export default function AdminUserDetailPage(props: PageProps<"/admin/users/[id]"
       });
       const responseBody = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(responseBody?.error || `Request failed (${res.status})`);
+      toast.success(successMessage);
       load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "That didn't work.");
+      toastError(err, "That didn't work.");
     } finally {
       setBusy(false);
     }
@@ -159,7 +153,7 @@ export default function AdminUserDetailPage(props: PageProps<"/admin/users/[id]"
               size="sm"
               variant="primary-black"
               disabled={busy || role === user.role}
-              onClick={() => patch({ action: "change_role", role })}
+              onClick={() => patch({ action: "change_role", role }, "Role updated")}
             >
               Save Role
             </Button>
@@ -196,7 +190,7 @@ export default function AdminUserDetailPage(props: PageProps<"/admin/users/[id]"
                   variant="ghost"
                   className="gap-1.5 text-error hover:bg-error-soft"
                   disabled={busy}
-                  onClick={() => patch({ action: "remove_override", permissionKey: override.permission.key })}
+                  onClick={() => patch({ action: "remove_override", permissionKey: override.permission.key }, "Permission override removed")}
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden />
                   Remove
@@ -247,7 +241,7 @@ export default function AdminUserDetailPage(props: PageProps<"/admin/users/[id]"
                 action: newEffect === "GRANT" ? "grant_permission" : "revoke_permission",
                 permissionKey: newPermission,
                 reason: newReason || undefined,
-              });
+              }, newEffect === "GRANT" ? "Permission granted" : "Permission revoked");
               setNewReason("");
             }}
           >

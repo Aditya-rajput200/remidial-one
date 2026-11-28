@@ -9,6 +9,7 @@ import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
+import { toast, toastError } from "@/lib/toast";
 
 type Options = {
   subjects: { id: string; name: string }[];
@@ -64,8 +65,6 @@ export function StudentEnrollmentPanel({
 }) {
   const { data: options } = useApi<Options>("/api/counsellor/options");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
 
   const [reassigning, setReassigning] = useState<string | null>(null);
   const [reassignMentorId, setReassignMentorId] = useState("");
@@ -84,10 +83,8 @@ export function StudentEnrollmentPanel({
     invalidateApi(`/api/counsellor/students/${student.id}`);
   }
 
-  async function call(url: string, body: unknown, method: "POST" | "PATCH" = "PATCH") {
+  async function call(url: string, body: unknown, method: "POST" | "PATCH" = "PATCH", successMessage?: string) {
     setBusy(true);
-    setError("");
-    setNotice("");
     try {
       const result = await fetchJson<{ subjectMismatch?: boolean }>(url, {
         method,
@@ -95,9 +92,10 @@ export function StudentEnrollmentPanel({
         body: JSON.stringify(body),
       });
       refresh();
+      if (successMessage) toast.success(successMessage);
       return result;
     } catch (callError) {
-      setError(callError instanceof Error ? callError.message : "Something went wrong.");
+      toastError(callError);
       return null;
     } finally {
       setBusy(false);
@@ -113,11 +111,13 @@ export function StudentEnrollmentPanel({
     setReassigning(null);
     setReassignMentorId("");
     setReassignReason("");
-    setNotice(hadTeacher ? "Teacher reassigned. Both teachers have been notified." : "Teacher assigned and notified.");
+    toast.success(hadTeacher ? "Teacher reassigned" : "Teacher assigned", {
+      description: hadTeacher ? "Both teachers have been notified." : "The teacher has been notified.",
+    });
   }
 
   async function setRequirementStatus(requirementId: string, status: string) {
-    await call(`/api/counsellor/students/${student.id}/requirements/${requirementId}`, { status });
+    await call(`/api/counsellor/students/${student.id}/requirements/${requirementId}`, { status }, "PATCH", "Subject status updated");
   }
 
   async function submitNewSubject() {
@@ -131,6 +131,7 @@ export function StudentEnrollmentPanel({
         preferredSlots: [],
       },
       "POST",
+      "Subject added",
     );
     if (!result) return;
     setAddingSubject(false);
@@ -150,11 +151,13 @@ export function StudentEnrollmentPanel({
     setAddingParent(false);
     setParentName("");
     setParentEmail("");
-    setNotice("Parent linked. If the account is new, they've been emailed a set-password link.");
+    toast.success("Parent linked", {
+      description: "If the account is new, they've been emailed a set-password link.",
+    });
   }
 
   async function changeCounsellor(counsellorId: string) {
-    await call(`/api/counsellor/students/${student.id}`, { assignedCounsellorId: counsellorId || null });
+    await call(`/api/counsellor/students/${student.id}`, { assignedCounsellorId: counsellorId || null }, "PATCH", "Counsellor updated");
   }
 
   const alreadyAdded = new Set(student.requirements.map((r) => r.subject.id));
@@ -162,13 +165,6 @@ export function StudentEnrollmentPanel({
 
   return (
     <div className="flex flex-col gap-8">
-      {error ? (
-        <p role="alert" className="text-sm font-medium text-error">
-          {error}
-        </p>
-      ) : null}
-      {notice ? <p className="text-sm font-medium text-ink">{notice}</p> : null}
-
       {/* Counsellor ------------------------------------------------------ */}
       <section className="flex flex-col gap-3">
         <h2 className="text-lg font-semibold text-ink">Counsellor</h2>

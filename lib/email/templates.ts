@@ -711,3 +711,39 @@ export function classReportEmail(input: {
     ),
   };
 }
+
+function staffRoleLabel(role: string): string {
+  if (role === "SUPER_ADMIN") return "Super Admin";
+  if (role === "COUNSELOR") return "Counsellor";
+  if (role === "ADMIN") return "Admin";
+  return role;
+}
+
+// One-time code sent when an admin creates a staff account from Users & Roles.
+// The new staff member reads the code out to the admin, who enters it to
+// confirm the email address is real and reachable — see lib/auth/staff-otp.ts.
+export function staffOtpEmail(input: { name: string; code: string; role: string; ttlMinutes: number }): EmailTemplate {
+  return {
+    subject: `${input.code} is your Remedial One verification code`,
+    html: layout(
+      "Use this code to verify your email for your Remedial One staff account.",
+      `<p style="font-size:15px;line-height:1.5;">Hi ${escapeHtml(input.name)},</p>
+       <p style="font-size:15px;line-height:1.5;">A Remedial One <strong>${staffRoleLabel(input.role)}</strong> account is being set up for this email address. Share this code with the administrator creating your account:</p>
+       <p style="margin:20px 0;font-size:32px;font-weight:700;letter-spacing:8px;color:#14161A;">${input.code}</p>
+       <p style="margin-top:24px;font-size:12px;color:#6B7280;">This code expires in ${input.ttlMinutes} minutes. If you weren't expecting this, you can ignore this email — no account will be activated.</p>`,
+    ),
+  };
+}
+
+export function staffAccountReadyEmail(input: { name: string; role: string; setPasswordUrl: string }): EmailTemplate {
+  return {
+    subject: "Your Remedial One staff account is ready",
+    html: layout(
+      "Your email is verified. Set a password to sign in.",
+      `<p style="font-size:15px;line-height:1.5;">Hi ${escapeHtml(input.name)},</p>
+       <p style="font-size:15px;line-height:1.5;">Your email is verified and your <strong>${staffRoleLabel(input.role)}</strong> account is active. Set a password to sign in to the dashboard.</p>
+       ${button("Set your password", input.setPasswordUrl)}
+       <p style="margin-top:24px;font-size:12px;color:#6B7280;">This link expires in 24 hours. If it lapses, use "Forgot password" on the login page.</p>`,
+    ),
+  };
+}

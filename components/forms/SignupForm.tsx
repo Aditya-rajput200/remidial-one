@@ -9,11 +9,11 @@ import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 import { useSession } from "@/lib/auth/SessionProvider";
 import { dashboardPathForRole } from "@/lib/auth/session";
+import { toast } from "@/lib/toast";
 
 export function SignupForm() {
   const router = useRouter();
   const { signup } = useSession();
-  const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -25,7 +25,7 @@ export function SignupForm() {
     const role = String(formData.get("role") ?? "student") as "student" | "mentor";
 
     if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      setError("Please enter your name and a valid email address.");
+      toast.error("Please enter your name and a valid email address.");
       return;
     }
 
@@ -34,9 +34,11 @@ export function SignupForm() {
     setSubmitting(false);
 
     if (!result.ok) {
-      setError(result.error);
+      toast.error(result.error);
       return;
     }
+
+    toast.success("Account created", { description: "Welcome to Remedial One." });
 
     router.push(dashboardPathForRole(result.session.role));
   }
@@ -64,12 +66,6 @@ export function SignupForm() {
         <FormField label="Password" htmlFor="signup-password">
           <Input id="signup-password" name="password" type="password" placeholder="••••••••" autoComplete="new-password" required />
         </FormField>
-
-        {error ? (
-          <p className="text-xs font-medium text-error" role="alert">
-            {error}
-          </p>
-        ) : null}
 
         <Button type="submit" variant="primary-lime" size="lg" className="w-full" disabled={submitting}>
           {submitting ? "Creating account…" : "Create Account"}

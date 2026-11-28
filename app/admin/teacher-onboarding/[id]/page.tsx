@@ -15,6 +15,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { FormField } from "@/components/ui/FormField";
 import { cn } from "@/lib/cn";
 import { DEMO_RATING_CATEGORIES, TECH_ASSESSMENT_ITEMS, TECH_ASSESSMENT_STATES } from "@/lib/teacher/constants";
+import { toast, toastError } from "@/lib/toast";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Detail = any;
@@ -61,9 +62,9 @@ export default function TeacherOnboardingDetailPage() {
     load();
   }, [load]);
 
-  async function call(url: string, method: string, body?: unknown) {
+  // Load errors stay inline (`err`); action outcomes are toasts.
+  async function call(url: string, method: string, body?: unknown, successMessage = "Saved") {
     setBusy(true);
-    setErr("");
     try {
       const res = await fetch(url, {
         method,
@@ -72,10 +73,11 @@ export default function TeacherOnboardingDetailPage() {
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j?.issues?.[0]?.message ?? j?.error ?? "Request failed.");
+      toast.success(successMessage);
       load();
       return true;
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Request failed.");
+      toastError(e, "Request failed.");
       return false;
     } finally {
       setBusy(false);
@@ -104,11 +106,23 @@ export default function TeacherOnboardingDetailPage() {
         </div>
       </div>
 
-      {err ? <p className="text-sm font-medium text-error">{err}</p> : null}
 
       {/* Verification action bar */}
       {can.verify && p.status !== "ACTIVE" && p.status !== "REJECTED" ? (
-        <VerificationBar busy={busy} onAct={(action, reason) => call(`/api/teacher-onboarding/${id}/verify`, "POST", { action, reason })} />
+        <VerificationBar busy={busy} onAct={(action, reason) =>
+            call(
+              `/api/teacher-onboarding/${id}/verify`,
+              "POST",
+              { action, reason },
+              action === "APPROVE"
+                ? "Applicant approved"
+                : action === "REJECT"
+                  ? "Applicant rejected"
+                  : action === "REQUEST_INFO"
+                    ? "More information requested"
+                    : "Sent back for correction",
+            )
+          } />
       ) : null}
 
       <div className="flex gap-1 overflow-x-auto border-b border-border">
@@ -209,7 +223,7 @@ export default function TeacherOnboardingDetailPage() {
                       <Badge tone="lime">Verified</Badge>
                     ) : can.manage ? (
                       <Button type="button" variant="ghost" size="sm" disabled={busy}
-                        onClick={() => call(`/api/teacher-onboarding/${id}/documents/${d.id}`, "PATCH", { verified: true })}>
+                        onClick={() => call(`/api/teacher-onboarding/${id}/documents/${d.id}`, "PATCH", { verified: true }, "Document verified")}>
                         Mark verified
                       </Button>
                     ) : (
@@ -223,7 +237,7 @@ export default function TeacherOnboardingDetailPage() {
           {can.manage ? (
             <div className="mt-4 border-t border-border pt-4">
               <StageButton busy={busy} label="Mark documents stage complete"
-                onClick={() => call(`/api/teacher-onboarding/${id}/stages`, "PATCH", { key: "DOCUMENTS", state: "COMPLETED" })} />
+                onClick={() => call(`/api/teacher-onboarding/${id}/stages`, "PATCH", { key: "DOCUMENTS", state: "COMPLETED" }, "Documents stage completed")} />
             </div>
           ) : null}
         </div>
@@ -331,7 +345,7 @@ function CounselingTab({ p, canManage, busy, call, id }: any) {
       recommendation: f.recommendation || undefined,
       outcome: f.outcome || undefined,
       complete,
-    });
+    }, complete ? "Counselling completed" : "Counselling saved");
     if (ok) setF({});
   }
 
@@ -394,7 +408,7 @@ function DemoTab({ p, canManage, busy, call, id }: any) {
       durationMinutes: f.durationMinutes ? Number(f.durationMinutes) : undefined,
       meetingLink: f.meetingLink || undefined,
       notes: f.notes || undefined,
-    });
+    }, "Demo scheduled");
     if (ok) setF({});
   }
 
@@ -403,7 +417,7 @@ function DemoTab({ p, canManage, busy, call, id }: any) {
       result,
       ratings,
       evaluatorComments: f[`comment_${demoId}`] || undefined,
-    });
+    }, "Demo evaluation saved");
   }
 
   return (
@@ -476,7 +490,7 @@ function TechTab({ p, canManage, busy, call, id }: any) {
 
   async function save(complete: boolean) {
     const clean = Object.fromEntries(Object.entries(items).filter(([, v]) => v));
-    await call(`/api/teacher-onboarding/${id}/tech-assessment`, "PUT", { items: clean, adminNotes: notes || undefined, complete });
+    await call(`/api/teacher-onboarding/${id}/tech-assessment`, "PUT", { items: clean, adminNotes: notes || undefined, complete }, complete ? "Tech assessment completed" : "Tech assessment saved");
   }
 
   return (

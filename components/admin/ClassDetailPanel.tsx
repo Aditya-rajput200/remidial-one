@@ -12,6 +12,7 @@ import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { formatClassTime } from "@/lib/time/platform";
 import type { CalendarClassDto } from "@/components/admin/ClassCalendar";
+import { toast, toastError } from "@/lib/toast";
 
 const STATUS_TONE: Record<string, "lime" | "ink" | "outline"> = {
   CONFIRMED: "lime",
@@ -43,13 +44,11 @@ export function ClassDetailPanel({
   const [durationMinutes, setDurationMinutes] = useState(klass.durationMinutes);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
 
   const isOpen = klass.status === "CONFIRMED" || klass.status === "PENDING";
 
-  async function act(body: unknown) {
+  async function act(body: unknown, successMessage: string) {
     setBusy(true);
-    setError("");
     try {
       await fetchJson(`/api/classes/${klass.id}`, {
         method: "PATCH",
@@ -58,9 +57,10 @@ export function ClassDetailPanel({
       });
       invalidateApi("/api/calendar");
       setMode("view");
+      toast.success(successMessage);
       onClose();
     } catch (actError) {
-      setError(actError instanceof Error ? actError.message : "Could not update this class.");
+      toastError(actError, "Could not update this class.");
     } finally {
       setBusy(false);
     }
@@ -132,11 +132,6 @@ export function ClassDetailPanel({
         {klass.rescheduleReason ? <Row label="Moved because">{klass.rescheduleReason}</Row> : null}
       </dl>
 
-      {error ? (
-        <p role="alert" className="whitespace-pre-line text-sm font-medium text-error">
-          {error}
-        </p>
-      ) : null}
 
       {mode === "reschedule" ? (
         <div className="flex flex-col gap-3 rounded-xl bg-surface p-4">
@@ -166,7 +161,7 @@ export function ClassDetailPanel({
                   scheduledAt: new Date(scheduledAt).toISOString(),
                   durationMinutes,
                   reason: reason.trim() || undefined,
-                })
+                }, "Class rescheduled")
               }
             >
               {busy ? "Moving…" : "Confirm new time"}
@@ -191,7 +186,7 @@ export function ClassDetailPanel({
               size="sm"
               variant="primary-black"
               disabled={busy || !reason.trim()}
-              onClick={() => act({ action: "cancel", reason: reason.trim() })}
+              onClick={() => act({ action: "cancel", reason: reason.trim() }, "Class cancelled")}
             >
               {busy ? "Cancelling…" : "Confirm cancellation"}
             </Button>

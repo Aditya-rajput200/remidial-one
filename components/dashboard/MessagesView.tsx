@@ -9,6 +9,7 @@ import { ThreadList } from "@/components/dashboard/ThreadList";
 import { MessageThread } from "@/components/dashboard/MessageThread";
 import { SkeletonThreads } from "@/components/dashboard/DashboardSkeletons";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { toastError } from "@/lib/toast";
 
 /**
  * The messages page for both the student and the teacher dashboard — the API
@@ -89,7 +90,8 @@ export function MessagesView({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ body }),
       });
-    } catch {
+    } catch (error) {
+      toastError(error, "Message not sent. Try again.");
       return false;
     }
     // Refetch rather than splice the response in: the server owns ordering,

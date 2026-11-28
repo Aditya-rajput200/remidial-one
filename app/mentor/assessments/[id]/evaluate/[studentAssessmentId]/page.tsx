@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Textarea } from "@/components/ui/Textarea";
 import { Input } from "@/components/ui/Input";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { fetchWithToast } from "@/lib/toast";
 
 type Attachment = { id: string; fileUrl: string; fileName: string };
 type Item = {
@@ -52,7 +53,11 @@ export default function EvaluationWorkspacePage() {
 
   async function requestAiSuggestion(evaluationId: string) {
     setBusyId(evaluationId);
-    await fetch(`/api/evaluations/${evaluationId}/ai-suggest`, { method: "POST" });
+    await fetchWithToast(
+      `/api/evaluations/${evaluationId}/ai-suggest`,
+      { method: "POST" },
+      { error: "Could not get an AI suggestion.", success: "AI suggestion ready" },
+    );
     await refetch();
     setBusyId(null);
   }
@@ -60,11 +65,15 @@ export default function EvaluationWorkspacePage() {
   async function finalize(item: Item) {
     const marks = Number(marksDraft[item.evaluationId] ?? item.finalMarks ?? item.aiEvaluation?.suggestedMarks ?? 0);
     setBusyId(item.evaluationId);
-    await fetch(`/api/evaluations/${item.evaluationId}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ marks, feedback: feedbackDraft[item.evaluationId] ?? item.feedback ?? undefined }),
-    });
+    await fetchWithToast(
+      `/api/evaluations/${item.evaluationId}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ marks, feedback: feedbackDraft[item.evaluationId] ?? item.feedback ?? undefined }),
+      },
+      { error: "Could not save the evaluation.", success: "Evaluation saved" },
+    );
     await refetch();
     setBusyId(null);
   }

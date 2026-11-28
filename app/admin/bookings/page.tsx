@@ -10,6 +10,7 @@ import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonList } from "@/components/dashboard/DashboardSkeletons";
+import { toast } from "@/lib/toast";
 
 type BookingRow = {
   id: string;
@@ -33,7 +34,6 @@ export default function AdminBookingsPage() {
   const [cancellingId, setCancellingId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [error, setError] = useState("");
 
   const params = new URLSearchParams();
   if (status) params.set("status", status);
@@ -45,7 +45,6 @@ export default function AdminBookingsPage() {
   async function cancelBooking(id: string) {
     if (!reason.trim()) return;
     setBusyId(id);
-    setError("");
     const res = await fetch(`/api/admin/bookings/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -54,11 +53,12 @@ export default function AdminBookingsPage() {
     setBusyId(null);
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      setError(body?.error ?? "Could not cancel this booking.");
+      toast.error(body?.error ?? "Could not cancel this booking.");
       return;
     }
     setCancellingId(null);
     setReason("");
+    toast.success("Booking cancelled");
     // Refresh every cached status filter, not just the one on screen.
     invalidateApi("/api/admin/bookings");
   }
@@ -66,8 +66,6 @@ export default function AdminBookingsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title="Bookings" description="All 1-to-1 sessions across the platform." />
-
-      {error ? <p className="text-sm font-medium text-error">{error}</p> : null}
 
       <Select value={status} onChange={(e) => setStatus(e.target.value)} className="max-w-xs">
         <option value="">All statuses</option>

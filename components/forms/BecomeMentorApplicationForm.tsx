@@ -11,6 +11,7 @@ import { classBands } from "@/lib/content/classes";
 import { cn } from "@/lib/cn";
 import { getAttribution } from "@/lib/analytics/attribution";
 import { trackEvent } from "@/lib/analytics/events";
+import { toast, toastError } from "@/lib/toast";
 
 type FormValues = {
   name: string;
@@ -57,7 +58,6 @@ export function BecomeMentorApplicationForm() {
   const [errors, setErrors] = useState<Errors>({});
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState("");
 
   function update<K extends keyof FormValues>(key: K, value: FormValues[K]) {
     setValues((prev) => ({ ...prev, [key]: value }));
@@ -75,7 +75,6 @@ export function BecomeMentorApplicationForm() {
     if (Object.keys(nextErrors).length > 0) return;
 
     setSubmitting(true);
-    setSubmitError("");
     try {
       const res = await fetch("/api/teacher-leads/apply", {
         method: "POST",
@@ -93,8 +92,9 @@ export function BecomeMentorApplicationForm() {
       }
       trackEvent("mentor_apply", { lead_type: "mentor", placement: "become-a-mentor-form", subject: subjectNames.join(",") });
       setSubmitted(true);
+      toast.success("Application submitted", { description: "Our team will review it and get in touch." });
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
+      toastError(error);
     } finally {
       setSubmitting(false);
     }
@@ -245,7 +245,6 @@ export function BecomeMentorApplicationForm() {
         />
       </FormField>
 
-      {submitError ? <p className="text-sm font-medium text-error">{submitError}</p> : null}
 
       <Button type="submit" variant="primary-lime" size="lg" className="w-full sm:w-auto" disabled={submitting}>
         {submitting ? "Submitting…" : "Submit Application"}

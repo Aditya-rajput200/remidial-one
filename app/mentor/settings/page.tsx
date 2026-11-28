@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2 } from "lucide-react";
 import { useMentorData } from "@/lib/data/useMentorData";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/cn";
 import type { AvailabilitySlot } from "@/lib/data/types";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { toast } from "@/lib/toast";
 
 const DAYS: AvailabilitySlot["day"][] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const HOURS = Array.from({ length: 14 }, (_, i) => 8 + i); // 8am–9pm
@@ -18,9 +18,7 @@ function isSlotActive(availability: AvailabilitySlot[], day: AvailabilitySlot["d
 
 export default function MentorSettingsPage() {
   const { data, updateAvailability } = useMentorData();
-  const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
   const [localAvailability, setLocalAvailability] = useState<AvailabilitySlot[] | null>(null);
 
   const availability = localAvailability ?? data?.availability ?? [];
@@ -57,15 +55,13 @@ export default function MentorSettingsPage() {
 
   async function handleSave() {
     setSaving(true);
-    setError("");
     const ok = await updateAvailability(availability);
     setSaving(false);
     if (!ok) {
-      setError("Could not save your availability. Please try again.");
+      toast.error("Could not save your availability. Please try again.");
       return;
     }
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+    toast.success("Availability saved");
   }
 
   return (
@@ -107,13 +103,6 @@ export default function MentorSettingsPage() {
         <Button type="button" variant="primary-lime" size="md" onClick={handleSave} disabled={saving}>
           {saving ? "Saving…" : "Save Availability"}
         </Button>
-        {saved ? (
-          <span className="inline-flex items-center gap-1.5 text-sm font-medium text-lime-ink">
-            <CheckCircle2 className="h-4 w-4" aria-hidden />
-            Saved
-          </span>
-        ) : null}
-        {error ? <span className="text-sm font-medium text-error">{error}</span> : null}
       </div>
     </div>
   );

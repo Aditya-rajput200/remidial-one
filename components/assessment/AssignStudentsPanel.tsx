@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { UsersRound } from "lucide-react";
+import { toast, toastError, toastResponseError } from "@/lib/toast";
 
 type BookingDto = { studentId: string; studentName: string };
 
@@ -51,21 +52,35 @@ export function AssignStudentsPanel({
     setSaving(true);
     const toAssign = [...selected].filter((id) => !assigned.includes(id));
     const toUnassign = assigned.filter((id) => !selected.has(id));
-    if (toAssign.length > 0) {
-      await fetch(`/api/assessments/${assessmentId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "assign", studentIds: toAssign }),
-      });
-    }
-    if (toUnassign.length > 0) {
-      await fetch(`/api/assessments/${assessmentId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "unassign", studentIds: toUnassign }),
-      });
+    let failed: Response | null = null;
+    try {
+      if (toAssign.length > 0) {
+        const res = await fetch(`/api/assessments/${assessmentId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "assign", studentIds: toAssign }),
+        });
+        if (!res.ok) failed = res;
+      }
+      if (!failed && toUnassign.length > 0) {
+        const res = await fetch(`/api/assessments/${assessmentId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "unassign", studentIds: toUnassign }),
+        });
+        if (!res.ok) failed = res;
+      }
+    } catch (error) {
+      setSaving(false);
+      toastError(error, "Could not update assigned students.");
+      return;
     }
     setSaving(false);
+    if (failed) {
+      await toastResponseError(failed, "Could not update assigned students.");
+      return;
+    }
+    if (toAssign.length > 0 || toUnassign.length > 0) toast.success("Assigned students updated");
     await onChange();
     onClose();
   }

@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Textarea } from "@/components/ui/Textarea";
 import { cn } from "@/lib/cn";
+import { toast, toastError } from "@/lib/toast";
 
 type StudentOption = {
   id: string;
@@ -71,7 +72,6 @@ export function ScheduleClassForm({
   const [note, setNote] = useState("");
 
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const [result, setResult] = useState<{ count: number; warnings: string[] } | null>(null);
 
   const students = useMemo(() => data?.students ?? [], [data]);
@@ -100,7 +100,6 @@ export function ScheduleClassForm({
 
   async function submit() {
     setBusy(true);
-    setError("");
     setResult(null);
     try {
       const response = await fetchJson<{ classes: { id: string }[]; warnings: string[] }>("/api/classes", {
@@ -119,6 +118,10 @@ export function ScheduleClassForm({
         }),
       });
       setResult({ count: response.classes.length, warnings: response.warnings });
+      toast.success(
+        response.classes.length === 1 ? "Class scheduled" : `${response.classes.length} classes scheduled`,
+        response.warnings.length > 0 ? { description: "Check the warnings below." } : undefined,
+      );
       setScheduledAt("");
       setPlannedTopic("");
       setNote("");
@@ -126,7 +129,7 @@ export function ScheduleClassForm({
       invalidateApi("/api/counsellor/students");
       onScheduled?.();
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Could not schedule this class.");
+      toastError(submitError, "Could not schedule this class.");
     } finally {
       setBusy(false);
     }
@@ -284,11 +287,6 @@ export function ScheduleClassForm({
         </p>
       ) : null}
 
-      {error ? (
-        <p role="alert" className="whitespace-pre-line text-sm font-medium text-error">
-          {error}
-        </p>
-      ) : null}
 
       {result ? (
         <div className="flex flex-col gap-1 rounded-xl bg-lime-soft p-4">

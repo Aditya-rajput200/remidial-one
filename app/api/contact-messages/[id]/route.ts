@@ -54,3 +54,31 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return errorResponse(error);
   }
 }
+
+// Hard-deletes a contact message; its activity log cascades.
+export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const admin = await requirePermission("support.manage");
+    const { id } = await params;
+
+    const existing = await prisma.contactMessage.findUnique({
+      where: { id },
+      select: { name: true, email: true, phone: true, reason: true, status: true },
+    });
+    if (!existing) return NextResponse.json({ error: "Contact message not found" }, { status: 404 });
+
+    await prisma.contactMessage.delete({ where: { id } });
+
+    await recordAuditLog({
+      actorId: admin.id,
+      action: "ADMIN_CONTACT_MESSAGE_DELETED",
+      resourceType: "ContactMessage",
+      resourceId: id,
+      metadata: existing,
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}

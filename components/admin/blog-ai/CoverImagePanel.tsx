@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { cn } from "@/lib/cn";
 import { blogAiApi } from "./api";
 import type { SerializedDraft } from "./api";
+import { toast, toastError } from "@/lib/toast";
 
 export function CoverImagePanel({
   draft,
@@ -19,33 +20,32 @@ export function CoverImagePanel({
   const [prompt, setPrompt] = useState(draft.coverImagePrompt ?? "");
   const [showPrompt, setShowPrompt] = useState(false);
   const [busy, setBusy] = useState<"gen" | "upload" | "remove" | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const hasImage = Boolean(draft.coverImageUrl);
 
   async function generate() {
-    setError(null);
     setBusy("gen");
     try {
       const { draft: updated } = await blogAiApi.generateCover(draft.id, prompt.trim() || undefined);
       onDraftUpdated(updated);
       setPrompt(updated.coverImagePrompt ?? prompt);
+      toast.success("Cover image generated");
     } catch (e) {
-      setError((e as Error).message);
+      toastError(e);
     } finally {
       setBusy(null);
     }
   }
 
   async function upload(file: File) {
-    setError(null);
     setBusy("upload");
     try {
       const { draft: updated } = await blogAiApi.uploadCover(draft.id, file);
       onDraftUpdated(updated);
+      toast.success("Cover image uploaded");
     } catch (e) {
-      setError((e as Error).message);
+      toastError(e);
     } finally {
       setBusy(null);
       if (fileRef.current) fileRef.current.value = "";
@@ -53,13 +53,13 @@ export function CoverImagePanel({
   }
 
   async function remove() {
-    setError(null);
     setBusy("remove");
     try {
       const { draft: updated } = await blogAiApi.removeCover(draft.id);
       onDraftUpdated(updated);
+      toast.success("Cover image removed");
     } catch (e) {
-      setError((e as Error).message);
+      toastError(e);
     } finally {
       setBusy(null);
     }
@@ -109,12 +109,6 @@ export function CoverImagePanel({
           placeholder="Leave blank to auto-write a prompt from the title and topic."
           className="min-h-24 text-xs"
         />
-      ) : null}
-
-      {error ? (
-        <p className="rounded-xl bg-error-soft px-3 py-2 text-xs font-medium text-error" role="alert">
-          {error}
-        </p>
       ) : null}
 
       <input

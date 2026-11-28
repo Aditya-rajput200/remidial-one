@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Camera, Loader2, X } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { useSession } from "@/lib/auth/SessionProvider";
+import { toast } from "@/lib/toast";
 
 const ACCEPTED_TYPES = "image/png,image/jpeg,image/webp";
 
@@ -19,34 +20,33 @@ export function AvatarUploader({
   const { refreshSession } = useSession();
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
 
   async function handleFile(file: File) {
     setBusy(true);
-    setError("");
     const formData = new FormData();
     formData.append("file", file);
     const response = await fetch("/api/users/me/avatar", { method: "POST", body: formData });
     const body = await response.json().catch(() => ({}));
     setBusy(false);
     if (!response.ok) {
-      setError(body?.error ?? "Could not upload photo. Please try again.");
+      toast.error(body?.error ?? "Could not upload photo. Please try again.");
       return;
     }
     onChange(body.avatarUrl);
+    toast.success("Profile photo updated");
     await refreshSession();
   }
 
   async function handleRemove() {
     setBusy(true);
-    setError("");
     const response = await fetch("/api/users/me/avatar", { method: "DELETE" });
     setBusy(false);
     if (!response.ok) {
-      setError("Could not remove photo. Please try again.");
+      toast.error("Could not remove photo. Please try again.");
       return;
     }
     onChange(null);
+    toast.success("Profile photo removed");
     await refreshSession();
   }
 
@@ -98,7 +98,6 @@ export function AvatarUploader({
             </button>
           ) : null}
         </div>
-        {error ? <p className="text-xs font-medium text-error">{error}</p> : null}
       </div>
     </div>
   );

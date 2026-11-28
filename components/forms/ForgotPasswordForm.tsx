@@ -2,13 +2,13 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Info, MailCheck } from "lucide-react";
+import { MailCheck } from "lucide-react";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
+import { toast, toastError } from "@/lib/toast";
 
 export function ForgotPasswordForm() {
-  const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
 
@@ -18,7 +18,6 @@ export function ForgotPasswordForm() {
     const email = String(formData.get("email") ?? "").trim();
 
     setSubmitting(true);
-    setError("");
     try {
       const response = await fetch("/api/auth/forgot-password", {
         method: "POST",
@@ -27,10 +26,13 @@ export function ForgotPasswordForm() {
       });
       if (!response.ok) {
         const body = await response.json().catch(() => ({}));
-        setError(body?.error ?? "Something went wrong. Please try again.");
+        toast.error(body?.error ?? "Something went wrong. Please try again.");
         return;
       }
       setSent(true);
+      toast.success("Reset link sent", { description: "Check your inbox for the link." });
+    } catch (error) {
+      toastError(error);
     } finally {
       setSubmitting(false);
     }
@@ -68,13 +70,6 @@ export function ForgotPasswordForm() {
         <Button type="submit" variant="primary-lime" size="lg" className="w-full" disabled={submitting}>
           {submitting ? "Sending…" : "Send reset link"}
         </Button>
-
-        {error ? (
-          <div className="flex items-start gap-2 rounded-xl bg-surface p-3 text-xs text-muted">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span>{error}</span>
-          </div>
-        ) : null}
       </form>
 
       <p className="text-center text-sm text-muted">

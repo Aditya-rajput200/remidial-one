@@ -13,6 +13,7 @@ import { SkeletonDetailHeader, SkeletonTable } from "@/components/dashboard/Dash
 import { StudentEnrollmentPanel, type StudentEnrollment } from "@/components/admin/StudentEnrollmentPanel";
 import { ScheduleClassForm } from "@/components/admin/ScheduleClassForm";
 import { ProgressReportView } from "@/components/dashboard/ProgressReportView";
+import { confirmToast, toast, toastError } from "@/lib/toast";
 
 type StudentDetail = StudentEnrollment & {
   grade: string | null;
@@ -45,7 +46,6 @@ export default function AdminStudentDetailPage(props: PageProps<"/admin/students
   const [suspending, setSuspending] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   // Set by a subject's "Schedule classes" button; remounts the scheduler on
   // that subject (the counter makes a second click on the same one re-open it).
   const [scheduleTarget, setScheduleTarget] = useState<{ requirementId: string; nonce: number } | null>(null);
@@ -72,7 +72,6 @@ export default function AdminStudentDetailPage(props: PageProps<"/admin/students
 
   async function setAccountStatus(action: "suspend" | "reactivate") {
     setBusy(true);
-    setError("");
     try {
       await fetchJson(`/api/admin/students/${id}`, {
         method: "PATCH",
@@ -82,8 +81,9 @@ export default function AdminStudentDetailPage(props: PageProps<"/admin/students
       invalidateApi(key);
       setSuspending(false);
       setReason("");
+      toast.success(action === "suspend" ? "Student suspended" : "Student reactivated");
     } catch (statusError) {
-      setError(statusError instanceof Error ? statusError.message : "Could not update this student.");
+      toastError(statusError, "Could not update this student.");
     } finally {
       setBusy(false);
     }
@@ -102,8 +102,9 @@ export default function AdminStudentDetailPage(props: PageProps<"/admin/students
               variant="primary-lime"
               size="sm"
               className="gap-1.5"
-              onClick={() => {
-                if (window.confirm(`Reactivate ${student.user.name}?`)) void setAccountStatus("reactivate");
+              onClick={async () => {
+                const ok = await confirmToast(`Reactivate ${student.user.name}?`, { confirmLabel: "Reactivate" });
+                if (ok) void setAccountStatus("reactivate");
               }}
               disabled={busy}
             >
@@ -124,12 +125,6 @@ export default function AdminStudentDetailPage(props: PageProps<"/admin/students
           )
         }
       />
-
-      {error ? (
-        <p role="alert" className="text-sm font-medium text-error">
-          {error}
-        </p>
-      ) : null}
 
       {suspending ? (
         <div className="flex flex-col gap-3 rounded-2xl border border-border bg-white p-6">

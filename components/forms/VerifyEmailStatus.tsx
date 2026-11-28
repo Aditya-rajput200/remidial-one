@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { CheckCircle2, Info, Loader2 } from "lucide-react";
+import { toast } from "@/lib/toast";
 
 export function VerifyEmailStatus() {
   const searchParams = useSearchParams();
@@ -24,6 +25,7 @@ export function VerifyEmailStatus() {
       if (cancelled) return;
       if (response.ok) {
         setState("success");
+        toast.success("Email verified");
         return;
       }
       const body = await response.json().catch(() => ({}));

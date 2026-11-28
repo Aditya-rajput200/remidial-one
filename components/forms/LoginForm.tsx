@@ -3,12 +3,12 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Info } from "lucide-react";
 import { FormField } from "@/components/ui/FormField";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useSession } from "@/lib/auth/SessionProvider";
 import { dashboardPathForRole } from "@/lib/auth/session";
+import { toast } from "@/lib/toast";
 
 // A redirect target must be an internal path ("/foo"), never a
 // protocol-relative or absolute URL — otherwise `?redirect=` could be used
@@ -22,7 +22,6 @@ export function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { login, refreshSession } = useSession();
-  const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   // Landing here can mean a dashboard route just redirected us because the
@@ -47,9 +46,11 @@ export function LoginForm() {
     setSubmitting(false);
 
     if (!result.ok) {
-      setError(result.error);
+      toast.error(result.error);
       return;
     }
+
+    toast.success("Welcome back!");
 
     const redirectTo = safeRedirect(searchParams.get("redirect")) ?? dashboardPathForRole(result.session.role);
     router.push(redirectTo);
@@ -77,13 +78,6 @@ export function LoginForm() {
         <Button type="submit" variant="primary-lime" size="lg" className="w-full" disabled={submitting}>
           {submitting ? "Logging in…" : "Log In"}
         </Button>
-
-        {error ? (
-          <div className="flex items-start gap-2 rounded-xl bg-surface p-3 text-xs text-muted">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-            <span>{error}</span>
-          </div>
-        ) : null}
       </form>
 
       <p className="text-center text-sm text-muted">

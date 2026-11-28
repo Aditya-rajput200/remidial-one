@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { Avatar } from "@/components/ui/Avatar";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { SkeletonDetailHeader, SkeletonTable } from "@/components/dashboard/DashboardSkeletons";
+import { confirmToast, toast } from "@/lib/toast";
 
 type MentorDetail = {
   id: string;
@@ -35,7 +36,6 @@ export default function AdminMentorDetailPage(props: PageProps<"/admin/mentors/[
   const [suspending, setSuspending] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   function load() {
@@ -66,7 +66,6 @@ export default function AdminMentorDetailPage(props: PageProps<"/admin/mentors/[
   async function suspend() {
     if (!reason.trim()) return;
     setBusy(true);
-    setError("");
     const res = await fetch(`/api/admin/mentors/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -75,9 +74,10 @@ export default function AdminMentorDetailPage(props: PageProps<"/admin/mentors/[
     setBusy(false);
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      setError(body?.error ?? "Could not suspend this mentor.");
+      toast.error(body?.error ?? "Could not suspend this mentor.");
       return;
     }
+    toast.success("Mentor suspended");
     setSuspending(false);
     setReason("");
     load();
@@ -85,22 +85,22 @@ export default function AdminMentorDetailPage(props: PageProps<"/admin/mentors/[
 
   async function deleteMentor() {
     setBusy(true);
-    setError("");
     const res = await fetch(`/api/admin/mentors/${id}`, { method: "DELETE" });
     setBusy(false);
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      setError(body?.error ?? "Could not delete this mentor.");
+      toast.error(body?.error ?? "Could not delete this mentor.");
       setConfirmDelete(false);
       return;
     }
+    toast.success("Mentor account deleted");
     router.push("/admin/mentors");
   }
 
   async function reactivate() {
-    if (!window.confirm(`Reactivate ${mentor!.user.name}?`)) return;
+    const ok = await confirmToast(`Reactivate ${mentor!.user.name}?`, { confirmLabel: "Reactivate" });
+    if (!ok) return;
     setBusy(true);
-    setError("");
     const res = await fetch(`/api/admin/mentors/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
@@ -109,9 +109,10 @@ export default function AdminMentorDetailPage(props: PageProps<"/admin/mentors/[
     setBusy(false);
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      setError(body?.error ?? "Could not reactivate this mentor.");
+      toast.error(body?.error ?? "Could not reactivate this mentor.");
       return;
     }
+    toast.success("Mentor reactivated");
     load();
   }
 
@@ -141,7 +142,6 @@ export default function AdminMentorDetailPage(props: PageProps<"/admin/mentors/[
         }
       />
 
-      {error ? <p className="text-sm font-medium text-error">{error}</p> : null}
 
       {suspending ? (
         <div className="flex flex-col gap-3 rounded-2xl border border-border bg-white p-6">

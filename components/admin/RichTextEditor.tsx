@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/cn";
 import { sanitizeBlogHtml } from "@/lib/blog/sanitize";
 import { looksLikeMarkdown, markdownLiteToHtml } from "@/lib/blog/markdown-lite";
+import { toast } from "@/lib/toast";
 
 type ToolbarAction = {
   icon: typeof Bold;
@@ -121,7 +122,10 @@ export function RichTextEditor({
     const response = await fetch("/api/admin/blog/upload", { method: "POST", body: formData });
     const body = await response.json().catch(() => ({}));
     setUploading(false);
-    if (!response.ok || !body.url) return;
+    if (!response.ok || !body.url) {
+      toast.error(body?.error ?? "Could not upload the image.");
+      return;
+    }
     exec("insertImage", body.url);
   }
 

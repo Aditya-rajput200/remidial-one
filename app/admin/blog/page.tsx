@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonTable } from "@/components/dashboard/DashboardSkeletons";
+import { confirmToast, toast, toastResponseError } from "@/lib/toast";
 
 type PostRow = {
   id: string;
@@ -25,11 +26,21 @@ export default function AdminBlogPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   async function handleDelete(id: string) {
-    if (!confirm("Delete this post? This can't be undone.")) return;
+    const ok = await confirmToast("Delete this post?", {
+      description: "This can't be undone.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     setDeletingId(id);
     const res = await fetch(`/api/admin/blog/${id}`, { method: "DELETE" });
     setDeletingId(null);
-    if (res.ok) mutate((prev) => (prev ? { ...prev, posts: (prev.posts ?? []).filter((p) => p.id !== id) } : prev));
+    if (!res.ok) {
+      await toastResponseError(res, "Could not delete the post.");
+      return;
+    }
+    mutate((prev) => (prev ? { ...prev, posts: (prev.posts ?? []).filter((p) => p.id !== id) } : prev));
+    toast.success("Post deleted");
   }
 
   return (

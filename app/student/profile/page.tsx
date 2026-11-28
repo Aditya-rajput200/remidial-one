@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { CheckCircle2 } from "lucide-react";
 import { useStudentData } from "@/lib/data/useStudentData";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { FormField } from "@/components/ui/FormField";
@@ -12,12 +11,11 @@ import { Button } from "@/components/ui/Button";
 import { AvatarUploader } from "@/components/dashboard/AvatarUploader";
 import { classBands } from "@/lib/content/classes";
 import { SkeletonForm } from "@/components/dashboard/DashboardSkeletons";
+import { toast } from "@/lib/toast";
 
 export default function StudentProfilePage() {
   const { data, updateProfile } = useStudentData();
-  const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
   const [grade, setGrade] = useState("");
   const [goals, setGoals] = useState("");
   const [preferredTime, setPreferredTime] = useState("");
@@ -46,15 +44,13 @@ export default function StudentProfilePage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
-    setError("");
     const ok = await updateProfile({ ...data!.profile, grade, learningGoals: goals, preferredTime });
     setSaving(false);
     if (!ok) {
-      setError("Could not save your changes. Please try again.");
+      toast.error("Could not save your changes. Please try again.");
       return;
     }
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+    toast.success("Profile saved");
   }
 
   return (
@@ -89,13 +85,6 @@ export default function StudentProfilePage() {
           <Button type="submit" variant="primary-lime" size="md" disabled={saving}>
             {saving ? "Saving…" : "Save Changes"}
           </Button>
-          {saved ? (
-            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-lime-ink">
-              <CheckCircle2 className="h-4 w-4" aria-hidden />
-              Saved
-            </span>
-          ) : null}
-          {error ? <span className="text-sm font-medium text-error">{error}</span> : null}
         </div>
       </form>
     </div>

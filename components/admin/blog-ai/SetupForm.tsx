@@ -12,6 +12,7 @@ import { ChipInput } from "./ChipInput";
 import { blogAiApi } from "./api";
 import type { SerializedDraft, SimilarPost } from "./api";
 import { SEARCH_INTENT_LABELS } from "@/lib/blog-ai/statusMeta";
+import { toast, toastError } from "@/lib/toast";
 
 type BusinessContext = { businessName: string; industry: string; city: string; brandVoice: string };
 
@@ -36,12 +37,10 @@ export function SetupForm({
   );
 
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const canSubmit = topic.trim().length >= 3 && primaryKeyword.trim().length >= 2 && !submitting;
 
   async function handleSubmit() {
-    setError(null);
     setSubmitting(true);
     try {
       const { draft, similarPosts } = await blogAiApi.generateOutline({
@@ -54,8 +53,9 @@ export function SetupForm({
         businessContext: bizChanged ? biz : undefined,
       });
       onCreated(draft, similarPosts ?? []);
+      toast.success("Outline generated");
     } catch (e) {
-      setError((e as Error).message);
+      toastError(e);
     } finally {
       setSubmitting(false);
     }
@@ -184,12 +184,6 @@ export function SetupForm({
           ))}
         </div>
       </Card>
-
-      {error ? (
-        <p className="rounded-xl bg-error-soft px-4 py-3 text-sm font-medium text-error" role="alert">
-          {error}
-        </p>
-      ) : null}
 
       <div className="flex justify-end">
         <Button type="button" onClick={handleSubmit} disabled={!canSubmit} variant="primary-lime" className="gap-2">

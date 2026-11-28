@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { cn } from "@/lib/cn";
 import { blogAiApi } from "./api";
 import type { SerializedDraft, ApprovedOutline, DraftResponse } from "./api";
+import { toast, toastError } from "@/lib/toast";
 
 type OutlineHeading = ApprovedOutline["outline"][number];
 type FactRow = { fact: string; sourceUrl: string; prompt: string; hint: string };
@@ -59,7 +60,6 @@ export function OutlineReview({
 
   const [feedback, setFeedback] = useState("");
   const [busy, setBusy] = useState<"draft" | "regen" | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const metaLen = metaDescription.trim().length;
   const metaOk = metaLen >= 150 && metaLen <= 160;
@@ -94,7 +94,6 @@ export function OutlineReview({
   }
 
   async function handleApprove() {
-    setError(null);
     setBusy("draft");
     try {
       const sourcedFacts = facts
@@ -107,15 +106,15 @@ export function OutlineReview({
         sourcedFacts,
       });
       onDraftGenerated(res);
+      toast.success("Draft generated");
     } catch (e) {
-      setError((e as Error).message);
+      toastError(e);
     } finally {
       setBusy(null);
     }
   }
 
   async function handleRegenerate() {
-    setError(null);
     setBusy("regen");
     try {
       const { draft: updated } = await blogAiApi.regenerate({
@@ -125,8 +124,9 @@ export function OutlineReview({
       });
       onDraftUpdated(updated);
       setFeedback("");
+      toast.success("Outline regenerated");
     } catch (e) {
-      setError((e as Error).message);
+      toastError(e);
     } finally {
       setBusy(null);
     }
@@ -372,12 +372,6 @@ export function OutlineReview({
           </button>
         </div>
       </Card>
-
-      {error ? (
-        <p className="rounded-xl bg-error-soft px-4 py-3 text-sm font-medium text-error" role="alert">
-          {error}
-        </p>
-      ) : null}
 
       {/* Actions */}
       <Card className="flex flex-col gap-3">

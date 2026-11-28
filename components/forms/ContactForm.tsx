@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
+import { toast, toastError } from "@/lib/toast";
 
 type Errors = Partial<Record<"name" | "email" | "phone" | "message", string>>;
 
@@ -14,7 +15,6 @@ export function ContactForm() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
-  const [submitError, setSubmitError] = useState("");
   const [reason, setReason] = useState("student");
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -44,7 +44,6 @@ export function ContactForm() {
     if (Object.keys(nextErrors).length > 0) return;
 
     setSubmitting(true);
-    setSubmitError("");
     try {
       const res = await fetch("/api/contact-messages", {
         method: "POST",
@@ -56,8 +55,9 @@ export function ContactForm() {
         throw new Error(body?.error ?? "Something went wrong. Please try again.");
       }
       setSubmitted(true);
+      toast.success("Message sent", { description: "Our team will get back to you shortly." });
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
+      toastError(error);
     } finally {
       setSubmitting(false);
     }
@@ -111,8 +111,6 @@ export function ContactForm() {
       <FormField label="Message" htmlFor="message" error={errors.message}>
         <Textarea id="message" name="message" placeholder="Tell us what you're looking for..." />
       </FormField>
-
-      {submitError ? <p className="text-sm font-medium text-error">{submitError}</p> : null}
 
       <Button type="submit" variant="primary-lime" size="lg" className="w-full sm:w-auto" disabled={submitting}>
         {submitting ? "Sending…" : "Send Message"}

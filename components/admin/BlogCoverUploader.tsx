@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Image from "next/image";
 import { ImageUp, Loader2, X } from "lucide-react";
+import { toast } from "@/lib/toast";
 
 const ACCEPTED_TYPES = "image/png,image/jpeg,image/webp";
 
@@ -15,21 +16,20 @@ export function BlogCoverUploader({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
 
   async function handleFile(file: File) {
     setBusy(true);
-    setError("");
     const formData = new FormData();
     formData.append("file", file);
     const response = await fetch("/api/admin/blog/upload", { method: "POST", body: formData });
     const body = await response.json().catch(() => ({}));
     setBusy(false);
     if (!response.ok) {
-      setError(body?.error ?? "Could not upload image. Please try again.");
+      toast.error(body?.error ?? "Could not upload image. Please try again.");
       return;
     }
     onChange(body.url);
+    toast.success("Cover image uploaded");
   }
 
   return (
@@ -71,7 +71,6 @@ export function BlogCoverUploader({
           }}
         />
       </div>
-      {error ? <p className="text-xs font-medium text-error">{error}</p> : null}
     </div>
   );
 }

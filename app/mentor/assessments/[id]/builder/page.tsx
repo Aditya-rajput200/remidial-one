@@ -14,6 +14,7 @@ import { AddQuestionPanel } from "@/components/assessment/AddQuestionPanel";
 import { TYPE_LABELS, type QuestionType } from "@/components/assessment/QuestionEditorForm";
 import { STATUS_LABEL, STATUS_TONE } from "@/components/assessment/status";
 import { AssignStudentsPanel } from "@/components/assessment/AssignStudentsPanel";
+import { confirmToast, fetchWithToast } from "@/lib/toast";
 
 type ModuleQuestion = {
   id: string;
@@ -50,7 +51,6 @@ export default function AssessmentBuilderPage() {
   const [showAddQuestion, setShowAddQuestion] = useState(false);
   const [showAssign, setShowAssign] = useState(false);
   const [newModuleName, setNewModuleName] = useState("");
-  const [actionError, setActionError] = useState("");
 
   const refetch = useCallback(async () => {
     const data = await fetchAssessment(id);
@@ -67,14 +67,22 @@ export default function AssessmentBuilderPage() {
   const isEditable = assessment?.status === "DRAFT" || assessment?.status === "REVIEW";
   const selectedModule = assessment?.modules.find((m) => m.id === selectedModuleId) ?? null;
 
+  const mutateApi = (url: string, init: RequestInit, error: string, success?: string) =>
+    fetchWithToast(url, init, { error, success });
+
   async function addModule() {
     if (!newModuleName.trim()) return;
-    const res = await fetch(`/api/assessments/${id}/modules`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name: newModuleName.trim() }),
-    });
-    if (res.ok) {
+    const res = await mutateApi(
+      `/api/assessments/${id}/modules`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newModuleName.trim() }),
+      },
+      "Could not add the module.",
+      "Module added",
+    );
+    if (res) {
       const body = await res.json();
       setNewModuleName("");
       await refetch();
@@ -83,35 +91,60 @@ export default function AssessmentBuilderPage() {
   }
 
   async function removeModule(moduleId: string) {
-    if (!window.confirm("Remove this module and all its questions from the test?")) return;
-    await fetch(`/api/assessments/${id}/modules/${moduleId}`, { method: "DELETE" });
-    setSelectedModuleId(null);
+    const ok = await confirmToast("Remove this module?", {
+      description: "All its questions are removed from the test too.",
+      confirmLabel: "Remove",
+      destructive: true,
+    });
+    if (!ok) return;
+    const res = await mutateApi(
+      `/api/assessments/${id}/modules/${moduleId}`,
+      { method: "DELETE" },
+      "Could not remove the module.",
+      "Module removed",
+    );
+    if (res) setSelectedModuleId(null);
     await refetch();
   }
 
   async function handleAddQuestion(questionId: string, marks: number) {
     if (!selectedModuleId) return;
-    await fetch(`/api/assessments/${id}/modules/${selectedModuleId}/questions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ questionId, marks, negativeMarks: 0 }),
-    });
+    await mutateApi(
+      `/api/assessments/${id}/modules/${selectedModuleId}/questions`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ questionId, marks, negativeMarks: 0 }),
+      },
+      "Could not add the question.",
+      "Question added to module",
+    );
     await refetch();
   }
 
   async function removeQuestion(moduleQuestionId: string) {
     if (!selectedModuleId) return;
-    await fetch(`/api/assessments/${id}/modules/${selectedModuleId}/questions/${moduleQuestionId}`, { method: "DELETE" });
+    await mutateApi(
+      `/api/assessments/${id}/modules/${selectedModuleId}/questions/${moduleQuestionId}`,
+      { method: "DELETE" },
+      "Could not remove the question.",
+      "Question removed",
+    );
     await refetch();
   }
 
   async function updateMarks(moduleQuestionId: string, marks: number) {
     if (!selectedModuleId) return;
-    await fetch(`/api/assessments/${id}/modules/${selectedModuleId}/questions/${moduleQuestionId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ marks }),
-    });
+    // Fires as the mentor types — errors only, no success toast.
+    await mutateApi(
+      `/api/assessments/${id}/modules/${selectedModuleId}/questions/${moduleQuestionId}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ marks }),
+      },
+      "Could not update the marks.",
+    );
     await refetch();
   }
 
@@ -121,26 +154,38 @@ export default function AssessmentBuilderPage() {
     const target = index + direction;
     if (target < 0 || target >= ids.length) return;
     [ids[index], ids[target]] = [ids[target], ids[index]];
-    await fetch(`/api/assessments/${id}/modules/${selectedModule.id}/questions/reorder`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ moduleQuestionIds: ids }),
-    });
+    await mutateApi(
+      `/api/assessments/${id}/modules/${selectedModule.id}/questions/reorder`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ moduleQuestionIds: ids }),
+      },
+      "Could not reorder the questions.",
+    );
     await refetch();
   }
 
+  const ACTION_TOASTS: Record<string, string> = {
+    publish: "Assessment published",
+    pause: "Assessment paused",
+    resume: "Assessment resumed",
+    end: "Assessment ended",
+    archive: "Assessment archived",
+  };
+
   async function runAction(action: string, extra?: Record<string, unknown>) {
-    setActionError("");
-    const res = await fetch(`/api/assessments/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action, ...extra }),
-    });
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      setActionError(body?.error ?? "Action failed.");
-      return;
-    }
+    const res = await mutateApi(
+      `/api/assessments/${id}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, ...extra }),
+      },
+      "Action failed.",
+      ACTION_TOASTS[action] ?? "Assessment updated",
+    );
+    if (!res) return;
     if (action === "publish") router.push(`/mentor/assessments/${id}/analytics`);
     await refetch();
   }
@@ -186,7 +231,6 @@ export default function AssessmentBuilderPage() {
           </div>
         }
       />
-      {actionError ? <p className="mb-4 text-sm font-medium text-error">{actionError}</p> : null}
       {!isEditable ? (
         <p className="mb-6 rounded-xl border border-border-strong bg-surface px-4 py-3 text-sm text-muted">
           This assessment&apos;s structure is locked because it has been published. Duplicate it to make structural changes.

@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { toast } from "@/lib/toast";
 
 type Notification = {
   id: string;
@@ -19,18 +21,48 @@ export function NotificationBell() {
   const [items, setItems] = useState<Notification[]>([]);
   const [unread, setUnread] = useState(0);
   const ref = useRef<HTMLDivElement>(null);
+  const router = useRouter();
+  // IDs already seen; null until the first load, which only seeds it — so
+  // opening a dashboard never replays old notifications as toasts.
+  const seenIds = useRef<Set<string> | null>(null);
+
+  const announce = useCallback(
+    (fresh: Notification[]) => {
+      if (fresh.length > 3) {
+        toast.info(`You have ${fresh.length} new notifications`, {
+          action: { label: "View", onClick: () => setOpen(true) },
+        });
+        return;
+      }
+      for (const n of fresh) {
+        const link = n.linkUrl;
+        toast.info(n.title, {
+          description: n.body ?? undefined,
+          action: link ? { label: "View", onClick: () => router.push(link) } : undefined,
+        });
+      }
+    },
+    [router],
+  );
 
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/notifications?limit=15");
       if (!res.ok) return;
       const body = await res.json();
-      setItems(body.notifications ?? []);
+      const list: Notification[] = body.notifications ?? [];
+      if (seenIds.current) {
+        const seen = seenIds.current;
+        const fresh = list.filter((n) => !n.readAt && !seen.has(n.id));
+        if (fresh.length > 0) announce(fresh);
+      }
+      seenIds.current = new Set([...(seenIds.current ?? []), ...list.map((n) => n.id)]);
+      setItems(list);
       setUnread(body.unreadCount ?? 0);
     } catch {
       /* best-effort */
     }
-  }, []);
+  }, [announce]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -48,7 +80,9 @@ export function NotificationBell() {
   }, []);
 
   async function markAllRead() {
-    await fetch("/api/notifications", { method: "PATCH" });
+    const res = await fetch("/api/notifications", { method: "PATCH" }).catch(() => null);
+    if (res?.ok) toast.success("All notifications marked as read");
+    else toast.error("Couldn't mark notifications as read.");
     load();
   }
 

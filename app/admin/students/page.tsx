@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { UsersRound, Search, UserPlus } from "lucide-react";
-import { useApi, useDebouncedValue } from "@/lib/client/apiCache";
+import { UsersRound, Search, UserPlus, Trash2 } from "lucide-react";
+import { useApi, useDebouncedValue, invalidateApi } from "@/lib/client/apiCache";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/Input";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonTable } from "@/components/dashboard/DashboardSkeletons";
 import { cn } from "@/lib/cn";
+import { confirmToast, toast } from "@/lib/toast";
 
 type StudentRow = {
   id: string;
@@ -46,11 +47,35 @@ export default function AdminStudentsPage() {
 
   const params = new URLSearchParams({ scope });
   if (debouncedQ) params.set("q", debouncedQ);
-  const { data } = useApi<{ students: StudentRow[]; total: number }>(
+  const { data, mutate } = useApi<{ students: StudentRow[]; total: number }>(
     `/api/counsellor/students?${params.toString()}`,
     { keepPreviousData: true },
   );
   const students = data?.students ?? null;
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  async function deleteStudent(student: StudentRow) {
+    const ok = await confirmToast(`Delete ${student.user.name}'s student account?`, {
+      description:
+        "This cannot be undone. Students with classes, packages, payments or test attempts on record can't be deleted — disable the account instead. Linked parent accounts are kept.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
+    setDeletingId(student.id);
+    const res = await fetch(`/api/counsellor/students/${student.id}`, { method: "DELETE" });
+    setDeletingId(null);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      toast.error(body?.error ?? "Could not delete this student.");
+      return;
+    }
+    toast.success("Student account deleted");
+    mutate((prev) =>
+      prev ? { students: prev.students.filter((s) => s.id !== student.id), total: Math.max(0, prev.total - 1) } : prev,
+    );
+    invalidateApi("/api/counsellor/students");
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -88,6 +113,7 @@ export default function AdminStudentsPage() {
           className="max-w-xs"
         />
       </div>
+
 
       {students === null ? (
         <SkeletonTable rows={6} cols={5} />
@@ -143,9 +169,21 @@ export default function AdminStudentsPage() {
                     ) : null}
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <Button href={`/admin/students/${student.id}`} size="sm" variant="secondary-outline">
-                      Manage
-                    </Button>
+                    <div className="flex items-center justify-end gap-2">
+                      <Button href={`/admin/students/${student.id}`} size="sm" variant="secondary-outline">
+                        Manage
+                      </Button>
+                      <button
+                        type="button"
+                        title="Delete student"
+                        aria-label={`Delete student ${student.user.name}`}
+                        disabled={deletingId === student.id}
+                        onClick={() => deleteStudent(student)}
+                        className="rounded-md p-2 text-muted hover:bg-error/10 hover:text-error disabled:opacity-40"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

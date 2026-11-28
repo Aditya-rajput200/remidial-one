@@ -16,6 +16,7 @@ import {
   AlertTriangle,
   UserRound,
   UserPlus,
+  Trash2,
 } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { StatCard } from "@/components/dashboard/StatCard";
@@ -27,6 +28,7 @@ import { FormField } from "@/components/ui/FormField";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonStatCards, SkeletonTable } from "@/components/dashboard/DashboardSkeletons";
 import { cn } from "@/lib/cn";
+import { confirmToast, toast, toastError, toastResponseError } from "@/lib/toast";
 
 type LeadStatus = "NEW" | "CONTACTED" | "SCHEDULED" | "CLOSED";
 type Kind = "counselling" | "contact";
@@ -196,10 +198,14 @@ function DetailPanel({
   kind,
   detail,
   onUpdated,
+  onDelete,
+  deleting,
 }: {
   kind: Kind;
   detail: CounsellingDetail | ContactDetail;
   onUpdated: () => void;
+  onDelete: () => void;
+  deleting: boolean;
 }) {
   // Callers key this component by `${kind}:${detail.id}` so switching to a
   // different inquiry remounts it (fresh initial state below) instead of
@@ -212,7 +218,6 @@ function DetailPanel({
   const [nextFollowUp, setNextFollowUp] = useState(() => toLocalDateTimeInput(detail.nextFollowUpAt));
   const [activityStatus, setActivityStatus] = useState<LeadStatus | "">("");
   const [logging, setLogging] = useState(false);
-  const [logError, setLogError] = useState("");
 
   const resource = kind === "counselling" ? "counselling-requests" : "contact-messages";
 
@@ -226,20 +231,25 @@ function DetailPanel({
 
   async function handleStatusChange(next: LeadStatus) {
     setSavingStatus(true);
-    await patch({ status: next });
+    const res = await patch({ status: next }).catch(() => null);
     setSavingStatus(false);
+    if (res?.ok) toast.success("Status updated");
+    else if (res) await toastResponseError(res, "Could not update the status.");
+    else toast.error("Could not update the status.");
     onUpdated();
   }
 
   async function handleNotesBlur() {
     if (notes === (detail.internalNotes ?? "")) return;
-    await patch({ internalNotes: notes });
+    const res = await patch({ internalNotes: notes }).catch(() => null);
+    if (res?.ok) toast.success("Notes saved");
+    else if (res) await toastResponseError(res, "Could not save the notes.");
+    else toast.error("Could not save the notes.");
     onUpdated();
   }
 
   async function handleLogActivity() {
     setLogging(true);
-    setLogError("");
     try {
       const res = await fetch(`/api/${resource}/${detail.id}/activities`, {
         method: "POST",
@@ -255,9 +265,10 @@ function DetailPanel({
       if (!res.ok) throw new Error(body?.error || `Request failed (${res.status})`);
       setActivityNote("");
       setActivityStatus("");
+      toast.success("Follow-up logged");
       onUpdated();
     } catch (err) {
-      setLogError(err instanceof Error ? err.message : "Could not log this follow-up.");
+      toastError(err, "Could not log this follow-up.");
     } finally {
       setLogging(false);
     }
@@ -435,7 +446,6 @@ function DetailPanel({
             placeholder="What happened? (optional)"
             className="min-h-[44px] text-sm"
           />
-          {logError ? <p className="text-xs font-medium text-error">{logError}</p> : null}
           <button
             type="button"
             onClick={handleLogActivity}
@@ -461,6 +471,18 @@ function DetailPanel({
         ) : (
           <p className="mt-3 text-xs text-muted-2">No follow-ups logged yet.</p>
         )}
+      </div>
+
+      <div className="border-t border-border pt-4">
+        <button
+          type="button"
+          disabled={deleting}
+          onClick={onDelete}
+          className="inline-flex items-center gap-1.5 rounded-lg border border-error/30 px-3 py-2 text-sm font-medium text-error hover:bg-error/10 disabled:opacity-40"
+        >
+          <Trash2 className="h-4 w-4" aria-hidden />
+          {deleting ? "Deleting…" : "Delete inquiry"}
+        </button>
       </div>
     </aside>
   );
@@ -556,6 +578,32 @@ export default function AdminInquiriesPage() {
     loadStats();
   }
 
+  const [deletingKey, setDeletingKey] = useState<string | null>(null);
+
+  async function deleteInquiry(target: { id: string; kind: Kind; name: string }) {
+    const label = target.kind === "counselling" ? "counselling request" : "contact message";
+    const ok = await confirmToast(`Delete the ${label} from "${target.name}"?`, {
+      description: "Its follow-up history is deleted too. This cannot be undone.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
+    const key = `${target.kind}:${target.id}`;
+    const resource = target.kind === "counselling" ? "counselling-requests" : "contact-messages";
+    setDeletingKey(key);
+    const res = await fetch(`/api/${resource}/${target.id}`, { method: "DELETE" });
+    setDeletingKey(null);
+    if (!res.ok) {
+      await toastResponseError(res, "Could not delete this inquiry.");
+      return;
+    }
+    toast.success(`${label[0].toUpperCase()}${label.slice(1)} deleted`);
+    if (selected?.id === target.id && selected.kind === target.kind) setSelected(null);
+    setRows((prev) => (prev ? prev.filter((r) => !(r.id === target.id && r.kind === target.kind)) : prev));
+    loadTable();
+    loadStats();
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
@@ -638,6 +686,7 @@ export default function AdminInquiriesPage() {
                       <th className="px-4 py-2.5">Status</th>
                       <th className="px-4 py-2.5">Follow-up</th>
                       <th className="px-4 py-2.5">Added</th>
+                      <th className="px-4 py-2.5" />
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -681,6 +730,21 @@ export default function AdminInquiriesPage() {
                             <FollowUpBadge nextFollowUpAt={row.nextFollowUpAt} />
                           </td>
                           <td className="px-4 py-3 text-xs text-muted-2">{new Date(row.createdAt).toLocaleDateString()}</td>
+                          <td className="px-2 py-3 text-right">
+                            <button
+                              type="button"
+                              title="Delete inquiry"
+                              aria-label={`Delete inquiry from ${row.name}`}
+                              disabled={deletingKey === `${row.kind}:${row.id}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deleteInquiry({ id: row.id, kind: row.kind, name: row.name });
+                              }}
+                              className="rounded-md p-1 text-muted hover:bg-error/10 hover:text-error disabled:opacity-40"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden />
+                            </button>
+                          </td>
                         </tr>
                       );
                     })}
@@ -692,7 +756,20 @@ export default function AdminInquiriesPage() {
         </div>
 
         {selected && detail ? (
-          <DetailPanel key={`${selected.kind}:${selected.id}`} kind={selected.kind} detail={detail} onUpdated={handleUpdated} />
+          <DetailPanel
+            key={`${selected.kind}:${selected.id}`}
+            kind={selected.kind}
+            detail={detail}
+            onUpdated={handleUpdated}
+            deleting={deletingKey === `${selected.kind}:${selected.id}`}
+            onDelete={() =>
+              deleteInquiry({
+                id: selected.id,
+                kind: selected.kind,
+                name: selected.kind === "counselling" ? (detail as CounsellingDetail).studentName : (detail as ContactDetail).name,
+              })
+            }
+          />
         ) : (
           <aside className="hidden flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted lg:flex">
             <UserRound className="h-6 w-6 text-muted-2" aria-hidden />

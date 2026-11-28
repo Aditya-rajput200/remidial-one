@@ -57,3 +57,32 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return errorResponse(error);
   }
 }
+
+// Hard-deletes a counselling request; its activity log cascades. A student
+// already converted from this request keeps their account (no FK back here).
+export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const admin = await requirePermission("support.manage");
+    const { id } = await params;
+
+    const existing = await prisma.counsellingRequest.findUnique({
+      where: { id },
+      select: { studentName: true, parentName: true, email: true, phone: true, status: true },
+    });
+    if (!existing) return NextResponse.json({ error: "Counselling request not found" }, { status: 404 });
+
+    await prisma.counsellingRequest.delete({ where: { id } });
+
+    await recordAuditLog({
+      actorId: admin.id,
+      action: "ADMIN_COUNSELLING_REQUEST_DELETED",
+      resourceType: "CounsellingRequest",
+      resourceId: id,
+      metadata: existing,
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return errorResponse(error);
+  }
+}

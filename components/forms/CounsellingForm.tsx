@@ -11,6 +11,7 @@ import { classBands } from "@/lib/content/classes";
 import { cn } from "@/lib/cn";
 import { getAttribution } from "@/lib/analytics/attribution";
 import { trackEvent } from "@/lib/analytics/events";
+import { toast, toastError } from "@/lib/toast";
 
 type FormValues = {
   parentName: string;
@@ -78,7 +79,6 @@ export function CounsellingForm() {
   const [errors, setErrors] = useState<Errors>({});
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState("");
 
   const isLastStep = step === steps.length - 1;
 
@@ -98,7 +98,6 @@ export function CounsellingForm() {
     }
 
     setSubmitting(true);
-    setSubmitError("");
     try {
       const res = await fetch("/api/counselling-requests", {
         method: "POST",
@@ -111,8 +110,9 @@ export function CounsellingForm() {
       }
       trackEvent("counselling_booked", { lead_type: "student", placement: "counselling-form", class_level: values.classBand });
       setSubmitted(true);
+      toast.success("Counselling request received", { description: "Our team will reach out shortly to schedule your call." });
     } catch (error) {
-      setSubmitError(error instanceof Error ? error.message : "Something went wrong. Please try again.");
+      toastError(error);
     } finally {
       setSubmitting(false);
     }
@@ -304,8 +304,6 @@ export function CounsellingForm() {
             </FormField>
           </>
         ) : null}
-
-        {submitError ? <p className="text-sm font-medium text-error">{submitError}</p> : null}
 
         <div className="mt-2 flex items-center justify-between gap-3">
           {step > 0 ? (

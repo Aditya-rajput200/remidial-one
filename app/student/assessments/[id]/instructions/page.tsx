@@ -7,6 +7,7 @@ import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { toast } from "@/lib/toast";
 
 type AssessmentDetail = {
   id: string;
@@ -31,7 +32,6 @@ export default function AssessmentInstructionsPage() {
   const [assessment, setAssessment] = useState<AssessmentDetail | null>(null);
   const [attemptsUsed, setAttemptsUsed] = useState(0);
   const [starting, setStarting] = useState(false);
-  const [error, setError] = useState("");
 
   useEffect(() => {
     let cancelled = false;
@@ -49,12 +49,11 @@ export default function AssessmentInstructionsPage() {
 
   async function handleStart() {
     setStarting(true);
-    setError("");
     const res = await fetch(`/api/student/assessments/${id}/start`, { method: "POST" });
     const body = await res.json().catch(() => ({}));
     setStarting(false);
     if (!res.ok) {
-      setError(body?.error ?? "Could not start the assessment.");
+      toast.error(body?.error ?? "Could not start the assessment.");
       return;
     }
     router.push(`/assessment/${body.attemptId}/take`);
@@ -81,7 +80,6 @@ export default function AssessmentInstructionsPage() {
           <li>Your answers autosave as you go — if you lose connection, reopen this test to resume.</li>
           <li>You&apos;ll see a confirmation screen before final submission.</li>
         </ul>
-        {error ? <p className="mb-4 text-sm font-medium text-error">{error}</p> : null}
         <Button
           variant="primary-lime"
           size="lg"

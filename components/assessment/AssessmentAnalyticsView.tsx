@@ -11,6 +11,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { STATUS_LABEL, STATUS_TONE } from "@/components/assessment/status";
+import { toast } from "@/lib/toast";
 
 type Row = { key: string; label: string; attempted: number; correct: number; marksObtained: number; maxMarks: number };
 
@@ -49,7 +50,6 @@ function accuracy(row: Row) {
 export function AssessmentAnalyticsView({ id, allowPublish = true }: { id: string; allowPublish?: boolean }) {
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [publishing, setPublishing] = useState(false);
-  const [publishMessage, setPublishMessage] = useState("");
 
   async function refetch() {
     const res = await fetch(`/api/assessments/${id}/analytics`);
@@ -68,7 +68,8 @@ export function AssessmentAnalyticsView({ id, allowPublish = true }: { id: strin
     const res = await fetch(`/api/assessments/${id}/results/publish`, { method: "POST" });
     const body = await res.json().catch(() => ({}));
     setPublishing(false);
-    setPublishMessage(res.ok ? `Published ${body.published} result(s).` : body?.error ?? "Could not publish.");
+    if (res.ok) toast.success(`Published ${body.published} result(s)`);
+    else toast.error(body?.error ?? "Could not publish.");
     await refetch();
   }
 
@@ -89,7 +90,6 @@ export function AssessmentAnalyticsView({ id, allowPublish = true }: { id: strin
           ) : undefined
         }
       />
-      {publishMessage ? <p className="mb-4 text-sm font-medium text-ink">{publishMessage}</p> : null}
 
       <div className="mb-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
         <StatCard icon={Users} label="Attempts" value={data.metric?.attemptsCount ?? 0} hint={`${data.metric?.completedCount ?? 0} completed`} />

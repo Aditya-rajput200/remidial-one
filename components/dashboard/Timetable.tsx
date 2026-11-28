@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { Badge } from "@/components/ui/Badge";
 import { cn } from "@/lib/cn";
 import { useNow } from "@/lib/client/useNow";
+import { toast, toastError } from "@/lib/toast";
 
 function dayKey(iso: string, timeZone: string) {
   const p = zonedParts(new Date(iso), timeZone);
@@ -161,7 +162,6 @@ function TimetableRow({
   const [editing, setEditing] = useState(false);
   const [topic, setTopic] = useState(session.plannedTopic ?? "");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
 
   const start = new Date(session.date);
   const end = new Date(start.getTime() + session.durationMinutes * 60_000);
@@ -172,7 +172,6 @@ function TimetableRow({
 
   async function save() {
     setSaving(true);
-    setError("");
     try {
       await fetchJson(`/api/classes/${session.id}/topic`, {
         method: "PATCH",
@@ -180,9 +179,10 @@ function TimetableRow({
         body: JSON.stringify({ plannedTopic: topic.trim() || null }),
       });
       setEditing(false);
+      toast.success("Class topic saved");
       onTopicSaved?.();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Couldn't save the topic.");
+      toastError(saveError, "Couldn't save the topic.");
     } finally {
       setSaving(false);
     }
@@ -245,11 +245,6 @@ function TimetableRow({
             {session.plannedTopic || "Topic to be announced"}
           </p>
         )}
-        {error ? (
-          <p role="alert" className="mt-1 text-xs font-medium text-error">
-            {error}
-          </p>
-        ) : null}
       </div>
 
       {canEdit && !editing ? (

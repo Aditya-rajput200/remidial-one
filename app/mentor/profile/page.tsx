@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { CheckCircle2, AlertCircle } from "lucide-react";
 import { useMentorData } from "@/lib/data/useMentorData";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { FormField } from "@/components/ui/FormField";
@@ -11,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { AvatarUploader } from "@/components/dashboard/AvatarUploader";
 import { SkeletonForm } from "@/components/dashboard/DashboardSkeletons";
 import { cn } from "@/lib/cn";
+import { toast } from "@/lib/toast";
 
 type Option = { slug: string; name: string };
 
@@ -50,9 +50,7 @@ export default function MentorProfilePage() {
   const { data, updateProfile } = useMentorData();
   const [subjectOptions, setSubjectOptions] = useState<Option[]>([]);
   const [gradeOptions, setGradeOptions] = useState<Option[]>([]);
-  const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
   const [bio, setBio] = useState("");
   const [qualifications, setQualifications] = useState("");
   const [languages, setLanguages] = useState("");
@@ -104,15 +102,14 @@ export default function MentorProfilePage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (subjectSlugs.length === 0) {
-      setError("Select at least one subject you teach so students can book you.");
+      toast.error("Select at least one subject you teach so students can book you.");
       return;
     }
     if (gradeSlugs.length === 0) {
-      setError("Select at least one class level you teach.");
+      toast.error("Select at least one class level you teach.");
       return;
     }
     setSaving(true);
-    setError("");
     const ok = await updateProfile({
       ...data!.profile,
       bio,
@@ -124,11 +121,10 @@ export default function MentorProfilePage() {
     });
     setSaving(false);
     if (!ok) {
-      setError("Could not save your changes. Please try again.");
+      toast.error("Could not save your changes. Please try again.");
       return;
     }
-    setSaved(true);
-    setTimeout(() => setSaved(false), 2500);
+    toast.success("Profile saved");
   }
 
   return (
@@ -166,18 +162,6 @@ export default function MentorProfilePage() {
           <Button type="submit" variant="primary-lime" size="md" disabled={saving}>
             {saving ? "Saving…" : "Save Changes"}
           </Button>
-          {saved ? (
-            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-lime-ink">
-              <CheckCircle2 className="h-4 w-4" aria-hidden />
-              Saved
-            </span>
-          ) : null}
-          {error ? (
-            <span className="inline-flex items-center gap-1.5 text-sm font-medium text-error">
-              <AlertCircle className="h-4 w-4" aria-hidden />
-              {error}
-            </span>
-          ) : null}
         </div>
       </form>
     </div>

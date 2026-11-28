@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/Badge";
 import { JoinAsModeratorButtons } from "@/components/admin/JoinAsModeratorButtons";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { toast, toastError } from "@/lib/toast";
 
 type Details = {
   class: {
@@ -244,11 +245,9 @@ function TopicEditor({
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState(topic ?? "");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
 
   async function save() {
     setBusy(true);
-    setError("");
     try {
       await fetchJson(`/api/classes/${classId}/topic`, {
         method: "PATCH",
@@ -257,9 +256,10 @@ function TopicEditor({
       });
       setEditing(false);
       invalidateApi("/api/calendar");
+      toast.success("Class topic saved");
       onSaved();
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Couldn't save the topic.");
+      toastError(saveError, "Couldn't save the topic.");
     } finally {
       setBusy(false);
     }
@@ -290,7 +290,6 @@ function TopicEditor({
             Cancel
           </button>
         </div>
-        {error ? <p className="text-xs font-medium text-error">{error}</p> : null}
       </div>
     );
   }
