@@ -61,29 +61,52 @@ export function useWhiteboardSocket(bookingId: string) {
     // way there would be reading a `userId` state value captured at effect-
     // setup time. Used only to skip our own echoed-back broadcast.
     let ownUserId: string | null = null;
+    // Reconnect state. The socket used to be one-shot: any network blip,
+    // proxy idle-timeout or server redeploy left the board dead until a
+    // full page reload. Now a drop schedules a reconnect with backoff, each
+    // attempt minting a FRESH ticket (tickets live 60s, so the original is
+    // long expired by then). The server's "sync" on join re-hydrates the
+    // board, so nothing missed while away is lost.
+    let attempt = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
     resetStore();
 
-    (async () => {
+    const scheduleReconnect = () => {
+      if (cancelled || retryTimer) return;
+      const delay = Math.min(1000 * 2 ** attempt, 15000) + Math.random() * 500;
+      attempt += 1;
       setStatus("connecting");
-      setErrorMessage(null);
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        void connect();
+      }, delay);
+    };
+
+    const fail = (message: string) => {
+      if (cancelled) return;
+      setErrorMessage(message);
+      setStatus("error");
+    };
+
+    const connect = async () => {
+      if (cancelled) return;
+      setStatus("connecting");
 
       let ticketBody: TicketResponse;
       try {
         const res = await fetch(`/api/bookings/${bookingId}/whiteboard-ticket`, { method: "POST" });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) {
-          if (!cancelled) {
-            setErrorMessage(body?.error ?? "Could not connect to the whiteboard.");
-            setStatus("error");
-          }
+          // 4xx = a real "no" (class not open yet / ended, no access, not
+          // configured) — retrying won't change it. 5xx = transient.
+          if (res.status >= 500 && res.status !== 503) scheduleReconnect();
+          else fail(body?.error ?? "Could not connect to the whiteboard.");
           return;
         }
         ticketBody = body as TicketResponse;
       } catch {
-        if (!cancelled) {
-          setErrorMessage("Could not reach the server.");
-          setStatus("error");
-        }
+        // Offline / server unreachable — keep trying.
+        scheduleReconnect();
         return;
       }
 
@@ -92,13 +115,24 @@ export function useWhiteboardSocket(bookingId: string) {
       setPermission(ticketBody.permission);
       setIsLocked(ticketBody.whiteboard.isLocked);
       setPages(ticketBody.pages);
-      setActivePageId(ticketBody.pages[0]?.id ?? null);
+      setActivePageId((current) =>
+        current && ticketBody.pages.some((p) => p.id === current) ? current : (ticketBody.pages[0]?.id ?? null),
+      );
 
-      const socket = new WebSocket(`${ticketBody.wsUrl}/?ticket=${encodeURIComponent(ticketBody.ticket)}`);
+      let socket: WebSocket;
+      try {
+        socket = new WebSocket(`${toWebSocketBase(ticketBody.wsUrl)}/?ticket=${encodeURIComponent(ticketBody.ticket)}`);
+      } catch {
+        fail("The whiteboard server address is misconfigured.");
+        return;
+      }
       socketRef.current = socket;
 
       socket.onopen = () => {
-        if (!cancelled) setStatus("open");
+        if (cancelled) return;
+        attempt = 0;
+        setErrorMessage(null);
+        setStatus("open");
       };
 
       socket.onmessage = (event) => {
@@ -161,19 +195,31 @@ export function useWhiteboardSocket(bookingId: string) {
         // milestone) will subscribe to cursor directly.
       };
 
-      socket.onclose = () => {
-        if (!cancelled) setStatus("closed");
+      socket.onclose = (event) => {
+        if (cancelled || socketRef.current !== socket) return;
+        socketRef.current = null;
+        // 4403: the booking was cancelled / access revoked — final.
+        if (event.code === 4403) {
+          fail("You no longer have access to this whiteboard.");
+          return;
+        }
+        // Everything else (network drop, proxy timeout, server restart,
+        // 4401 expired ticket, 4500) is worth another try.
+        scheduleReconnect();
       };
 
-      socket.onerror = () => {
-        if (!cancelled) setStatus("error");
-      };
-    })();
+      // onerror is always followed by onclose, which owns the retry logic.
+      socket.onerror = () => {};
+    };
+
+    void connect();
 
     return () => {
       cancelled = true;
-      socketRef.current?.close();
+      if (retryTimer) clearTimeout(retryTimer);
+      const socket = socketRef.current;
       socketRef.current = null;
+      socket?.close();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- store setters are stable; re-running per bookingId is intentional
   }, [bookingId]);
@@ -228,6 +274,20 @@ export function useWhiteboardSocket(bookingId: string) {
     sendViewport,
     sendBoardOpen,
   };
+}
+
+/**
+ * Accepts the configured URL in any reasonable form — `wss://host`,
+ * `https://host`, with or without a trailing slash — and returns the
+ * `ws(s)://host` base the socket path is appended to. A trailing slash used
+ * to produce `host//?ticket=…`, which the server's path check rejects.
+ */
+function toWebSocketBase(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^http:\/\//i, "ws://")
+    .replace(/^https:\/\//i, "wss://")
+    .replace(/\/+$/, "");
 }
 
 function toObjectRecord(object: {
