@@ -1,5 +1,6 @@
 import "server-only";
 import { SITE_URL } from "@/lib/seo";
+import { DEFAULT_INDEXNOW_KEY } from "@/lib/seo/indexnow-key";
 
 /**
  * IndexNow ping (https://www.indexnow.org) — tells Bing, Yandex and other
@@ -7,7 +8,7 @@ import { SITE_URL } from "@/lib/seo";
  * recrawl. Best-effort only: a failed ping must never block or roll back a
  * successful publish, so every path here resolves, never throws.
  *
- * Setup: generate a key (32+ hex chars) and set INDEXNOW_KEY. The key
+ * The key defaults to lib/seo/indexnow-key.ts; INDEXNOW_KEY overrides it. The
  * verification file is served by app/indexnow-key.txt/route.ts; we point
  * IndexNow at it via `keyLocation` rather than the conventional
  * `/<key>.txt` root path so no dynamic catch-all route is needed.
@@ -16,8 +17,8 @@ import { SITE_URL } from "@/lib/seo";
 const ENDPOINT = "https://api.indexnow.org/indexnow";
 const KEY_FILE_PATH = "/indexnow-key.txt";
 
-export function indexNowKey(): string | undefined {
-  return process.env.INDEXNOW_KEY?.trim() || undefined;
+export function indexNowKey(): string {
+  return process.env.INDEXNOW_KEY?.trim() || DEFAULT_INDEXNOW_KEY;
 }
 
 export function indexNowKeyLocation(): string {
@@ -26,7 +27,7 @@ export function indexNowKeyLocation(): string {
 
 export type IndexNowOutcome =
   | { ok: true; submitted: number }
-  | { ok: false; reason: "not_configured" | "request_failed"; detail?: string };
+  | { ok: false; reason: "request_failed"; detail?: string };
 
 /**
  * Submits one or more absolute URLs to IndexNow. Swallows all errors (logs
@@ -34,11 +35,6 @@ export type IndexNowOutcome =
  */
 export async function pingIndexNow(urls: string[]): Promise<IndexNowOutcome> {
   const key = indexNowKey();
-  if (!key) {
-    console.warn("[indexnow] INDEXNOW_KEY not set — skipping ping for", urls);
-    return { ok: false, reason: "not_configured" };
-  }
-
   const cleaned = urls.filter((u) => u.startsWith("http"));
   if (cleaned.length === 0) return { ok: true, submitted: 0 };
 

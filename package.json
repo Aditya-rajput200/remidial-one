@@ -14,7 +14,8 @@
     "prisma:deploy": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
     "db:seed": "prisma db seed",
-    "seo:audit": "tsx --tsconfig tsconfig.json scripts/seo-audit.ts"
+    "seo:audit": "tsx --tsconfig tsconfig.json scripts/seo-audit.ts",
+    "indexnow": "tsx --tsconfig tsconfig.json scripts/indexnow-submit.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
