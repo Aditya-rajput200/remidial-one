@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db/prisma";
 import { parsePagination } from "@/lib/api/pagination";
 import { errorResponse } from "@/lib/api/respond";
+import { redirectedBlogSlugs } from "@/lib/seo/redirects";
 import type { Prisma } from "@/lib/generated/prisma/client";
 
 // Public blog listing — published posts only.
@@ -15,6 +16,7 @@ export async function GET(request: NextRequest) {
 
     const where: Prisma.BlogPostWhereInput = {
       status: "PUBLISHED",
+      slug: { notIn: redirectedBlogSlugs },
       ...(tag ? { tags: { has: tag } } : {}),
       ...(category ? { category } : {}),
       ...(q

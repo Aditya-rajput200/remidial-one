@@ -12,6 +12,9 @@ import { FaqAccordion } from "@/components/ui/FaqAccordion";
 import { JsonLd } from "@/components/ui/JsonLd";
 import { buildMetadata, serviceJsonLd, courseJsonLd, faqJsonLd } from "@/lib/seo";
 
+// Every valid slug is listed below, so anything else is a real HTTP 404.
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return skillPages.map((page) => ({ slug: page.slug }));
 }

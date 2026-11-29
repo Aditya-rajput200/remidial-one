@@ -51,8 +51,12 @@ export function buildMetadata({
   const url = `${SITE_URL}${path}`;
   const ogImage = image ? { url: image.url, width: 1200, height: 630, alt: image.alt } : OG_IMAGE;
 
+  // The root layout appends " | Remedial One". Leave it off when the result
+  // would pass ~60 characters and be cut off in search results.
+  const fitsWithBrand = `${title} | ${SITE_NAME}`.length <= 60;
+
   return {
-    title,
+    title: fitsWithBrand ? title : { absolute: title },
     description,
     alternates: {
       canonical: url,

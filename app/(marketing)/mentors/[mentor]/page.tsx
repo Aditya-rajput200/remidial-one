@@ -8,6 +8,9 @@ import { Badge } from "@/components/ui/Badge";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { buildMetadata } from "@/lib/seo";
 
+// Every valid slug is listed below, so anything else is a real HTTP 404.
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return mentorPreviews.map((mentor) => ({ mentor: mentor.slug }));
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Search as SearchIcon } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -11,17 +11,19 @@ export function BlogListing({
   initialPosts,
   initialTotal,
   pageSize,
+  pagination,
 }: {
   initialPosts: BlogPostPreview[];
   initialTotal: number;
   pageSize: number;
+  /** Page links shown when not searching. */
+  pagination: ReactNode;
 }) {
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [posts, setPosts] = useState(initialPosts);
   const [total, setTotal] = useState(initialTotal);
   const [loading, setLoading] = useState(false);
-  const skipInitialFetch = useRef(true);
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedQuery(query.trim()), 300);
@@ -29,17 +31,11 @@ export function BlogListing({
   }, [query]);
 
   useEffect(() => {
-    // The very first run matches the server-rendered `initialPosts` exactly
-    // (empty query, page 1) — skip it so we don't re-fetch what SSR already gave us.
-    if (skipInitialFetch.current && !debouncedQuery) {
-      skipInitialFetch.current = false;
-      return;
-    }
-    skipInitialFetch.current = false;
+    // No search term: the server-rendered posts for this page are shown instead.
+    if (!debouncedQuery) return;
 
     setLoading(true);
-    const params = new URLSearchParams({ limit: String(pageSize) });
-    if (debouncedQuery) params.set("q", debouncedQuery);
+    const params = new URLSearchParams({ limit: String(pageSize), q: debouncedQuery });
     fetch(`/api/blog?${params.toString()}`)
       .then((res) => res.json())
       .then((body) => {
@@ -49,10 +45,12 @@ export function BlogListing({
       .finally(() => setLoading(false));
   }, [debouncedQuery, pageSize]);
 
+  const searching = debouncedQuery !== "";
+  const shown = searching ? posts : initialPosts;
+
   async function loadMore() {
     setLoading(true);
-    const params = new URLSearchParams({ limit: String(pageSize), offset: String(posts.length) });
-    if (debouncedQuery) params.set("q", debouncedQuery);
+    const params = new URLSearchParams({ limit: String(pageSize), offset: String(posts.length), q: debouncedQuery });
     const res = await fetch(`/api/blog?${params.toString()}`);
     const body = await res.json();
     setPosts((prev) => [...prev, ...(body.posts ?? [])]);
@@ -72,14 +70,16 @@ export function BlogListing({
         />
       </div>
 
-      {posts.length > 0 ? (
+      {shown.length > 0 ? (
         <>
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {posts.map((post) => (
+            {shown.map((post) => (
               <BlogPostCard key={post.slug} post={post} />
             ))}
           </div>
-          {posts.length < total ? (
+          {!searching ? (
+            pagination
+          ) : posts.length < total ? (
             <div className="flex justify-center">
               <Button type="button" variant="secondary-outline" size="lg" onClick={loadMore} disabled={loading}>
                 {loading ? "Loading…" : "Load more posts"}

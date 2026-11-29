@@ -20,6 +20,9 @@ import { concepts, getConcept, getLearnSubject } from "@/lib/content/learn";
 const PUBLISHED_AT = "2026-09-01";
 const UPDATED_AT = "2026-09-01";
 
+// Every valid slug is listed below, so anything else is a real HTTP 404.
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return concepts.map((c) => ({ subject: c.subjectSlug, concept: c.slug }));
 }

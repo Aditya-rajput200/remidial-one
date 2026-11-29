@@ -18,6 +18,9 @@ import { ServiceDepth, RelatedLinks, mergeFaqs } from "@/components/content/Dept
 import { leadFormContextFor } from "@/lib/leads/pageContext";
 import { robotsFor, PAGE_LASTMOD } from "@/lib/seo/inventory";
 
+// Every valid slug is listed below, so anything else is a real HTTP 404.
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return [...servicePages.map((p) => ({ slug: p.slug })), ...cityPages.map((c) => ({ slug: c.slug }))];
 }

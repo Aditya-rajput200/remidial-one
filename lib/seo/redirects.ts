@@ -51,6 +51,9 @@ const BLOG_CONSOLIDATION: SeoRedirect[] = [
 
 export const seoRedirects: SeoRedirect[] = [...SUBJECT_CONSOLIDATION, ...LEGACY, ...BLOG_CONSOLIDATION];
 
+/** Slugs of consolidated blog posts: still in the database, never to be listed or linked. */
+export const redirectedBlogSlugs = BLOG_CONSOLIDATION.map((r) => r.source.replace("/blog/", ""));
+
 const redirectedSources = new Set(seoRedirects.map((r) => r.source));
 
 /** True when a path is permanently redirected (so it must not be indexed or listed). */

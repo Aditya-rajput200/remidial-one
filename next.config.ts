@@ -17,6 +17,22 @@ const nextConfig: NextConfig = {
       static: 300,
     },
   },
+  poweredByHeader: false,
+  async headers() {
+    return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          // Deliberately limited CSP: blocks framing, <base> hijacking and plugins
+          // without restricting scripts or connections (analytics, LiveKit, Blob).
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
+        ],
+      },
+    ];
+  },
   async redirects() {
     return [
       // Canonical host is www.remedial-one.in (matches SITE_URL in lib/seo.ts
@@ -30,6 +46,8 @@ const nextConfig: NextConfig = {
         destination: "https://www.remedial-one.in/:path*",
         permanent: true,
       },
+      // Page 1 of the blog listing is /blog itself.
+      { source: "/blog/page/1", destination: "/blog", permanent: true },
       // Every content-consolidation redirect lives in lib/seo/redirects.ts so
       // the sitemap and the SEO audit can exclude/flag the same paths.
       ...seoRedirects.map(({ source, destination }) => ({ source, destination, permanent: true })),

@@ -16,6 +16,7 @@ export async function propagatePublishedPost(slug: string): Promise<{ liveUrl: s
     // The public pages use time-based ISR (revalidate = 60); nudge them so
     // the new/updated post shows immediately instead of up to a minute later.
     revalidatePath("/blog");
+    revalidatePath("/blog/page/[page]", "page");
     revalidatePath(`/blog/${slug}`);
     revalidatePath("/blog/[slug]", "page");
     revalidatePath("/sitemap.xml");

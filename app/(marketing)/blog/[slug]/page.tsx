@@ -12,6 +12,12 @@ import { BLOG_AUTHOR } from "@/lib/content/blogAuthor";
 
 export const revalidate = 60;
 
+// Nothing is built ahead of time, but returning a list (even empty) makes each
+// post render once and be cached: <title>/canonical go in <head>, not streamed.
+export function generateStaticParams() {
+  return [];
+}
+
 async function getPost(slug: string) {
   return prisma.blogPost.findFirst({
     where: { slug, status: "PUBLISHED" },

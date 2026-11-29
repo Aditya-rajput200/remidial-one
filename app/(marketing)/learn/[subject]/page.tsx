@@ -9,6 +9,9 @@ import { JsonLd } from "@/components/ui/JsonLd";
 import { buildMetadata, itemListJsonLd } from "@/lib/seo";
 import { learnSubjects, getLearnSubject, conceptsForSubject } from "@/lib/content/learn";
 
+// Every valid slug is listed below, so anything else is a real HTTP 404.
+export const dynamicParams = false;
+
 export function generateStaticParams() {
   return learnSubjects.map((s) => ({ subject: s.slug }));
 }
