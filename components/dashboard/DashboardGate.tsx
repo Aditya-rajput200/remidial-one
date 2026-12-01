@@ -4,7 +4,8 @@ import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth/SessionProvider";
 import { DashboardShell } from "@/components/dashboard/DashboardShell";
-import { studentNav, mentorNav, studentBottomNav, mentorBottomNav } from "@/lib/content/dashboardNav";
+import { studentNav, mentorNav, studentBottomNav, mentorBottomNav, parentNav, parentBottomNav } from "@/lib/content/dashboardNav";
+import { dashboardPathForRole } from "@/lib/auth/session";
 import type { Role } from "@/lib/auth/session";
 
 export function DashboardGate({ role, children }: { role: Role; children: ReactNode }) {
@@ -18,7 +19,7 @@ export function DashboardGate({ role, children }: { role: Role; children: ReactN
       return;
     }
     if (session.role !== role) {
-      router.replace(session.role === "mentor" ? "/mentor/dashboard" : "/student/dashboard");
+      router.replace(dashboardPathForRole(session.role));
     }
   }, [ready, session, role, router]);
 
@@ -30,8 +31,8 @@ export function DashboardGate({ role, children }: { role: Role; children: ReactN
     );
   }
 
-  const navItems = role === "student" ? studentNav : mentorNav;
-  const bottomNavItems = role === "student" ? studentBottomNav : mentorBottomNav;
+  const navItems = role === "student" ? studentNav : role === "parent" ? parentNav : mentorNav;
+  const bottomNavItems = role === "student" ? studentBottomNav : role === "parent" ? parentBottomNav : mentorBottomNav;
 
   return (
     <DashboardShell navItems={navItems} bottomNavItems={bottomNavItems}>

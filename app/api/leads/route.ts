@@ -4,10 +4,10 @@ import { checkRateLimit, RateLimitedError } from "@/lib/security/rate-limit";
 import { inlineLeadSchema } from "@/lib/validation/leads";
 import { errorResponse } from "@/lib/api/respond";
 import { forwardLeadToCrm } from "@/lib/integrations/crmWebhook";
-import { sendEmail } from "@/lib/email/send";
+import { sendOwnerAlert } from "@/lib/notifications/ownerAlerts";
 import { inlineLeadNotificationEmail } from "@/lib/email/templates";
 import { toCrmAttribution, describeAttribution } from "@/lib/leads/attribution";
-import { SITE_EMAIL } from "@/lib/seo";
+import { ingestWebsiteLead } from "@/lib/leads/service";
 
 // Public endpoint behind the inline lead form on tuition / remedial / exam /
 // city pages (components/leads/InlineLeadForm). Unauthenticated by design, so
@@ -31,6 +31,29 @@ export async function POST(request: NextRequest) {
     }
 
     const family = body.pageFamily ?? "unknown";
+
+    // Since 2026-12-01 Lead Management here is the system of record
+    // (docs/lead-to-learning-plan.md, C1). The CRM forward below stays as a
+    // best-effort copy. A failed local save is logged, not fatal, as long as
+    // the CRM or the email still captured the lead.
+    let savedLocally = false;
+    try {
+      await ingestWebsiteLead({
+        studentName: body.studentName,
+        phone: body.whatsapp,
+        whatsapp: body.whatsapp,
+        classBand: body.classLevel,
+        board: body.board ?? null,
+        subjects: [body.subject],
+        focusArea: body.need ?? null,
+        source: `inline:${family}`,
+        sourceDetail: describeAttribution(body.attribution),
+      });
+      savedLocally = true;
+    } catch (error) {
+      console.error("[inline-lead] local lead save failed", error);
+    }
+
     const crm = await forwardLeadToCrm({
       formName: `inline-lead:${family}`,
       studentName: body.studentName,
@@ -57,10 +80,11 @@ export async function POST(request: NextRequest) {
       attributionSummary: describeAttribution(body.attribution),
       crmForwarded: crm.ok,
     });
-    const email = await sendEmail({ to: SITE_EMAIL, subject: notification.subject, html: notification.html });
+    // Goes to the owner alert list set in Admin → Settings (SITE_EMAIL until saved).
+    const email = await sendOwnerAlert("STUDENT_LEAD", notification);
 
-    if (!crm.ok && !email.ok) {
-      console.error("[inline-lead] Lead could not be delivered to CRM or email", { family, crm: crm.reason, email: email.reason });
+    if (!savedLocally && !crm.ok && !email.ok) {
+      console.error("[inline-lead] Lead could not be delivered to CRM or email", { family, crm: crm.reason, email: email.skipped ?? "send_failed" });
       return NextResponse.json(
         { error: "We couldn't save your request just now. Please message us on WhatsApp instead." },
         { status: 502 },

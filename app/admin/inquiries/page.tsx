@@ -29,6 +29,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonStatCards, SkeletonTable } from "@/components/dashboard/DashboardSkeletons";
 import { cn } from "@/lib/cn";
 import { confirmToast, toast, toastError, toastResponseError } from "@/lib/toast";
+import { useLiveRefresh } from "@/lib/client/liveUpdates";
 
 type LeadStatus = "NEW" | "CONTACTED" | "SCHEDULED" | "CLOSED";
 type Kind = "counselling" | "contact";
@@ -194,6 +195,36 @@ function FollowUpBadge({ nextFollowUpAt }: { nextFollowUpAt: string | null }) {
 // shared status / notes / activity-timeline footer.
 // ---------------------------------------------------------------------------
 
+function SendToTeacherLeads({ id, onDone }: { id: string; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  async function send() {
+    const ok = await confirmToast("Send this message to Teacher Leads?", {
+      description: "Use this when the sender wants to teach with us. It leaves the inbox and its history moves with it.",
+      confirmLabel: "Send to Teacher Leads",
+    });
+    if (!ok) return;
+    setBusy(true);
+    const res = await fetch(`/api/contact-messages/${id}/transfer-teacher`, { method: "POST" });
+    setBusy(false);
+    if (!res.ok) {
+      await toastResponseError(res, "Could not transfer this inquiry.");
+      return;
+    }
+    toast.success("Teacher lead transferred successfully");
+    onDone();
+  }
+  return (
+    <button
+      type="button"
+      onClick={send}
+      disabled={busy}
+      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3.5 text-xs font-semibold text-ink transition hover:border-ink/40 disabled:opacity-50"
+    >
+      Send to Teacher Leads
+    </button>
+  );
+}
+
 function DetailPanel({
   kind,
   detail,
@@ -346,14 +377,24 @@ function DetailPanel({
           </>
         ) : null}
         {convertHref ? (
-          <Link
-            href={convertHref}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3.5 text-xs font-semibold text-ink transition hover:border-ink/40"
-          >
-            <UserPlus className="h-3.5 w-3.5" aria-hidden />
-            Convert to student
-          </Link>
+          <>
+            {/* The full lead page has the lifecycle, demos and conversion. */}
+            <Link
+              href={`/admin/leads/${detail.id}`}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-ink px-3.5 text-xs font-semibold text-white transition hover:bg-ink-soft"
+            >
+              Open lead page
+            </Link>
+            <Link
+              href={convertHref}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3.5 text-xs font-semibold text-ink transition hover:border-ink/40"
+            >
+              <UserPlus className="h-3.5 w-3.5" aria-hidden />
+              Convert to student
+            </Link>
+          </>
         ) : null}
+        {kind === "contact" ? <SendToTeacherLeads id={detail.id} onDone={onUpdated} /> : null}
       </div>
 
       {/* Contact + profile */}
@@ -495,7 +536,9 @@ function DetailPanel({
 export default function AdminInquiriesPage() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
-  const [kindFilter, setKindFilter] = useState<"" | Kind>("");
+  // Contact-form messages only. Counselling requests and website leads are
+  // managed on /admin/leads (the lead record), so they're not repeated here.
+  const kindFilter: Kind = "contact";
   const [dueOnly, setDueOnly] = useState(false);
 
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -539,7 +582,7 @@ export default function AdminInquiriesPage() {
   // Unfiltered snapshot for the stat cards — the count of "New" or "Overdue"
   // inquiries shouldn't shift just because someone is searching the table.
   const loadStats = useCallback(() => {
-    fetchMerged(new URLSearchParams({ limit: "100" }), "")
+    fetchMerged(new URLSearchParams({ limit: "100" }), "contact")
       .then((merged) => {
         const now = Date.now();
         setStats({
@@ -554,6 +597,11 @@ export default function AdminInquiriesPage() {
 
   useEffect(loadTable, [loadTable]);
   useEffect(loadStats, [loadStats]);
+  // New website enquiries / contact messages appear without a page refresh.
+  useLiveRefresh(() => {
+    loadTable();
+    loadStats();
+  }, ["leads", "inquiries"]);
 
   const loadDetail = useCallback((id: string, kind: Kind) => {
     const resource = kind === "counselling" ? "counselling-requests" : "contact-messages";
@@ -608,12 +656,12 @@ export default function AdminInquiriesPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Inquiries"
-        description="Counselling requests and contact messages from students and parents. Mentor inquiries go to Teacher Leads instead."
+        description="Messages from the website's Contact Us form. Counselling requests and website leads are under Leads; mentor inquiries go to Teacher Leads."
       />
 
       {stats ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <StatCard icon={Users} value={stats.total} label="Total inquiries" />
+          <StatCard icon={Users} value={stats.total} label="Contact messages" />
           <StatCard icon={Flame} value={stats.newCount} label="New" />
           <StatCard icon={Clock} value={stats.dueCount} label="Follow-ups overdue" />
           <StatCard icon={CheckCircle2} value={stats.closedCount} label="Closed" />
@@ -641,29 +689,6 @@ export default function AdminInquiriesPage() {
           <input type="checkbox" checked={dueOnly} onChange={(e) => setDueOnly(e.target.checked)} />
           Follow-ups due only
         </label>
-      </div>
-
-      <div className="flex w-fit items-center gap-1 rounded-lg bg-surface p-1">
-        {(
-          [
-            { value: "", label: "All", icon: Inbox },
-            { value: "counselling", label: "Counselling Requests", icon: CalendarHeart },
-            { value: "contact", label: "Contact Messages", icon: MailIcon },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.value}
-            type="button"
-            onClick={() => setKindFilter(tab.value)}
-            className={cn(
-              "flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-              kindFilter === tab.value ? "bg-white text-ink shadow-card" : "text-muted hover:text-ink"
-            )}
-          >
-            <tab.icon className="h-4 w-4" aria-hidden />
-            {tab.label}
-          </button>
-        ))}
       </div>
 
       {error ? <p className="text-sm font-medium text-error">{error}</p> : null}

@@ -9,9 +9,10 @@ import { counsellingRequestSchema } from "@/lib/validation/leads";
 import { sendEmail } from "@/lib/email/send";
 import { counsellingRequestNotificationEmail, counsellingRequestConfirmationEmail } from "@/lib/email/templates";
 import { appUrl } from "@/lib/email/app-url";
-import { SITE_EMAIL } from "@/lib/seo";
+import { sendOwnerAlert } from "@/lib/notifications/ownerAlerts";
 import { forwardLeadToCrm } from "@/lib/integrations/crmWebhook";
 import { toCrmAttribution, describeAttribution } from "@/lib/leads/attribution";
+import { ingestWebsiteLead } from "@/lib/leads/service";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { LeadStatus } from "@/lib/generated/prisma/enums";
 
@@ -32,23 +33,26 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true }, { status: 201 });
     }
 
-    const created = await prisma.counsellingRequest.create({
-      data: {
-        parentName: body.parentName,
-        studentName: body.studentName,
-        relation: body.relation,
-        email: body.email,
-        phone: body.phone,
-        classBand: body.classBand,
-        focusArea: body.focusArea,
-        preferredTime: body.preferredTime,
-        message: body.message,
-      },
+    // Saved as a lead (lib/leads/service.ts). A repeat submission from an
+    // open lead's phone/email is appended to that lead instead of duplicating.
+    const created = await ingestWebsiteLead({
+      parentName: body.parentName,
+      studentName: body.studentName,
+      relation: body.relation,
+      email: body.email,
+      phone: body.phone,
+      classBand: body.classBand,
+      focusArea: body.focusArea,
+      preferredTime: body.preferredTime,
+      message: body.message,
+      source: "book-counselling",
+      sourceDetail: body.attribution ? describeAttribution(body.attribution) : null,
     });
+    const submittedAt = new Date();
 
     const notification = counsellingRequestNotificationEmail({
       ...body,
-      adminUrl: appUrl("/admin/inquiries"),
+      adminUrl: appUrl(`/admin/leads/${created.id}`),
     });
     const confirmation = counsellingRequestConfirmationEmail(body);
 
@@ -57,7 +61,7 @@ export async function POST(request: NextRequest) {
     // request itself; the request is already saved and visible in
     // /admin/inquiries either way.
     await Promise.all([
-      sendEmail({ to: SITE_EMAIL, subject: notification.subject, html: notification.html }),
+      sendOwnerAlert("STUDENT_LEAD", notification),
       sendEmail({ to: body.email, subject: confirmation.subject, html: confirmation.html }),
       forwardLeadToCrm({
         formName: "book-counselling",
@@ -75,7 +79,7 @@ export async function POST(request: NextRequest) {
         // The CRM keys its CounsellingBooking creation on source/formName ===
         // "book-counselling" — formName above carries that, so `source` is free
         // to hold the attribution trail.
-        submittedAt: created.createdAt.toISOString(),
+        submittedAt: submittedAt.toISOString(),
       }),
     ]);
 
@@ -97,6 +101,8 @@ export async function GET(request: NextRequest) {
     const q = searchParams.get("q")?.trim();
 
     const where: Prisma.CounsellingRequestWhereInput = {
+      // Leads sent to Teacher Leads (or archived) leave the inbox; rows are kept.
+      archivedAt: null,
       ...(status ? { status: status as LeadStatus } : {}),
       ...(dueOnly ? { nextFollowUpAt: { lte: new Date() } } : {}),
       ...(q

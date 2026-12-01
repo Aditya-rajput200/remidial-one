@@ -21,6 +21,11 @@ import {
   Rocket,
   CalendarRange,
   ClipboardList,
+  LifeBuoy,
+  Presentation,
+  CalendarCheck,
+  Wallet,
+  BarChart3,
   type LucideIcon,
 } from "lucide-react";
 
@@ -28,6 +33,8 @@ export type DashboardNavItem = {
   label: string;
   href: string;
   icon: LucideIcon;
+  /** Admin only: hide the entry from staff without this permission (cosmetic; APIs enforce). */
+  permission?: string;
 };
 
 export const studentNav: DashboardNavItem[] = [
@@ -44,6 +51,7 @@ export const studentNav: DashboardNavItem[] = [
   // Appended (Phase 8) so the studentBottomNav index lookups below don't shift.
   { label: "Timetable", href: "/student/timetable", icon: CalendarRange },
   { label: "Homework", href: "/student/homework", icon: ClipboardList },
+  { label: "Queries", href: "/student/queries", icon: LifeBuoy },
 ];
 
 export const mentorNav: DashboardNavItem[] = [
@@ -59,14 +67,14 @@ export const mentorNav: DashboardNavItem[] = [
   // Appended (Phase 8) so the mentorBottomNav index lookups below don't shift.
   { label: "Timetable", href: "/mentor/timetable", icon: CalendarRange },
   { label: "Homework", href: "/mentor/homework", icon: ClipboardList },
+  { label: "Demo Classes", href: "/mentor/demos", icon: Presentation },
 ];
 
 export const adminNav: DashboardNavItem[] = [
   { label: "Overview", href: "/admin", icon: LayoutDashboard },
-  { label: "Mentors", href: "/admin/mentors", icon: GraduationCap },
+  { label: "Teachers", href: "/admin/mentors", icon: GraduationCap },
   { label: "Students", href: "/admin/students", icon: UsersRound },
   { label: "Calendar", href: "/admin/calendar", icon: Calendar },
-  { label: "Bookings", href: "/admin/bookings", icon: CalendarClock },
   { label: "Inquiries", href: "/admin/inquiries", icon: Inbox },
   { label: "Blog", href: "/admin/blog", icon: Newspaper },
   { label: "Audit Log", href: "/admin/audit", icon: ShieldCheck },
@@ -78,11 +86,32 @@ export const adminNav: DashboardNavItem[] = [
   { label: "Teacher Onboarding", href: "/admin/teacher-onboarding", icon: Workflow },
   { label: "AI Blog", href: "/admin/blog/ai", icon: Sparkles },
   { label: "Ready to Publish", href: "/admin/blog/ai/ready", icon: Rocket },
+  // Lead-to-learning (2026-12-01), appended per the note above.
+  { label: "Leads", href: "/admin/leads", icon: Inbox, permission: "leads.read" },
+  { label: "Demo Bookings", href: "/admin/demos", icon: CalendarCheck, permission: "leads.read" },
+  { label: "Parents", href: "/admin/parents", icon: UsersRound, permission: "students.read" },
+  { label: "Student Queries", href: "/admin/queries", icon: LifeBuoy, permission: "support.read" },
+  { label: "Payments & Packages", href: "/admin/payments", icon: Wallet },
+  { label: "Capacity & Demand", href: "/admin/mentors/capacity", icon: BarChart3, permission: "mentors.read" },
+  // Owner alert emails (2026-12-01), appended per the note above.
+  { label: "Settings", href: "/admin/settings", icon: Settings, permission: "settings.manage" },
+  // First-party visitor analytics (2026-12-01), appended per the note above.
+  { label: "Website Analytics", href: "/admin/analytics", icon: LineChart, permission: "analytics.read" },
 ];
 
-// Overview / Mentors / Students / Calendar. Calendar was inserted at index 3
-// (pushing Bookings to 4), so these four are deliberately the first four
-// entries — re-check if adminNav's order changes again.
+// Parent dashboard (2026-12-01). Each page has a child switcher; every API
+// call re-derives the parent's APPROVED children server-side.
+export const parentNav: DashboardNavItem[] = [
+  { label: "Overview", href: "/parent/dashboard", icon: LayoutDashboard },
+  { label: "Progress", href: "/parent/progress", icon: LineChart },
+  { label: "Payments", href: "/parent/payments", icon: Wallet },
+  { label: "Queries", href: "/parent/queries", icon: LifeBuoy },
+];
+export const parentBottomNav: DashboardNavItem[] = parentNav;
+
+// Overview / Teachers / Students / Calendar — deliberately the first four
+// entries of adminNav. Bookings (formerly index 4) was removed from the nav
+// on 2026-12-01; the Calendar replaces it. Re-check if the order changes.
 export const adminBottomNav: DashboardNavItem[] = [
   adminNav[0],
   adminNav[1],

@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { STATUS_TONE, STATUS_LABEL } from "@/components/assessment/status";
+import { useLiveRefresh } from "@/lib/client/liveUpdates";
 
 type AssessmentRow = {
   id: string;
@@ -23,6 +24,9 @@ type AssessmentRow = {
 
 export default function MentorAssessmentsPage() {
   const [assessments, setAssessments] = useState<AssessmentRow[] | null>(null);
+  // Bumped by live updates (lib/client/liveUpdates.ts) to refetch without a page reload.
+  const [liveTick, setLiveTick] = useState(0);
+  useLiveRefresh(() => setLiveTick((t) => t + 1));
 
   useEffect(() => {
     let cancelled = false;
@@ -35,7 +39,7 @@ export default function MentorAssessmentsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [liveTick]);
 
   const counts = assessments
     ? {

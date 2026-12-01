@@ -171,7 +171,31 @@ async function findActiveBookingsInRange(args: {
        AND (b."mentorId" = ${args.mentorId} OR b."studentId" = ${args.studentId})
        AND (${args.excludeBookingId ?? null}::text IS NULL OR b."id" <> ${args.excludeBookingId ?? null}::text)
        AND b."scheduledAt" < ${args.to}
-       AND (b."scheduledAt" + (b."durationMinutes" * INTERVAL '1 minute')) > ${args.from}`;
+       AND (b."scheduledAt" + (b."durationMinutes" * INTERVAL '1 minute')) > ${args.from}
+    UNION ALL
+    -- A teacher's demo classes for leads hold their time too (2026-12-01).
+    SELECT d."id",
+           d."scheduledAt",
+           d."durationMinutes",
+           'teacher' AS "who",
+           ('a ' || s."name" || ' demo class') AS "counterpart"
+      FROM "DemoClass" d
+      JOIN "Subject" s ON s."id" = d."subjectId"
+     WHERE d."status" = 'SCHEDULED'
+       AND d."mentorId" = ${args.mentorId}
+       AND d."scheduledAt" < ${args.to}
+       AND (d."scheduledAt" + (d."durationMinutes" * INTERVAL '1 minute')) > ${args.from}
+    UNION ALL
+    -- Date-specific leave is a hard block, unlike the advisory weekly windows.
+    SELECT u."id",
+           u."startsAt" AS "scheduledAt",
+           GREATEST(1, CEIL(EXTRACT(EPOCH FROM (u."endsAt" - u."startsAt")) / 60))::int AS "durationMinutes",
+           'teacher' AS "who",
+           ('marked themselves unavailable' || COALESCE(' (' || u."reason" || ')', '')) AS "counterpart"
+      FROM "MentorUnavailability" u
+     WHERE u."mentorId" = ${args.mentorId}
+       AND u."startsAt" < ${args.to}
+       AND u."endsAt" > ${args.from}`;
 }
 
 function overlaps(aStart: Date, aMinutes: number, bStart: Date, bMinutes: number) {
@@ -252,7 +276,9 @@ async function validateSlots(
       if (!overlaps(date, durationMinutes, booking.scheduledAt, booking.durationMinutes)) continue;
       const who = booking.who === "teacher" ? mentor.user.name : requirement.student.user.name;
       conflicts.push(
-        `${formatClassTime(date)} — ${who} already has ${booking.counterpart} at ${formatClassTime(booking.scheduledAt)}.`,
+        booking.counterpart.startsWith("marked ")
+          ? `${formatClassTime(date)} — ${who} ${booking.counterpart} from ${formatClassTime(booking.scheduledAt)}.`
+          : `${formatClassTime(date)} — ${who} already has ${booking.counterpart} at ${formatClassTime(booking.scheduledAt)}.`,
       );
     }
     if (!isWithinAvailability(mentor.availability, date, durationMinutes)) outOfHours.push(date);

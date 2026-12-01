@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonTable } from "@/components/dashboard/DashboardSkeletons";
 import { TEACHER_LEAD_STATUSES } from "@/lib/validation/teacher";
 import { confirmToast, toast, toastResponseError } from "@/lib/toast";
+import { useLiveRefresh } from "@/lib/client/liveUpdates";
 
 type LeadRow = {
   id: string;
@@ -86,6 +87,8 @@ export default function AdminTeacherLeadsPage() {
   useEffect(() => {
     load();
   }, [load]);
+  // New teacher leads appear without a page refresh.
+  useLiveRefresh(load, ["teacherLeads"]);
 
   // Deep link from the "new lead" email / notification (?id=…).
   useEffect(() => {

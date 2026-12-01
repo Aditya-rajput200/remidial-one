@@ -22,6 +22,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const { id } = await params;
     const body = createTopicSchema.parse(await request.json());
 
+    // Syllabus chapters are governed curriculum (curriculum.manage, via
+    // /admin/curriculum) — the builder's inline "add topic" only extends the
+    // legacy catalog.
+    const chapter = await prisma.chapter.findUnique({ where: { id }, select: { syllabusId: true } });
+    if (!chapter) return NextResponse.json({ error: "Chapter not found" }, { status: 404 });
+    if (chapter.syllabusId) {
+      return NextResponse.json({ error: "Topics in a board syllabus are managed from Admin → Curriculum." }, { status: 403 });
+    }
+
     const count = await prisma.topic.count({ where: { chapterId: id } });
     const topic = await prisma.topic.create({
       data: { chapterId: id, name: body.name, order: count, createdById: user.id },

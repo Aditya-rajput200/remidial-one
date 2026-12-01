@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { useLiveRefresh } from "@/lib/client/liveUpdates";
 
 type AssessmentCard = {
   id: string;
@@ -34,6 +35,9 @@ function classify(a: AssessmentCard): Tab {
 export default function StudentAssessmentsPage() {
   const [assessments, setAssessments] = useState<AssessmentCard[] | null>(null);
   const [tab, setTab] = useState<Tab>("live");
+  // Bumped by live updates (lib/client/liveUpdates.ts) to refetch without a page reload.
+  const [liveTick, setLiveTick] = useState(0);
+  useLiveRefresh(() => setLiveTick((t) => t + 1), ["notifications"]);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,7 +50,7 @@ export default function StudentAssessmentsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [liveTick]);
 
   const filtered = assessments?.filter((a) => classify(a) === tab) ?? [];
 

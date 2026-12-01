@@ -13,6 +13,7 @@ export default function NewStudentPage(props: PageProps<"/admin/students/new">) 
   const search = use(props.searchParams);
 
   const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
+  const all = (value: string | string[] | undefined) => (value === undefined ? [] : Array.isArray(value) ? value : [value]);
 
   const prefill: OnboardingPrefill = {
     name: first(search.name),
@@ -24,6 +25,14 @@ export default function NewStudentPage(props: PageProps<"/admin/students/new">) 
     parentName: first(search.parentName),
     parentEmail: first(search.parentEmail),
     counsellingRequestId: first(search.counsellingRequestId),
+    whatsapp: first(search.whatsapp),
+    board: first(search.board),
+    school: first(search.school),
+    city: first(search.city),
+    subjectNames: all(search.subject),
+    slots: all(search.slot),
+    demoMentorId: first(search.demoMentorId),
+    demoSubjectId: first(search.demoSubjectId),
   };
 
   return (

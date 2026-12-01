@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
 import { useSession } from "@/lib/auth/SessionProvider";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { useLiveRefresh } from "@/lib/client/liveUpdates";
 
 type ClassNoteDto = {
   id: string;
@@ -35,6 +36,9 @@ export function ClassNotesPanel() {
 
   const [classNotes, setClassNotes] = useState<ClassNoteDto[] | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  // Bumped by live updates (lib/client/liveUpdates.ts) to refetch without a page reload.
+  const [liveTick, setLiveTick] = useState(0);
+  useLiveRefresh(() => setLiveTick((t) => t + 1), ["classes", "notifications"]);
 
   useEffect(() => {
     let cancelled = false;
@@ -47,7 +51,7 @@ export function ClassNotesPanel() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [liveTick]);
 
   if (classNotes === null) return null;
 

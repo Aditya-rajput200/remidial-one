@@ -12,6 +12,9 @@ import {
 } from "@/lib/teacher/constants";
 import type { TeacherDocumentType } from "@/lib/generated/prisma/enums";
 import { notifyPermissionHolders } from "@/lib/notifications/create";
+import { sendOwnerAlert } from "@/lib/notifications/ownerAlerts";
+import { ownerAlertEmail } from "@/lib/email/templates";
+import { appUrl } from "@/lib/email/app-url";
 import type { z } from "zod";
 import type { teacherOnboardingFormSchema } from "@/lib/validation/teacher";
 
@@ -224,6 +227,15 @@ export async function applyOnboardingForm(opts: {
       title: `${actorName} submitted their onboarding form`,
       linkUrl: `/admin/teacher-onboarding/${mentorProfileId}`,
     });
+    await sendOwnerAlert(
+      "TEACHER_APPLICATION",
+      ownerAlertEmail({
+        title: `Teacher application submitted: ${actorName}`,
+        intro: `${actorName} completed their onboarding form and is ready for review.`,
+        actionLabel: "Review application",
+        actionUrl: appUrl(`/admin/teacher-onboarding/${mentorProfileId}`),
+      }),
+    );
   } else {
     await recordAuditLog({
       actorId,

@@ -1,247 +1,429 @@
 "use client";
 
-import { use, useEffect, useState } from "react";
-import { notFound, useRouter } from "next/navigation";
-import { Ban, RotateCcw, Trash2 } from "lucide-react";
-import { PageHeader } from "@/components/dashboard/PageHeader";
+import { use, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { Ban, RotateCcw, Trash2, Star, GraduationCap } from "lucide-react";
+import { useApi } from "@/lib/client/apiCache";
+import { AdminBreadcrumbs } from "@/components/admin/AdminBreadcrumbs";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Textarea } from "@/components/ui/Textarea";
-import { Avatar } from "@/components/ui/Avatar";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonDetailHeader, SkeletonTable } from "@/components/dashboard/DashboardSkeletons";
+import { DetailSection, Facts, Segmented, formatDate } from "@/components/admin/leads/LeadUi";
+import { AvailabilityEditor } from "@/components/admin/teachers/AvailabilityEditor";
+import { classLabel } from "@/lib/matching/classes";
+import { formatSlot } from "@/lib/matching/slots";
 import { confirmToast, toast } from "@/lib/toast";
 
-type MentorDetail = {
-  id: string;
-  status: string;
-  bio: string | null;
-  qualifications: string | null;
-  teachingStyle: string | null;
-  yearsExperience: number | null;
-  rejectionReason: string | null;
-  user: { name: string; email: string; avatarUrl: string | null; status: string; createdAt: string; country: string | null };
-  subjects: { slug: string; name: string }[];
-  grades: { slug: string; name: string }[];
-  availability: { dayOfWeek: number; startHour: number; endHour: number }[];
-  bookings: { id: string; scheduledAt: string; status: string; subject: { name: string }; student: { user: { name: string } } }[];
+type Overview = {
+  mentor: {
+    id: string;
+    status: string;
+    bio: string | null;
+    phone: string | null;
+    whatsapp: string | null;
+    city: string | null;
+    state: string | null;
+    highestQualification: string | null;
+    degree: string | null;
+    institution: string | null;
+    yearsExperience: number | null;
+    qualifications: string | null;
+    teachingStyle: string | null;
+    languages: string[];
+    boards: string[];
+    employmentType: string | null;
+    preferredMode: string | null;
+    preferredDays: string[];
+    preferredHours: string | null;
+    availabilityHoursPerWeek: number | null;
+    maxStudents: number | null;
+    maxClassesPerDay: number | null;
+    timezone: string | null;
+    onboardedAt: string | null;
+    createdAt: string;
+    user: { id: string; name: string; email: string; status: string; timezone: string };
+    subjects: { id: string; name: string }[];
+    grades: { id: string; name: string; range: string }[];
+    availability: { id: string; dayOfWeek: number; startHour: number; endHour: number }[];
+    unavailability: { id: string; startsAt: string; endsAt: string; reason: string | null }[];
+    requirements: {
+      id: string;
+      status: string;
+      gradeLabel: string | null;
+      assignedAt: string | null;
+      preferredSlots: string[];
+      subject: { name: string };
+      student: { id: string; grade: string | null; user: { name: string }; packages: { name: string; status: string }[] };
+      bookings: { scheduledAt: string }[];
+      _count: { bookings: number };
+    }[];
+  };
+  performance: {
+    upcoming: number;
+    completed: number;
+    cancelled: number;
+    missed: number;
+    averageRating: number | null;
+    reviewCount: number;
+    activeStudents: number;
+    totalConducted: number;
+    completionRate: number | null;
+    attendance: Record<string, number>;
+    demos: Record<string, number>;
+    averages: { teachingQuality: number | null; clarity: number | null; punctuality: number | null; overall: number | null };
+  };
+  reviews: {
+    id: string;
+    teachingQuality: number;
+    clarity: number;
+    punctuality: number;
+    overall: number;
+    review: string | null;
+    createdAt: string;
+    student: { user: { name: string } };
+    booking: { scheduledAt: string; subject: { name: string } };
+  }[];
+  can: { editAvailability: boolean; suspend: boolean };
 };
 
-const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const TABS = [
+  { key: "overview", label: "Overview" },
+  { key: "availability", label: "Availability" },
+  { key: "students", label: "Assigned students" },
+  { key: "performance", label: "Class performance" },
+  { key: "reviews", label: "Feedback & reviews" },
+] as const;
+type Tab = (typeof TABS)[number]["key"];
 
-export default function AdminMentorDetailPage(props: PageProps<"/admin/mentors/[id]">) {
+function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
+  return (
+    <div className="rounded-xl border border-border bg-white p-4">
+      <div className="text-xs text-muted-2">{label}</div>
+      <div className="mt-1 text-2xl font-semibold text-ink">{value}</div>
+      {hint ? <div className="text-xs text-muted">{hint}</div> : null}
+    </div>
+  );
+}
+
+function Stars({ value }: { value: number | null | undefined }) {
+  if (value == null) return <span className="text-muted-2">—</span>;
+  const rounded = Math.round(value * 10) / 10;
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Star className="h-4 w-4 fill-current text-amber-500" aria-hidden />
+      {rounded}
+    </span>
+  );
+}
+
+export default function AdminTeacherDetailPage(props: PageProps<"/admin/mentors/[id]">) {
   const { id } = use(props.params);
   const router = useRouter();
-  const [mentor, setMentor] = useState<MentorDetail | null | undefined>(undefined);
+  const { data, error, refresh } = useApi<Overview>(`/api/admin/mentors/${id}/overview`);
+  const [tab, setTab] = useState<Tab>("overview");
   const [suspending, setSuspending] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
-  function load() {
-    fetch(`/api/admin/mentors/${id}`)
-      .then((res) => (res.ok ? res.json() : null))
-      .then((body) => setMentor(body?.mentor ?? null));
-  }
-
-  useEffect(load, [id]);
-
-  if (mentor === null) notFound();
-  if (mentor === undefined) {
+  if (error && !data) {
     return (
-      <div className="flex flex-col gap-8">
-        <div className="mb-6 flex flex-col gap-2 sm:mb-8">
-          <Skeleton className="h-8 w-56" />
-          <Skeleton className="h-4 w-40" />
-        </div>
+      <EmptyState
+        icon={GraduationCap}
+        title="Teacher not available"
+        description={error}
+        action={<Button href="/admin/mentors" variant="primary-black">Back to teachers</Button>}
+      />
+    );
+  }
+  if (!data) {
+    return (
+      <div className="flex flex-col gap-6">
         <SkeletonDetailHeader />
-        <div className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold text-ink">Recent bookings</h2>
-          <SkeletonTable rows={4} cols={3} />
-        </div>
+        <SkeletonTable rows={5} cols={3} />
       </div>
     );
   }
 
-  async function suspend() {
-    if (!reason.trim()) return;
+  const { mentor, performance, reviews, can } = data;
+
+  async function patch(body: object, success: string) {
     setBusy(true);
     const res = await fetch(`/api/admin/mentors/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "suspend", reason }),
+      body: JSON.stringify(body),
     });
     setBusy(false);
     if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      toast.error(body?.error ?? "Could not suspend this mentor.");
-      return;
+      const b = await res.json().catch(() => ({}));
+      toast.error(b?.error ?? "Could not update this teacher.");
+      return false;
     }
-    toast.success("Mentor suspended");
-    setSuspending(false);
-    setReason("");
-    load();
+    toast.success(success);
+    await refresh();
+    return true;
   }
 
-  async function deleteMentor() {
+  async function remove() {
+    const ok = await confirmToast(`Delete ${mentor.user.name}'s teacher account?`, {
+      description: "This cannot be undone. Only allowed for teachers with no classes or content — suspend them otherwise.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
     setBusy(true);
     const res = await fetch(`/api/admin/mentors/${id}`, { method: "DELETE" });
     setBusy(false);
     if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      toast.error(body?.error ?? "Could not delete this mentor.");
-      setConfirmDelete(false);
+      const b = await res.json().catch(() => ({}));
+      toast.error(b?.error ?? "Could not delete this teacher.");
       return;
     }
-    toast.success("Mentor account deleted");
+    toast.success("Teacher account deleted");
     router.push("/admin/mentors");
   }
 
-  async function reactivate() {
-    const ok = await confirmToast(`Reactivate ${mentor!.user.name}?`, { confirmLabel: "Reactivate" });
-    if (!ok) return;
-    setBusy(true);
-    const res = await fetch(`/api/admin/mentors/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "reactivate" }),
-    });
-    setBusy(false);
-    if (!res.ok) {
-      const body = await res.json().catch(() => ({}));
-      toast.error(body?.error ?? "Could not reactivate this mentor.");
-      return;
-    }
-    toast.success("Mentor reactivated");
-    load();
-  }
-
   return (
-    <div className="flex flex-col gap-8">
-      <PageHeader
-        title={mentor.user.name}
-        description={mentor.user.email}
-        action={
-          mentor.status === "SUSPENDED" ? (
-            <Button variant="primary-lime" size="sm" className="gap-1.5" onClick={reactivate} disabled={busy}>
-              <RotateCcw className="h-4 w-4" aria-hidden />
-              Reactivate
-            </Button>
-          ) : (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="gap-1.5 text-error hover:bg-error-soft"
-              onClick={() => setSuspending(true)}
-              disabled={busy}
-            >
-              <Ban className="h-4 w-4" aria-hidden />
-              Suspend
-            </Button>
-          )
-        }
+    <div className="flex flex-col gap-5">
+      <AdminBreadcrumbs
+        items={[
+          { name: "Teachers", path: "/admin/mentors" },
+          { name: mentor.user.name, path: `/admin/mentors/${mentor.id}` },
+        ]}
       />
 
+      <header className="flex flex-col gap-4 rounded-2xl border border-border bg-white p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
+        <div className="min-w-0">
+          <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{mentor.user.name}</h1>
+          <p className="text-sm text-muted">
+            {mentor.user.email}
+            {mentor.phone ? ` · ${mentor.phone}` : ""}
+          </p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <Badge tone={mentor.status === "ACTIVE" ? "lime" : "outline"}>{mentor.status}</Badge>
+            {mentor.subjects.map((s) => (
+              <Badge key={s.id} tone="outline">{s.name}</Badge>
+            ))}
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <Stat label="Students" value={performance.activeStudents} hint={mentor.maxStudents ? `of ${mentor.maxStudents} max` : undefined} />
+          <Stat label="Upcoming" value={performance.upcoming} />
+          <Stat label="Completed" value={performance.completed} />
+          <Stat label="Rating" value={<Stars value={performance.averageRating} />} hint={`${performance.reviewCount} reviews`} />
+        </div>
+      </header>
 
-      {suspending ? (
-        <div className="flex flex-col gap-3 rounded-2xl border border-border bg-white p-6">
-          <h3 className="text-sm font-semibold text-ink">Suspend this mentor</h3>
-          <p className="text-xs text-muted">They will no longer appear in mentor discovery and cannot receive new bookings.</p>
-          <Textarea
-            placeholder="Reason (required, kept in the audit log)"
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            className="min-h-[80px]"
+      <Segmented value={tab} onChange={setTab} options={TABS.map((t) => ({ ...t }))} />
+
+      {tab === "overview" ? (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+          <DetailSection title="Profile">
+            <Facts
+              items={[
+                { label: "Qualification", value: [mentor.highestQualification, mentor.degree].filter(Boolean).join(" · ") || "—" },
+                { label: "Institution", value: mentor.institution ?? "—" },
+                { label: "Experience", value: mentor.yearsExperience != null ? `${mentor.yearsExperience} years` : "—" },
+                { label: "Employment", value: mentor.employmentType?.replace("_", " ").toLowerCase() ?? "—" },
+                { label: "Subjects", value: mentor.subjects.map((s) => s.name).join(", ") || "—" },
+                { label: "Eligible classes", value: mentor.grades.map((g) => g.name).join(", ") || "—" },
+                { label: "Boards", value: mentor.boards.join(", ") || "—" },
+                { label: "Languages", value: mentor.languages.join(", ") || "—" },
+                { label: "Location", value: [mentor.city, mentor.state].filter(Boolean).join(", ") || "—" },
+                { label: "Onboarded", value: formatDate(mentor.onboardedAt) },
+              ]}
+            />
+            {mentor.bio ? <p className="mt-4 whitespace-pre-wrap text-sm text-muted">{mentor.bio}</p> : null}
+          </DetailSection>
+          <DetailSection title="Teaching preferences">
+            <Facts
+              items={[
+                { label: "Mode", value: mentor.preferredMode ?? "—" },
+                { label: "Preferred days", value: mentor.preferredDays.join(", ") || "—" },
+                { label: "Preferred hours", value: mentor.preferredHours ?? "—" },
+                { label: "Hours / week", value: mentor.availabilityHoursPerWeek ?? "—" },
+                { label: "Max students", value: mentor.maxStudents ?? "No limit" },
+                { label: "Max classes / day", value: mentor.maxClassesPerDay ?? "No limit" },
+                { label: "Time zone", value: mentor.timezone ?? mentor.user.timezone },
+                { label: "Teaching style", value: mentor.teachingStyle ?? "—" },
+              ]}
+            />
+          </DetailSection>
+          {can.suspend ? (
+            <DetailSection title="Account">
+              {mentor.status === "SUSPENDED" ? (
+                <Button size="sm" variant="primary-lime" disabled={busy} onClick={() => patch({ action: "reactivate" }, "Teacher reactivated")}>
+                  <RotateCcw className="h-4 w-4" aria-hidden /> Reactivate
+                </Button>
+              ) : suspending ? (
+                <div className="flex flex-col gap-2">
+                  <Textarea placeholder="Reason (required, kept in the audit log)" value={reason} onChange={(e) => setReason(e.target.value)} />
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      variant="primary-black"
+                      disabled={busy || !reason.trim()}
+                      onClick={async () => {
+                        if (await patch({ action: "suspend", reason }, "Teacher suspended")) {
+                          setSuspending(false);
+                          setReason("");
+                        }
+                      }}
+                    >
+                      Confirm suspension
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => setSuspending(false)}>
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="ghost" className="text-error hover:bg-error-soft" onClick={() => setSuspending(true)}>
+                    <Ban className="h-4 w-4" aria-hidden /> Suspend
+                  </Button>
+                  <Button size="sm" variant="ghost" className="text-error hover:bg-error-soft" onClick={remove} disabled={busy}>
+                    <Trash2 className="h-4 w-4" aria-hidden /> Delete account
+                  </Button>
+                </div>
+              )}
+              <p className="mt-2 text-xs text-muted">
+                Suspending stops new assignments and demos. Existing students keep their history; reassign them from each student&apos;s record.
+              </p>
+            </DetailSection>
+          ) : null}
+        </div>
+      ) : null}
+
+      {tab === "availability" ? (
+        <DetailSection title="Availability & capacity">
+          <AvailabilityEditor
+            key={mentor.availability.map((a) => a.id).join(",")}
+            endpoint={`/api/admin/mentors/${mentor.id}`}
+            initial={mentor.availability}
+            caps={{
+              timezone: mentor.timezone,
+              maxStudents: mentor.maxStudents,
+              maxClassesPerDay: mentor.maxClassesPerDay,
+              maxHoursPerWeek: mentor.availabilityHoursPerWeek,
+            }}
+            leave={mentor.unavailability}
+            editable={can.editAvailability}
+            onSaved={() => void refresh()}
           />
-          <div className="flex gap-2">
-            <Button size="sm" variant="primary-black" onClick={suspend} disabled={busy || !reason.trim()}>
-              Confirm Suspension
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => { setSuspending(false); setReason(""); }}>
-              Cancel
-            </Button>
+        </DetailSection>
+      ) : null}
+
+      {tab === "students" ? (
+        <DetailSection title={`Assigned students (${mentor.requirements.length})`}>
+          {mentor.requirements.length === 0 ? (
+            <p className="text-sm text-muted-2">No students assigned yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[720px] text-sm">
+                <thead>
+                  <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-2">
+                    <th className="px-3 py-2 font-medium">Student</th>
+                    <th className="px-3 py-2 font-medium">Class</th>
+                    <th className="px-3 py-2 font-medium">Subject</th>
+                    <th className="px-3 py-2 font-medium">Package</th>
+                    <th className="px-3 py-2 font-medium">Next class</th>
+                    <th className="px-3 py-2 font-medium">Completed</th>
+                    <th className="px-3 py-2 font-medium">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {mentor.requirements.map((r) => (
+                    <tr key={r.id} className="border-b border-border last:border-0">
+                      <td className="px-3 py-2">
+                        <Link href={`/admin/students/${r.student.id}`} className="font-medium text-ink hover:underline">
+                          {r.student.user.name}
+                        </Link>
+                        {r.preferredSlots.length ? (
+                          <div className="text-xs text-muted">{r.preferredSlots.map(formatSlot).join(" · ")}</div>
+                        ) : null}
+                      </td>
+                      <td className="px-3 py-2 text-xs text-muted">{classLabel(r.gradeLabel ?? r.student.grade)}</td>
+                      <td className="px-3 py-2 text-xs text-ink">{r.subject.name}</td>
+                      <td className="px-3 py-2 text-xs text-muted">
+                        {r.student.packages[0] ? `${r.student.packages[0].name} (${r.student.packages[0].status.replace(/_/g, " ").toLowerCase()})` : "—"}
+                      </td>
+                      <td className="px-3 py-2 text-xs text-muted">{r.bookings[0] ? formatDate(r.bookings[0].scheduledAt, true) : "—"}</td>
+                      <td className="px-3 py-2 text-xs text-ink">{r._count.bookings}</td>
+                      <td className="px-3 py-2 text-xs">{r.status === "ACTIVE" ? "Active" : "Paused"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </DetailSection>
+      ) : null}
+
+      {tab === "performance" ? (
+        <div className="flex flex-col gap-5">
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Stat label="Classes conducted" value={performance.totalConducted} />
+            <Stat label="Completed" value={performance.completed} />
+            <Stat label="Cancelled" value={performance.cancelled} />
+            <Stat label="Missed (no-show)" value={performance.missed} />
+            <Stat
+              label="Completion rate"
+              value={performance.completionRate != null ? `${performance.completionRate}%` : "—"}
+              hint="Completed ÷ (completed + missed + cancelled)"
+            />
+            <Stat
+              label="Student attendance"
+              value={(() => {
+                const a = performance.attendance;
+                const total = (a.PRESENT ?? 0) + (a.LATE ?? 0) + (a.ABSENT ?? 0);
+                return total ? `${Math.round((((a.PRESENT ?? 0) + (a.LATE ?? 0)) / total) * 100)}%` : "—";
+              })()}
+              hint="From teachers' class reports"
+            />
+            <Stat label="Average feedback" value={<Stars value={performance.averageRating} />} hint={`${performance.reviewCount} reviews`} />
+            <Stat
+              label="Demos"
+              value={(performance.demos.COMPLETED ?? 0) + (performance.demos.SCHEDULED ?? 0)}
+              hint={`${performance.demos.COMPLETED ?? 0} held · ${performance.demos.SCHEDULED ?? 0} upcoming`}
+            />
           </div>
         </div>
       ) : null}
 
-      <div className="flex items-start gap-4 rounded-2xl border border-border bg-white p-6">
-        <Avatar src={mentor.user.avatarUrl} alt={mentor.user.name} size="lg" />
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-wrap gap-1.5">
-            <Badge tone="outline">{mentor.status}</Badge>
-            {mentor.subjects.map((s) => (
-              <Badge key={s.slug} tone="outline">
-                {s.name}
-              </Badge>
-            ))}
+      {tab === "reviews" ? (
+        <DetailSection title="Feedback & reviews">
+          <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Stat label="Teaching quality" value={<Stars value={performance.averages.teachingQuality} />} />
+            <Stat label="Explanation clarity" value={<Stars value={performance.averages.clarity} />} />
+            <Stat label="Punctuality" value={<Stars value={performance.averages.punctuality} />} />
+            <Stat label="Overall" value={<Stars value={performance.averages.overall} />} />
           </div>
-          {mentor.bio ? <p className="text-sm text-muted">{mentor.bio}</p> : null}
-          {mentor.rejectionReason ? (
-            <p className="text-xs text-error">Rejection reason: {mentor.rejectionReason}</p>
-          ) : null}
-          {mentor.availability.length > 0 ? (
-            <p className="text-xs text-muted-2">
-              Availability: {mentor.availability.map((a) => `${DAY_NAMES[a.dayOfWeek]} ${a.startHour}:00–${a.endHour}:00`).join(", ")}
-            </p>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold text-ink">Recent bookings</h2>
-        {mentor.bookings.length > 0 ? (
-          <div className="overflow-x-auto rounded-2xl border border-border bg-white">
-            <table className="w-full min-w-[520px] text-sm">
-              <tbody>
-                {mentor.bookings.map((b) => (
-                  <tr key={b.id} className="border-b border-border last:border-0">
-                    <td className="px-4 py-3 text-muted">{new Date(b.scheduledAt).toLocaleString()}</td>
-                    <td className="px-4 py-3 text-ink">{b.student.user.name}</td>
-                    <td className="px-4 py-3 text-muted">{b.subject.name}</td>
-                    <td className="px-4 py-3">
-                      <Badge tone="outline">{b.status}</Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="text-sm text-muted">No bookings yet.</p>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-3 rounded-2xl border border-error/30 bg-error-soft/40 p-6">
-        <h2 className="text-sm font-semibold text-error">Danger zone</h2>
-        <p className="text-xs text-muted">
-          Deleting removes this mentor&apos;s account and their onboarding record permanently. It&apos;s only
-          allowed for mentors with no sessions or content — otherwise suspend them instead.
-        </p>
-        {confirmDelete ? (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm text-ink">Delete {mentor.user.name}? This cannot be undone.</span>
-            <Button size="sm" variant="primary-black" onClick={deleteMentor} disabled={busy}>
-              {busy ? "Deleting…" : "Yes, delete"}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(false)} disabled={busy}>
-              Cancel
-            </Button>
-          </div>
-        ) : (
-          <div>
-            <Button
-              size="sm"
-              variant="ghost"
-              className="gap-1.5 text-error hover:bg-error-soft"
-              onClick={() => setConfirmDelete(true)}
-              disabled={busy}
-            >
-              <Trash2 className="h-4 w-4" aria-hidden />
-              Delete mentor
-            </Button>
-          </div>
-        )}
-      </div>
+          {reviews.length === 0 ? (
+            <p className="text-sm text-muted-2">No student feedback yet. Students can rate a class after attending it.</p>
+          ) : (
+            <ul className="flex flex-col divide-y divide-border">
+              {reviews.map((r) => (
+                <li key={r.id} className="py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span className="font-medium text-ink">
+                      {r.student.user.name} · {r.booking.subject.name}
+                    </span>
+                    <span className="text-xs text-muted-2">{formatDate(r.booking.scheduledAt)}</span>
+                  </div>
+                  <div className="mt-1 text-xs text-muted">
+                    Overall {r.overall}/5 · Teaching {r.teachingQuality}/5 · Clarity {r.clarity}/5 · Punctuality {r.punctuality}/5
+                  </div>
+                  {r.review ? <p className="mt-1 text-sm text-ink">{r.review}</p> : null}
+                </li>
+              ))}
+            </ul>
+          )}
+        </DetailSection>
+      ) : null}
     </div>
   );
 }

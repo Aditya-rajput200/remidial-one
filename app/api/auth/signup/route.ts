@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse, after } from "next/server";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/db/prisma";
 import { hashPassword } from "@/lib/auth/password";
@@ -10,7 +10,8 @@ import { checkRateLimit, RateLimitedError } from "@/lib/security/rate-limit";
 import { recordAuditLog } from "@/lib/audit/log";
 import { toPublicUser } from "@/lib/auth/public-user";
 import { sendEmail } from "@/lib/email/send";
-import { verificationEmail } from "@/lib/email/templates";
+import { ownerAlertEmail, verificationEmail } from "@/lib/email/templates";
+import { sendOwnerAlert } from "@/lib/notifications/ownerAlerts";
 import { appUrl } from "@/lib/email/app-url";
 
 export async function POST(request: NextRequest) {
@@ -66,6 +67,24 @@ export async function POST(request: NextRequest) {
       metadata: { role: user.role },
       ip,
     });
+
+    // Owner alert (Admin → Settings) — after the response, so it never slows sign-up.
+    after(() =>
+      sendOwnerAlert(
+        "NEW_SIGNUP",
+        ownerAlertEmail({
+          title: `New ${user.role.toLowerCase()} sign-up: ${user.name}`,
+          intro: "Someone just created an account on the website.",
+          facts: [
+            ["Name", user.name],
+            ["Email", user.email],
+            ["Account type", user.role.charAt(0) + user.role.slice(1).toLowerCase()],
+          ],
+          actionLabel: "Open users",
+          actionUrl: appUrl("/admin/users"),
+        }),
+      ),
+    );
 
     return NextResponse.json({ user: toPublicUser(user) }, { status: 201 });
   } catch (error) {

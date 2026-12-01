@@ -6,6 +6,13 @@ import { StructureLockedError } from "@/lib/assessment/lifecycle";
 import { AttemptStateError } from "@/lib/assessment/errors";
 import { OnboardingConflictError, OnboardingValidationError } from "@/lib/students/errors";
 import { SchedulingConflictError, SchedulingValidationError } from "@/lib/classes/errors";
+import { LeadConflictError, LeadNotFoundError, LeadValidationError } from "@/lib/leads/errors";
+import {
+  CurriculumConflictError,
+  CurriculumNotFoundError,
+  CurriculumStorageMissingError,
+  CurriculumValidationError,
+} from "@/lib/curriculum/errors";
 
 /**
  * Converts a thrown error from a route handler into a safe JSON response.
@@ -41,6 +48,23 @@ export function errorResponse(error: unknown): NextResponse {
   // Scheduling messages name the clashing dates and people, which is the
   // whole point of them — the counsellor has to know what to move.
   if (error instanceof SchedulingConflictError || error instanceof SchedulingValidationError) {
+    return NextResponse.json({ error: error.message }, { status: error.status });
+  }
+  // Lead/demo/query messages name the duplicate or the missing field.
+  if (error instanceof LeadConflictError) {
+    return NextResponse.json({ error: error.message, existingId: error.existingId }, { status: error.status });
+  }
+  if (error instanceof LeadValidationError || error instanceof LeadNotFoundError) {
+    return NextResponse.json({ error: error.message }, { status: error.status });
+  }
+  // Curriculum messages name the chapter/syllabus and the rule that blocked
+  // the edit; the storage-missing one tells the operator which migration to run.
+  if (
+    error instanceof CurriculumValidationError ||
+    error instanceof CurriculumConflictError ||
+    error instanceof CurriculumNotFoundError ||
+    error instanceof CurriculumStorageMissingError
+  ) {
     return NextResponse.json({ error: error.message }, { status: error.status });
   }
 

@@ -19,6 +19,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       where: { id },
       select: {
         id: true,
+        studentCode: true,
         grade: true,
         curriculum: true,
         board: true,

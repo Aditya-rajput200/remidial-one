@@ -13,6 +13,7 @@ import {
   studentOnboardedEmail,
   teacherAssignedEmail,
 } from "@/lib/email/templates";
+import { applyStage } from "@/lib/leads/service";
 import { OnboardingConflictError, OnboardingValidationError } from "@/lib/students/errors";
 import type { OnboardStudentInput, RequirementInput } from "@/lib/validation/students";
 import type { Prisma } from "@/lib/generated/prisma/client";
@@ -165,6 +166,22 @@ export async function onboardStudent(
     throw new OnboardingConflictError("That email belongs to a different student profile.");
   }
 
+  // Converting a lead is idempotent: a lead already linked to a student can't
+  // be converted again (a double click, or two counsellors at once). The
+  // unique CounsellingRequest.convertedStudentId backs this up in the DB.
+  if (input.counsellingRequestId) {
+    const lead = await prisma.counsellingRequest.findUnique({
+      where: { id: input.counsellingRequestId },
+      select: { convertedStudentId: true, archivedAt: true, transferredAt: true },
+    });
+    if (lead?.convertedStudentId) {
+      throw new OnboardingConflictError("This lead has already been converted to a student. Open the student record instead.");
+    }
+    if (lead?.transferredAt) {
+      throw new OnboardingConflictError("This inquiry was sent to Teacher Leads and can't be converted to a student.");
+    }
+  }
+
   const rawStudentReset = existingUser ? null : generateRawToken();
   const parentPlan = input.parent ? await planParentAccount(input.parent.email) : null;
 
@@ -253,9 +270,24 @@ export async function onboardStudent(
         select: { id: true },
       });
       if (request) {
-        await tx.counsellingRequest.update({
-          where: { id: request.id },
-          data: { status: "CLOSED", contactedAt: new Date(), nextFollowUpAt: null },
+        // A conditional update: if another conversion linked this lead first,
+        // zero rows match and the whole onboarding rolls back.
+        const linked = await tx.counsellingRequest.updateMany({
+          where: { id: request.id, convertedStudentId: null },
+          data: { nextFollowUpAt: null, convertedStudentId: studentProfileId, convertedAt: new Date() },
+        });
+        if (linked.count === 0) {
+          throw new OnboardingConflictError("This lead has already been converted to a student.");
+        }
+        await tx.counsellingRequest.updateMany({
+          where: { id: request.id, contactedAt: null },
+          data: { contactedAt: new Date() },
+        });
+        // Not automatic: CONVERTED is only ever reached through here.
+        await applyStage(tx, request.id, "CONVERTED", {
+          actorId: actor.id,
+          automatic: false,
+          reason: `Converted to student ${input.name}`,
         });
         await tx.counsellingRequestActivity.create({
           data: {
@@ -383,12 +415,16 @@ async function linkParentTx(
     });
   }
 
+  // Only fill contact gaps on an existing parent — never overwrite.
   const parentProfile = await tx.parentProfile.upsert({
     where: { userId: parentUserId },
     update: {},
-    create: { userId: parentUserId },
-    select: { id: true },
+    create: { userId: parentUserId, phone: parent.phone ?? null },
+    select: { id: true, phone: true },
   });
+  if (!parentProfile.phone && parent.phone) {
+    await tx.parentProfile.update({ where: { id: parentProfile.id }, data: { phone: parent.phone } });
+  }
 
   // APPROVED on creation: the counsellor linking them *is* the approval. There
   // is no self-service parent linking, which would be a route onto a minor's

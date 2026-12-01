@@ -1,10 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { useApi } from "@/lib/client/apiCache";
+import { usePermissions } from "@/lib/client/usePermissions";
 import { GraduationCap, Users, CalendarClock, XCircle, UserPlus } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { SkeletonStatCards } from "@/components/dashboard/DashboardSkeletons";
+import { VisitorOverviewPanel } from "@/components/admin/analytics/VisitorOverviewPanel";
+import type { RangeDays } from "@/lib/analytics/visitors/dates";
 
 type DashboardStats = {
   totalStudents: number;
@@ -18,6 +22,8 @@ type DashboardStats = {
 
 export default function AdminDashboardPage() {
   const { data: stats } = useApi<DashboardStats>("/api/admin/dashboard");
+  const perms = usePermissions();
+  const [visitorDays, setVisitorDays] = useState<RangeDays>(30);
 
   return (
     <div className="flex flex-col gap-6">
@@ -38,6 +44,11 @@ export default function AdminDashboardPage() {
       ) : (
         <SkeletonStatCards count={6} />
       )}
+
+      {/* Website visitors — only for staff with analytics.read (the API enforces it too). */}
+      {perms.can("analytics.read") ? (
+        <VisitorOverviewPanel days={visitorDays} onDaysChange={setVisitorDays} showReportLink />
+      ) : null}
     </div>
   );
 }

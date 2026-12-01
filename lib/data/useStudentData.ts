@@ -3,6 +3,7 @@
 import { useCallback, useEffect } from "react";
 import { useSession } from "@/lib/auth/SessionProvider";
 import { createUserScopedStore } from "@/lib/client/userScopedStore";
+import { useLiveRefresh } from "@/lib/client/liveUpdates";
 import { bookingToSession, fetchSchedule, updateBookingNotes } from "@/lib/data/bookingAdapter";
 import type { StudentData, StudentProfile } from "@/lib/data/types";
 
@@ -25,6 +26,27 @@ async function fetchProfile(): Promise<StudentProfile | null> {
 
 // One shared copy for every dashboard page: navigating between pages renders
 // instantly from memory and refreshes in the background (see userScopedStore).
+// Live updates (lib/client/liveUpdates.ts): when this user's classes change
+// server-side, reload just the schedule — once per change, however many
+// components are using this hook — and skip the update if nothing differs.
+let liveScheduleReload: Promise<void> | null = null;
+function reloadScheduleLive(userId: string) {
+  if (liveScheduleReload) return;
+  liveScheduleReload = fetchSchedule()
+    .then(({ bookings, timezone }) => {
+      const sessions = bookings.map((b) => bookingToSession(b, "student"));
+      studentStore.update(userId, (prev) =>
+        JSON.stringify(prev.sessions) === JSON.stringify(sessions) && prev.timezone === timezone
+          ? prev
+          : { ...prev, sessions, timezone },
+      );
+    })
+    .catch(() => {})
+    .finally(() => {
+      liveScheduleReload = null;
+    });
+}
+
 const studentStore = createUserScopedStore<StudentData>();
 
 export function useStudentData() {
@@ -50,6 +72,10 @@ export function useStudentData() {
       };
     });
   }, [userId]);
+
+  useLiveRefresh(() => {
+    if (userId) reloadScheduleLive(userId);
+  }, ["classes", "homework"]);
 
   const update = useCallback(
     (updater: (prev: StudentData) => StudentData) => {

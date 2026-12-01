@@ -58,6 +58,30 @@ export function zonedParts(date: Date, timeZone: string = PLATFORM_TIMEZONE): Zo
   };
 }
 
+/**
+ * The instant at which the wall clock in `timeZone` reads the given date and
+ * minutes-past-midnight. Inverse of zonedParts; corrects for the zone's
+ * offset on that day (so DST zones are handled), used by the teacher matcher
+ * to turn "Mondays 5 PM" into concrete instants.
+ */
+export function zonedInstant(
+  year: number,
+  month: number,
+  day: number,
+  minutesOfDay: number,
+  timeZone: string = PLATFORM_TIMEZONE,
+): Date {
+  const wallAsUtc = Date.UTC(year, month - 1, day, Math.floor(minutesOfDay / 60), minutesOfDay % 60);
+  let guess = new Date(wallAsUtc);
+  // Two passes converge for every real zone (the second fixes DST edges).
+  for (let i = 0; i < 2; i += 1) {
+    const p = zonedParts(guess, timeZone);
+    const seenAsUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
+    guess = new Date(guess.getTime() + (wallAsUtc - seenAsUtc));
+  }
+  return guess;
+}
+
 /** "Tue, 2 Dec, 5:00 pm" in the given zone — the format used in class emails. */
 export function formatClassTime(date: Date, timeZone: string = PLATFORM_TIMEZONE): string {
   return new Intl.DateTimeFormat("en-IN", {

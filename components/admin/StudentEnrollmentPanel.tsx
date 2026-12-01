@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { RecommendedTeachers } from "@/components/admin/RecommendedTeachers";
 import { AlertTriangle, Plus, UserPlus } from "lucide-react";
 import { fetchJson, invalidateApi, useApi } from "@/lib/client/apiCache";
 import { Badge } from "@/components/ui/Badge";
@@ -348,6 +349,13 @@ export function StudentEnrollmentPanel({
 
                   {isReassigning ? (
                     <div className="flex flex-col gap-3 rounded-xl bg-surface p-4">
+                      <RecommendedTeachers
+                        subjectId={requirement.subject.id}
+                        gradeLabel={requirement.gradeLabel}
+                        preferredSlots={requirement.preferredSlots}
+                        selectedMentorId={reassignMentorId}
+                        onPick={setReassignMentorId}
+                      />
                       <FormField label="Teacher" htmlFor={`reassign-${requirement.id}`}>
                         <Select
                           id={`reassign-${requirement.id}`}

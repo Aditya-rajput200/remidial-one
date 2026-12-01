@@ -161,6 +161,7 @@ model User {
 
   chaptersCreated      Chapter[]
   topicsCreated        Topic[]
+  syllabiCreated       Syllabus[]        @relation("SyllabusCreator")
   questionsCreated     Question[]
   assessmentsCreated   Assessment[]
   evaluationsGiven     Evaluation[]
@@ -175,18 +176,18 @@ model User {
 
   notifications Notification[]
 
-  classesScheduled        Booking[]                   @relation("BookingScheduler")
-  bookingTopicsAssigned   Booking[]                   @relation("BookingTopicAssigner")
-  classReportsAuthored    ClassReport[]               @relation("ClassReportAuthor")
-  homeworkAuthored        Homework[]                  @relation("HomeworkAuthor")
-  packagesCreated         Package[]                   @relation("PackageCreator")
-  packagesAssigned        StudentPackage[]            @relation("PackageAssigner")
-  paymentsPayable         Payment[]                   @relation("PaymentPayer")
-  paymentsRequested       Payment[]                   @relation("PaymentRequester")
-  studentsCounselled      StudentProfile[]            @relation("StudentCounsellor")
-  studentsOnboarded       StudentProfile[]            @relation("StudentOnboardedBy")
-  requirementsAssigned    StudentSubjectRequirement[] @relation("RequirementAssigner")
-  messagesSent            Message[]                   @relation("MessageSender")
+  classesScheduled      Booking[]                   @relation("BookingScheduler")
+  bookingTopicsAssigned Booking[]                   @relation("BookingTopicAssigner")
+  classReportsAuthored  ClassReport[]               @relation("ClassReportAuthor")
+  homeworkAuthored      Homework[]                  @relation("HomeworkAuthor")
+  packagesCreated       Package[]                   @relation("PackageCreator")
+  packagesAssigned      StudentPackage[]            @relation("PackageAssigner")
+  paymentsPayable       Payment[]                   @relation("PaymentPayer")
+  paymentsRequested     Payment[]                   @relation("PaymentRequester")
+  studentsCounselled    StudentProfile[]            @relation("StudentCounsellor")
+  studentsOnboarded     StudentProfile[]            @relation("StudentOnboardedBy")
+  requirementsAssigned  StudentSubjectRequirement[] @relation("RequirementAssigner")
+  messagesSent          Message[]                   @relation("MessageSender")
 
   teacherLeadsAssigned          TeacherLead[]              @relation("TeacherLeadAssignee")
   teacherLeadActivities         TeacherLeadActivity[]
@@ -197,6 +198,14 @@ model User {
   teacherDemosEvaluated         TeacherDemo[]              @relation("TeacherDemoEvaluator")
   teacherTechAssessmentsDone    TeacherTechAssessment[]    @relation("TeacherTechAssessor")
   teacherVerificationEventsMade TeacherVerificationEvent[] @relation("TeacherVerificationActor")
+
+  leadsCounselled          CounsellingRequest[]   @relation("LeadCounselor")
+  leadStageEvents          LeadStageEvent[]       @relation("LeadStageActor")
+  demosBooked              DemoClass[]            @relation("DemoBookedBy")
+  studentQueriesRaised     StudentQuery[]         @relation("StudentQueryRaisedBy")
+  studentQueriesAssigned   StudentQuery[]         @relation("StudentQueryAssignee")
+  studentQueryEvents       StudentQueryEvent[]    @relation("StudentQueryEventActor")
+  mentorUnavailabilityMade MentorUnavailability[] @relation("MentorUnavailabilityCreator")
 
   @@index([role])
   @@index([status])
@@ -300,6 +309,10 @@ enum PermissionEffect {
 
 model StudentProfile {
   id                 String   @id @default(cuid())
+  // Human-facing student ID: A01..A99, B01..Z99, AA01.. Assigned by the
+  // database (sequence + next_student_code(), migration
+  // 20261201210000_student_code) so every creation path gets one.
+  studentCode        String   @unique @default(dbgenerated("next_student_code()"))
   userId             String   @unique
   user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   grade              String?
@@ -313,21 +326,21 @@ model StudentProfile {
   // --- Onboarding (counsellor-led) -------------------------------------
   // Contact + academic context captured during onboarding. Kept here rather
   // than on User because they describe the learner, not the login.
-  phone  String?
-  whatsapp String?
-  board  String?
-  school String?
-  city   String?
+  phone                String?
+  whatsapp             String?
+  board                String?
+  school               String?
+  city                 String?
   // The counsellor who owns this student's coordination. Nullable: students
   // provisioned straight from the CRM webhook have none until a counsellor
   // picks them up.
   assignedCounsellorId String?
-  assignedCounsellor   User?   @relation("StudentCounsellor", fields: [assignedCounsellorId], references: [id], onDelete: SetNull)
+  assignedCounsellor   User?     @relation("StudentCounsellor", fields: [assignedCounsellorId], references: [id], onDelete: SetNull)
   // Set once the onboarding wizard completes — the marker that this profile
   // is a real enrolled student rather than a bare provisioned account.
-  onboardedAt   DateTime?
-  onboardedById String?
-  onboardedBy   User?     @relation("StudentOnboardedBy", fields: [onboardedById], references: [id], onDelete: SetNull)
+  onboardedAt          DateTime?
+  onboardedById        String?
+  onboardedBy          User?     @relation("StudentOnboardedBy", fields: [onboardedById], references: [id], onDelete: SetNull)
 
   parentLinks  ParentChildLink[]
   bookings     Booking[]
@@ -339,6 +352,11 @@ model StudentProfile {
   studentAssessments    StudentAssessment[]
   learningProfile       StudentLearningProfile?
   recommendations       Recommendation[]
+  academicProfile       StudentAcademicProfile?
+
+  convertedFromLead CounsellingRequest? @relation("LeadConvertedStudent")
+  queries           StudentQuery[]
+  classFeedback     ClassFeedback[]
 
   @@index([assignedCounsellorId])
   @@index([onboardedAt])
@@ -416,15 +434,32 @@ model MentorProfile {
   techAssessment     TeacherTechAssessment?
   verificationEvents TeacherVerificationEvent[]
 
+  // --- Capacity (2026-12-01) -------------------------------------------
+  // Max teaching hours/week reuses availabilityHoursPerWeek above. All caps
+  // are optional; null means "not set", never "zero".
+  timezone         String?
+  maxStudents      Int?
+  maxClassesPerDay Int?
+  demoClasses      DemoClass[]
+  unavailability   MentorUnavailability[]
+  classFeedback    ClassFeedback[]
+
   @@index([status])
 }
 
 model ParentProfile {
-  id        String   @id @default(cuid())
-  userId    String   @unique
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                      String   @id @default(cuid())
+  userId                  String   @unique
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Contact details (2026-12-01). Onboarding already captured the phone but
+  // had nowhere to put it.
+  phone                   String?
+  whatsapp                String?
+  communicationPreference String? // CALL | WHATSAPP | EMAIL
+  city                    String?
+  country                 String?
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
 
   children ParentChildLink[]
 }
@@ -485,6 +520,12 @@ model Subject {
   assessments Assessment[]
   questions   Question[]
 
+  syllabi          Syllabus[]
+  academicSubjects StudentAcademicSubject[]
+
+  demoClasses    DemoClass[]
+  studentQueries StudentQuery[]
+
   @@index([isPublished])
 }
 
@@ -515,19 +556,19 @@ enum RequirementStatus {
 }
 
 model StudentSubjectRequirement {
-  id        String         @id @default(cuid())
-  studentId String
-  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  subjectId String
-  subject   Subject        @relation(fields: [subjectId], references: [id])
+  id             String         @id @default(cuid())
+  studentId      String
+  student        StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subjectId      String
+  subject        Subject        @relation(fields: [subjectId], references: [id])
   // Denormalized label (e.g. "Class 9") rather than a Grade FK: the same
   // string Booking.gradeLabel already carries, so scheduling can copy it
   // straight across without a join.
   gradeLabel     String?
   goals          String?
-  classesPerWeek Int      @default(1)
+  classesPerWeek Int            @default(1)
   // Free-form preferred windows, e.g. ["Mon 17:00-18:00", "Thu 17:00"].
-  preferredSlots String[] @default([])
+  preferredSlots String[]       @default([])
 
   // The assigned teacher for this subject. Nullable until a counsellor
   // assigns one; classes can only be scheduled once it is set.
@@ -558,16 +599,16 @@ model StudentSubjectRequirement {
 // ---------------------------------------------------------------------------
 
 model MessageThread {
-  id        String         @id @default(cuid())
-  studentId String
-  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  mentorId  String
-  mentor    MentorProfile  @relation(fields: [mentorId], references: [id], onDelete: Cascade)
-  subjectId String?
-  subject   Subject?       @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  id            String         @id @default(cuid())
+  studentId     String
+  student       StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  mentorId      String
+  mentor        MentorProfile  @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+  subjectId     String?
+  subject       Subject?       @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   // Denormalized so an inbox can be sorted without aggregating Message.
-  lastMessageAt DateTime  @default(now())
-  createdAt     DateTime  @default(now())
+  lastMessageAt DateTime       @default(now())
+  createdAt     DateTime       @default(now())
 
   messages Message[]
 
@@ -577,15 +618,15 @@ model MessageThread {
 }
 
 model Message {
-  id       String        @id @default(cuid())
-  threadId String
-  thread   MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
-  senderId String
-  sender   User          @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
-  body     String
+  id        String        @id @default(cuid())
+  threadId  String
+  thread    MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  senderId  String
+  sender    User          @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  body      String
   // Null until the other participant opens the thread.
   readAt    DateTime?
-  createdAt DateTime  @default(now())
+  createdAt DateTime      @default(now())
 
   @@index([threadId, createdAt])
   @@index([threadId, readAt])
@@ -605,53 +646,53 @@ model MentorAvailability {
 }
 
 model Booking {
-  id               String         @id @default(cuid())
-  studentId        String
-  student          StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  mentorId         String
-  mentor           MentorProfile  @relation(fields: [mentorId], references: [id], onDelete: Cascade)
-  subjectId        String
-  subject          Subject        @relation(fields: [subjectId], references: [id])
-  gradeLabel       String?
-  scheduledAt      DateTime
-  durationMinutes  Int            @default(60)
-  status           BookingStatus  @default(CONFIRMED)
-  studentNotes     String?
-  cancelledById    String?
-  cancelReason     String?
+  id              String         @id @default(cuid())
+  studentId       String
+  student         StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  mentorId        String
+  mentor          MentorProfile  @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+  subjectId       String
+  subject         Subject        @relation(fields: [subjectId], references: [id])
+  gradeLabel      String?
+  scheduledAt     DateTime
+  durationMinutes Int            @default(60)
+  status          BookingStatus  @default(CONFIRMED)
+  studentNotes    String?
+  cancelledById   String?
+  cancelReason    String?
 
   // --- Scheduling (Phase 5) -------------------------------------------
   // The enrolled subject this class serves. Nullable because the bookings
   // that predate counsellor-led scheduling have no requirement to point at;
   // new classes are always scheduled against one, which is where the
   // subject and the assigned teacher come from.
-  requirementId String?
-  requirement   StudentSubjectRequirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
+  requirementId       String?
+  requirement         StudentSubjectRequirement? @relation(fields: [requirementId], references: [id], onDelete: SetNull)
   // The package this class is drawn from. Nullable: classes that predate
   // advance payment have none, and the balance ledger treats "no package" as
   // uncovered rather than as free (see lib/payments/balance.ts).
-  studentPackageId String?
-  studentPackage   StudentPackage? @relation(fields: [studentPackageId], references: [id], onDelete: SetNull)
+  studentPackageId    String?
+  studentPackage      StudentPackage?            @relation(fields: [studentPackageId], references: [id], onDelete: SetNull)
   // The counsellor/admin who scheduled it — students and teachers cannot.
-  scheduledById String?
-  scheduledBy   User?   @relation("BookingScheduler", fields: [scheduledById], references: [id], onDelete: SetNull)
+  scheduledById       String?
+  scheduledBy         User?                      @relation("BookingScheduler", fields: [scheduledById], references: [id], onDelete: SetNull)
   // Reschedule chain: the replacement class points back at the one it
   // supersedes. @unique keeps it 1:1 — a class is replaced at most once.
-  rescheduledFromId String?  @unique
-  rescheduledFrom   Booking? @relation("BookingReschedule", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
-  rescheduledTo     Booking? @relation("BookingReschedule")
-  rescheduledAt     DateTime?
-  rescheduleReason  String?
+  rescheduledFromId   String?                    @unique
+  rescheduledFrom     Booking?                   @relation("BookingReschedule", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
+  rescheduledTo       Booking?                   @relation("BookingReschedule")
+  rescheduledAt       DateTime?
+  rescheduleReason    String?
   // Bumped on every reschedule/cancel so a meeting link minted for an older
   // generation stops working — a forwarded link dies when the class moves.
   // Phase 6 enforces this in the video-token route.
-  meetingTokenVersion Int @default(1)
+  meetingTokenVersion Int                        @default(1)
 
   // --- Timetable (Phase 8) ---------------------------------------------
   // Groups the classes created by one "schedule daily for N weeks" action, so
   // the series can be shown, emailed and (later) edited as one timetable.
   // Null for a one-off class and for everything that predates series.
-  seriesId String?
+  seriesId          String?
   // What this class will cover. Usually blank at scheduling time and filled
   // in later by the teacher or a counsellor. Free text is the source of truth
   // for display; topicId optionally ties it to the assessment catalog
@@ -664,20 +705,20 @@ model Booking {
   topicAssignedAt   DateTime?
   // When the teacher's class report recorded completion — distinct from the
   // scheduled time and from actualEndedAt (the last disconnect).
-  completedAt DateTime?
+  completedAt       DateTime?
   // Mentor-given score for a completed session — the input to the student
   // stats/score dashboard (see app/student/progress). Only settable by the
   // assigned mentor once status is COMPLETED (see app/api/bookings/[id]).
-  mentorRating     Int?
-  mentorRatingNote String?
-  ratedAt          DateTime?
+  mentorRating      Int?
+  mentorRatingNote  String?
+  ratedAt           DateTime?
   // Actual (not scheduled) timing, derived from SessionAttendance rows —
   // actualStartedAt is set on the first join, actualEndedAt is bumped
   // forward on every leave (see app/api/bookings/[id]/attendance).
-  actualStartedAt  DateTime?
-  actualEndedAt    DateTime?
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
+  actualStartedAt   DateTime?
+  actualEndedAt     DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   whiteboard Whiteboard?
   attendance SessionAttendance[]
@@ -685,6 +726,7 @@ model Booking {
   classNote  ClassNote?
   report     ClassReport?
   homework   Homework[]
+  feedback   ClassFeedback?
 
   // Double-booking guard: a partial unique index on (mentorId, scheduledAt)
   // WHERE status IN ('PENDING','CONFIRMED') is created directly in
@@ -778,32 +820,52 @@ model ClassNote {
 // ---------------------------------------------------------------------------
 
 enum PackageKind {
-  /** A fixed number of classes, e.g. a 10-class pack. */
+  /**
+   * A fixed number of classes, e.g. a 10-class pack.
+   */
   FIXED_CLASSES
-  /** A month of classes at the enrolled classes-per-week. */
+  /**
+   * A month of classes at the enrolled classes-per-week.
+   */
   MONTHLY
-  /** Counsellor-defined count and price. */
+  /**
+   * Counsellor-defined count and price.
+   */
   CUSTOM
 }
 
 enum StudentPackageStatus {
-  /** Assigned but no payment requested yet — the counsellor is still editing. */
+  /**
+   * Assigned but no payment requested yet — the counsellor is still editing.
+   */
   DRAFT
-  /** Payment requested; the parent has a live payment link. */
+  /**
+   * Payment requested; the parent has a live payment link.
+   */
   AWAITING_PAYMENT
-  /** Paid and verified. The only status classes can be scheduled against. */
+  /**
+   * Paid and verified. The only status classes can be scheduled against.
+   */
   ACTIVE
-  /** Every purchased class is scheduled or completed. */
+  /**
+   * Every purchased class is scheduled or completed.
+   */
   EXHAUSTED
-  /** validUntil passed with classes unused. */
+  /**
+   * validUntil passed with classes unused.
+   */
   EXPIRED
   CANCELLED
 }
 
 enum PaymentStatus {
-  /** Our row exists; the provider order/link has been created. */
+  /**
+   * Our row exists; the provider order/link has been created.
+   */
   CREATED
-  /** The provider told us a payment attempt is in flight. */
+  /**
+   * The provider told us a payment attempt is in flight.
+   */
   PENDING
   PAID
   FAILED
@@ -817,24 +879,26 @@ enum PaymentProvider {
 /// Catalog of sellable packages. Editing one never rewrites history: an
 /// assigned StudentPackage snapshots the name, price and class count.
 model Package {
-  id          String      @id @default(cuid())
-  name        String
-  description String?
-  kind        PackageKind @default(FIXED_CLASSES)
+  id           String      @id @default(cuid())
+  name         String
+  description  String?
+  kind         PackageKind @default(FIXED_CLASSES)
   /// Null for MONTHLY, where the entitlement comes from classesPerWeek.
-  classCount  Int?
-  priceMinor  Int
-  currency    String      @default("INR")
-  validityDays Int        @default(90)
-  isActive    Boolean     @default(true)
+  classCount   Int?
+  priceMinor   Int
+  currency     String      @default("INR")
+  validityDays Int         @default(90)
+  isActive     Boolean     @default(true)
   /// Empty = usable for any subject.
-  subjects    Subject[]
-  createdById String?
-  createdBy   User?       @relation("PackageCreator", fields: [createdById], references: [id], onDelete: SetNull)
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
+  subjects     Subject[]
+  createdById  String?
+  createdBy    User?       @relation("PackageCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
 
   studentPackages StudentPackage[]
+  leadsInterested CounsellingRequest[] @relation("LeadInterestedPackage")
+  leadsSelected   CounsellingRequest[] @relation("LeadSelectedPackage")
 
   @@index([isActive])
 }
@@ -897,8 +961,8 @@ model Payment {
   studentPackageId String
   studentPackage   StudentPackage @relation(fields: [studentPackageId], references: [id], onDelete: Cascade)
   /// Who was asked to pay — normally the linked parent.
-  payerUserId String?
-  payer       User?   @relation("PaymentPayer", fields: [payerUserId], references: [id], onDelete: SetNull)
+  payerUserId      String?
+  payer            User?          @relation("PaymentPayer", fields: [payerUserId], references: [id], onDelete: SetNull)
 
   amountMinor Int
   currency    String          @default("INR")
@@ -906,12 +970,12 @@ model Payment {
   status      PaymentStatus   @default(CREATED)
 
   /// Razorpay payment-link id (plink_…) — the hosted page we email the parent.
-  providerLinkId String? @unique
+  providerLinkId    String? @unique
   /// The short-lived URL of that link. Not a credential: it identifies a
   /// payment request, and the provider authenticates the payer.
-  providerLinkUrl String?
+  providerLinkUrl   String?
   /// Razorpay order id (order_…) when one is created.
-  providerOrderId String?
+  providerOrderId   String?
   /// Razorpay payment id (pay_…). Unique and the idempotency key for success.
   providerPaymentId String? @unique
 
@@ -919,7 +983,7 @@ model Payment {
   failureReason String?
   /// The provider payload we acted on, for dispute resolution. Never contains
   /// card data — Razorpay-hosted checkout means we never receive any.
-  rawPayload Json?
+  rawPayload    Json?
 
   requestedById String?
   requestedBy   User?    @relation("PaymentRequester", fields: [requestedById], references: [id], onDelete: SetNull)
@@ -966,12 +1030,12 @@ model Invoice {
   payment          Payment?       @relation(fields: [paymentId], references: [id], onDelete: SetNull)
 
   /// [{ description, quantity, unitAmountMinor, amountMinor }]
-  lineItems   Json
-  totalMinor  Int
-  currency    String   @default("INR")
+  lineItems     Json
+  totalMinor    Int
+  currency      String   @default("INR")
   billedToName  String
   billedToEmail String
-  issuedAt    DateTime @default(now())
+  issuedAt      DateTime @default(now())
 
   @@index([studentPackageId])
 }
@@ -1041,8 +1105,8 @@ model Homework {
   submissionNote String?
   submittedAt    DateTime?
   /// The teacher's response once reviewed.
-  feedback   String?
-  reviewedAt DateTime?
+  feedback       String?
+  reviewedAt     DateTime?
 
   createdById String?
   createdBy   User?    @relation("HomeworkAuthor", fields: [createdById], references: [id], onDelete: SetNull)
@@ -1064,15 +1128,15 @@ enum BlogStatus {
 // (DRAFT -> PUBLISHED) specifically requires cms.publish, which ADMIN does
 // not hold by default (see permissions.ts DEFAULT_ROLE_PERMISSIONS comment).
 model BlogPost {
-  id             String     @id @default(cuid())
-  slug           String     @unique
+  id             String       @id @default(cuid())
+  slug           String       @unique
   title          String
   excerpt        String
   content        String // sanitized HTML from the admin rich text editor — see lib/blog/sanitize.ts
   coverImageUrl  String?
   category       String?
-  tags           String[]   @default([])
-  status         BlogStatus @default(DRAFT)
+  tags           String[]     @default([])
+  status         BlogStatus   @default(DRAFT)
   seoTitle       String?
   seoDescription String?
   // FAQ pairs ({question, answer}[]) surfaced as FAQPage JSON-LD on the public
@@ -1080,11 +1144,11 @@ model BlogPost {
   // the manual CMS editor leaves it null.
   faqSchema      Json?
   authorId       String
-  author         User       @relation(fields: [authorId], references: [id])
+  author         User         @relation(fields: [authorId], references: [id])
   aiDraft        AiBlogDraft?
   publishedAt    DateTime?
-  createdAt      DateTime   @default(now())
-  updatedAt      DateTime   @updatedAt
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
 
   @@index([status, publishedAt])
   @@index([authorId])
@@ -1138,25 +1202,25 @@ model AiBlogDraft {
   searchIntent      AiSearchIntent   @default(INFORMATIONAL)
   targetWordCount   Int              @default(1000)
   actualWordCount   Int?
-  outline           Json?            // stage 1 output (titleOptions, outline tree, factsNeeded[{description,sourceHint}], structureFlags, ...)
+  outline           Json? // stage 1 output (titleOptions, outline tree, factsNeeded[{description,sourceHint}], structureFlags, ...)
   sourcedFacts      Json             @default("[]") // {fact: string, sourceUrl?: string}[] — human-supplied, verifiable. Legacy rows may hold string[].
-  content           String?          // markdown body (stage 2 output)
+  content           String? // markdown body (stage 2 output)
   metaDescription   String?
-  faqSchema         Json?            // {question, answer}[]
-  internalLinks     Json?            // {anchorText, targetUrl}[] (targetUrl filled in on approve)
-  sourcesUsed       Json?            // {fact, sourceUrl}[] the writer actually referenced (stage-2 output) -> "Sources" block on publish
-  qaReport          Json?            // stage 3 output
+  faqSchema         Json? // {question, answer}[]
+  internalLinks     Json? // {anchorText, targetUrl}[] (targetUrl filled in on approve)
+  sourcesUsed       Json? // {fact, sourceUrl}[] the writer actually referenced (stage-2 output) -> "Sources" block on publish
+  qaReport          Json? // stage 3 output
   category          String           @default("General") // grouping bucket for the admin list; copied to BlogPost.category on publish
   status            AiBlogStatus     @default(DRAFT)
-  reviewDueAt       DateTime?        // freshness re-check due date (set on publish for posts with prices/dates)
+  reviewDueAt       DateTime? // freshness re-check due date (set on publish for posts with prices/dates)
   // Topic greenlit for unattended generation — the daily cron
   // (app/api/admin/blog/ai/cron) picks the oldest QUEUED + autoApproved row,
   // runs outline -> draft -> QA, and leaves it at NEEDS_REVIEW for a human.
   autoApproved      Boolean          @default(false)
   rejectionReason   String?
-  generationError   String?          // last outline/draft generation failure, for the queue UI
-  coverImageUrl     String?          // AI-generated hero image (Vercel Blob), copied to BlogPost on approve
-  coverImagePrompt  String?          // the text prompt used to generate coverImageUrl
+  generationError   String? // last outline/draft generation failure, for the queue UI
+  coverImageUrl     String? // AI-generated hero image (Vercel Blob), copied to BlogPost on approve
+  coverImagePrompt  String? // the text prompt used to generate coverImageUrl
   authorType        AiBlogAuthorType @default(AI)
   authorId          String?
   author            User?            @relation("AiBlogDraftAuthor", fields: [authorId], references: [id])
@@ -1517,44 +1581,238 @@ enum AssessmentEventType {
 // Catalog: chapters/topics per subject.
 // ---------------------------------------------------------------------------
 
+// Chapter.syllabusId (Class 3–12 Phase 3a, docs/class-3-12-assessment-ecosystem.md):
+// NULL = a "legacy" chapter from the original subject-wide catalog, which
+// mentor-built tests keep using unchanged. A syllabus chapter belongs to
+// exactly one board+class+subject+year syllabus version. Uniqueness used to
+// be (subjectId, name), which can't hold once "Fractions" exists in Class 6
+// and Class 7 of the same subject — it is now (syllabusId, name), and legacy
+// (NULL-syllabus) duplicates are blocked by a partial unique index that only
+// exists in migration 20261202090000_curriculum_layer (Prisma cannot model it).
 model Chapter {
-  id          String   @id @default(cuid())
+  id          String    @id @default(cuid())
   subjectId   String
-  subject     Subject  @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  subject     Subject   @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  syllabusId  String?
+  syllabus    Syllabus? @relation(fields: [syllabusId], references: [id], onDelete: Cascade)
   name        String
-  order       Int      @default(0)
+  order       Int       @default(0)
   createdById String
-  createdBy   User     @relation(fields: [createdById], references: [id])
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdBy   User      @relation(fields: [createdById], references: [id])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   topics    Topic[]
   questions Question[]
 
   chapterMetrics ChapterMetric[]
 
-  @@unique([subjectId, name])
+  @@unique([syllabusId, name])
   @@index([subjectId])
+  @@index([syllabusId, order])
 }
 
+// Topic.parentTopicId: a subtopic is a Topic whose parent is another Topic
+// in the same chapter (one level deep, enforced in lib/curriculum). conceptKey
+// is the cross-board equivalence handle (e.g. "math.fractions.equivalent"):
+// topics in different boards' syllabi with the same key are "the same
+// concept" without merging the official syllabuses.
 model Topic {
-  id          String   @id @default(cuid())
-  chapterId   String
-  chapter     Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
-  name        String
-  order       Int      @default(0)
-  createdById String
-  createdBy   User     @relation(fields: [createdById], references: [id])
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  id            String   @id @default(cuid())
+  chapterId     String
+  chapter       Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  parentTopicId String?
+  parentTopic   Topic?   @relation("TopicSubtopics", fields: [parentTopicId], references: [id], onDelete: Cascade)
+  conceptKey    String?
+  name          String
+  order         Int      @default(0)
+  createdById   String
+  createdBy     User     @relation(fields: [createdById], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  subtopics Topic[] @relation("TopicSubtopics")
 
   questions Question[]
 
   topicMetrics TopicMetric[]
   bookings     Booking[]
 
+  learningObjectives LearningObjective[]
+  misconceptions     Misconception[]
+  prerequisites      TopicPrerequisite[] @relation("TopicPrerequisiteOf")
+  requiredBy         TopicPrerequisite[] @relation("TopicPrerequisiteTarget")
+
   @@unique([chapterId, name])
   @@index([chapterId])
+  @@index([parentTopicId])
+  @@index([conceptKey])
+}
+
+// ---------------------------------------------------------------------------
+// Curriculum layer (Class 3–12 Phase 3a). Board → Syllabus(board, class,
+// subject, academic year, version) → Chapter → Topic → Subtopic →
+// LearningObjective. Boards and years are data, not enums, so a new state
+// board is an admin action, not a migration. At most one ACTIVE syllabus per
+// (board, class, subject, year) is enforced by the publish transaction
+// (lib/curriculum/syllabus.ts) plus a partial unique index that lives only in
+// migration 20261202090000_curriculum_layer.
+// ---------------------------------------------------------------------------
+
+enum BoardKind {
+  CENTRAL
+  STATE
+  INTERNATIONAL
+  OTHER
+}
+
+enum SyllabusStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+model Board {
+  id        String    @id @default(cuid())
+  code      String    @unique
+  name      String
+  kind      BoardKind @default(OTHER)
+  isActive  Boolean   @default(true)
+  order     Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  syllabi          Syllabus[]
+  academicProfiles StudentAcademicProfile[]
+
+  @@index([isActive, order])
+}
+
+model AcademicYear {
+  id        String   @id @default(cuid())
+  label     String   @unique
+  startsOn  DateTime @db.Date
+  endsOn    DateTime @db.Date
+  isCurrent Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  syllabi          Syllabus[]
+  academicProfiles StudentAcademicProfile[]
+}
+
+model Syllabus {
+  id             String         @id @default(cuid())
+  boardId        String
+  board          Board          @relation(fields: [boardId], references: [id])
+  // 3..12, CHECK-constrained in the migration.
+  classLevel     Int            @db.SmallInt
+  subjectId      String
+  subject        Subject        @relation(fields: [subjectId], references: [id])
+  academicYearId String
+  academicYear   AcademicYear   @relation(fields: [academicYearId], references: [id])
+  version        Int            @default(1)
+  status         SyllabusStatus @default(DRAFT)
+  title          String?
+  notes          String?
+  clonedFromId   String?
+  publishedAt    DateTime?
+  publishedById  String?
+  archivedAt     DateTime?
+  createdById    String
+  createdBy      User           @relation("SyllabusCreator", fields: [createdById], references: [id])
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  chapters Chapter[]
+
+  @@unique([boardId, classLevel, subjectId, academicYearId, version])
+  @@index([status])
+  @@index([subjectId])
+  @@index([boardId, classLevel, academicYearId, status])
+}
+
+model LearningObjective {
+  id             String          @id @default(cuid())
+  topicId        String
+  topic          Topic           @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  code           String
+  statement      String
+  cognitiveLevel CognitiveLevel?
+  order          Int             @default(0)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@unique([topicId, code])
+  @@index([topicId, order])
+}
+
+// "To learn topicId well, prerequisiteTopicId should be understood first."
+// May point into a lower class's syllabus. Cycles are rejected in
+// lib/curriculum/graph.ts before insert.
+model TopicPrerequisite {
+  topicId             String
+  topic               Topic    @relation("TopicPrerequisiteOf", fields: [topicId], references: [id], onDelete: Cascade)
+  prerequisiteTopicId String
+  prerequisiteTopic   Topic    @relation("TopicPrerequisiteTarget", fields: [prerequisiteTopicId], references: [id], onDelete: Cascade)
+  createdAt           DateTime @default(now())
+
+  @@id([topicId, prerequisiteTopicId])
+  @@index([prerequisiteTopicId])
+}
+
+model Misconception {
+  id          String   @id @default(cuid())
+  topicId     String
+  topic       Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  code        String
+  description String
+  createdAt   DateTime @default(now())
+
+  @@unique([topicId, code])
+}
+
+// The minimum a student (or a parent helping them) tells us to personalise
+// learning. The source of truth for class/board; StudentProfile.grade/board
+// free-text fields are kept in sync on save for the older screens that read
+// them. Subjects are stored, syllabi are not: the student's scope is always
+// resolved to the *current* ACTIVE syllabus (lib/curriculum/scope.ts), so a
+// new syllabus version takes effect without touching every student.
+model StudentAcademicProfile {
+  studentId         String         @id
+  student           StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  boardId           String
+  board             Board          @relation(fields: [boardId], references: [id])
+  // 3..12, CHECK-constrained in the migration.
+  classLevel        Int            @db.SmallInt
+  academicYearId    String
+  academicYear      AcademicYear   @relation(fields: [academicYearId], references: [id])
+  // Classes 11–12 only: PCM / PCB / PCMB / COMMERCE / HUMANITIES / OTHER.
+  stream            String?
+  preferredLanguage String         @default("en")
+  learningGoals     String?
+  upcomingExam      String?
+  difficultTopics   String?
+  // Optional competitive tracks (e.g. JEE, NEET) — never on by default.
+  examTracks        String[]       @default([])
+  updatedById       String?
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  subjects StudentAcademicSubject[]
+
+  @@index([boardId, classLevel])
+}
+
+model StudentAcademicSubject {
+  studentId String
+  profile   StudentAcademicProfile @relation(fields: [studentId], references: [studentId], onDelete: Cascade)
+  subjectId String
+  subject   Subject                @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  createdAt DateTime               @default(now())
+
+  @@id([studentId, subjectId])
+  @@index([subjectId])
 }
 
 // ---------------------------------------------------------------------------
@@ -2159,12 +2417,21 @@ enum LeadActivityOutcome {
 // unauthenticated submissions, not linked to a User since most submitters
 // haven't signed up yet. Reviewed under the support.read/support.manage
 // permissions (see lib/auth/permissions.ts), which existed unused before this.
+//
+// Since 2026-12-01 this is also THE student/parent lead record ("Lead" in the
+// UI, /admin/leads). Rather than a parallel Lead table, the lead-lifecycle
+// fields below were added additively: every existing request is already a
+// lead, and the inline website form (/api/leads) now writes here too.
 model CounsellingRequest {
   id             String                       @id @default(cuid())
+  // Human-facing lead number ("L-00042"). Serial, so existing rows are
+  // numbered in insertion order when the column is added.
+  leadNumber     Int                          @unique @default(autoincrement())
   parentName     String
   studentName    String
   relation       String
-  email          String
+  // Nullable: inline website leads and phoned-in leads are often phone-only.
+  email          String?
   phone          String
   classBand      String?
   focusArea      String?
@@ -2181,8 +2448,306 @@ model CounsellingRequest {
   createdAt      DateTime                     @default(now())
   updatedAt      DateTime                     @updatedAt
 
+  // --- Lead lifecycle (2026-12-01) -------------------------------------
+  // `stage` is the funnel position; the legacy `status` is kept in sync by
+  // lib/leads/stage.ts so older screens and filters keep working.
+  stage                   LeadStage       @default(NEW_INQUIRY)
+  stageChangedAt          DateTime?
+  leadType                LeadType        @default(PARENT)
+  priority                PriorityLevel   @default(MEDIUM)
+  // Where it came from: "book-counselling", "inline:<page family>",
+  // "contact", "manual", "referral", "campaign:<name>", ...
+  source                  String?
+  sourceDetail            String?
+  assignedCounselorId     String?
+  assignedCounselor       User?           @relation("LeadCounselor", fields: [assignedCounselorId], references: [id], onDelete: SetNull)
+  assignedAt              DateTime?
+  // Contact preferences
+  whatsapp                String?
+  communicationPreference String? // CALL | WHATSAPP | EMAIL
+  preferredLanguage       String?
+  // Academic
+  board                   String?
+  school                  String?
+  subjects                String[]        @default([])
+  learningGoals           String?
+  // Location
+  city                    String?
+  country                 String?
+  residency               LeadResidency?
+  timezone                String?
+  // Requirement / commercial
+  learningMode            String? // ONLINE | OFFLINE | HYBRID
+  expectedStartDate       DateTime?
+  // Ordered, one-hour windows: "17:00-18:00" (any day) or "Mon 17:00-18:00".
+  // Index 0 is the first preference — the matcher ranks on that order.
+  preferredSlots          String[]        @default([])
+  budget                  String?
+  interestedPackageId     String?
+  interestedPackage       Package?        @relation("LeadInterestedPackage", fields: [interestedPackageId], references: [id], onDelete: SetNull)
+  selectedPackageId       String?
+  selectedPackage         Package?        @relation("LeadSelectedPackage", fields: [selectedPackageId], references: [id], onDelete: SetNull)
+  ebookDownloadedAt       DateTime?
+  demoRequestedAt         DateTime?
+  lostReason              String?
+  // Conversion — unique, so a lead converts into at most one student and a
+  // second click can never create a second one.
+  convertedStudentId      String?         @unique
+  convertedStudent        StudentProfile? @relation("LeadConvertedStudent", fields: [convertedStudentId], references: [id], onDelete: SetNull)
+  convertedAt             DateTime?
+  // Moved to Teacher Leads (see TeacherLead.sourceCounsellingRequestId).
+  transferredAt           DateTime?
+  // Hidden from the active inquiry table (transferred / spam / merged). The
+  // row and its history are kept.
+  archivedAt              DateTime?
+
+  stageEvents LeadStageEvent[]
+  demos       DemoClass[]
+  teacherLead TeacherLead?     @relation("TeacherLeadFromCounselling")
+
   @@index([status, createdAt])
   @@index([nextFollowUpAt])
+  @@index([stage, createdAt])
+  @@index([assignedCounselorId])
+  @@index([archivedAt])
+  @@index([phone])
+  @@index([email])
+}
+
+enum LeadStage {
+  NEW_INQUIRY
+  ASSIGNED
+  CONTACTED
+  COUNSELLING
+  REQUIREMENTS_COLLECTED
+  EBOOK_DOWNLOADED
+  DEMO_REQUESTED
+  DEMO_BOOKED
+  DEMO_COMPLETED
+  PACKAGE_SELECTED
+  PAYMENT_PENDING
+  CONVERTED
+  LOST
+}
+
+enum LeadType {
+  PARENT
+  STUDENT
+  TEACHER
+  OTHER
+}
+
+enum LeadResidency {
+  INDIA
+  NRI
+  INTERNATIONAL
+}
+
+enum PriorityLevel {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+// Append-only stage history for a lead — every change, automatic or manual,
+// with who made it and why.
+model LeadStageEvent {
+  id        String             @id @default(cuid())
+  requestId String
+  request   CounsellingRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  fromStage LeadStage?
+  toStage   LeadStage
+  automatic Boolean            @default(false)
+  reason    String?
+  actorId   String?
+  actor     User?              @relation("LeadStageActor", fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt DateTime           @default(now())
+
+  @@index([requestId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Demo classes for leads (not yet students). Kept out of Booking because
+// Booking.studentId is required and read as non-null across the class code;
+// the overlap check in lib/classes/conflicts.ts covers Booking ∪ DemoClass,
+// so a teacher can never be double-booked across the two. The family joins
+// through the pasted meetingUrl (decision 2026-12-01).
+// ---------------------------------------------------------------------------
+
+enum DemoStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  RESCHEDULED
+  NO_SHOW
+}
+
+model DemoClass {
+  id                String             @id @default(cuid())
+  demoNumber        Int                @unique @default(autoincrement())
+  leadId            String
+  lead              CounsellingRequest @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  mentorId          String
+  mentor            MentorProfile      @relation(fields: [mentorId], references: [id])
+  subjectId         String
+  subject           Subject            @relation(fields: [subjectId], references: [id])
+  gradeLabel        String?
+  scheduledAt       DateTime
+  durationMinutes   Int                @default(45)
+  mode              String             @default("ONLINE")
+  meetingUrl        String?
+  instructions      String?
+  status            DemoStatus         @default(SCHEDULED)
+  bookedById        String?
+  bookedBy          User?              @relation("DemoBookedBy", fields: [bookedById], references: [id], onDelete: SetNull)
+  // Reschedule chain, same shape as Booking: the original is kept.
+  rescheduledFromId String?            @unique
+  rescheduledFrom   DemoClass?         @relation("DemoReschedule", fields: [rescheduledFromId], references: [id], onDelete: SetNull)
+  rescheduledTo     DemoClass?         @relation("DemoReschedule")
+  cancelReason      String?
+  completedAt       DateTime?
+  // Feedback from all three sides. Family feedback is recorded by the
+  // counsellor (families have no login at the demo stage).
+  counselorFeedback String?
+  teacherFeedback   String?
+  teacherRating     Int?
+  familyFeedback    String?
+  familyRating      Int?
+  nextAction        String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  @@index([leadId])
+  @@index([mentorId, scheduledAt])
+  @@index([scheduledAt, status])
+}
+
+// One row per transactional email we care about retrying (demo / class
+// confirmations). sendEmail stays best-effort; this is the record that a
+// send failed and the html needed to retry it.
+enum EmailDeliveryStatus {
+  SENT
+  FAILED
+}
+
+model EmailDeliveryLog {
+  id         String              @id @default(cuid())
+  template   String
+  toEmail    String
+  subject    String
+  html       String
+  entityType String
+  entityId   String
+  status     EmailDeliveryStatus
+  attempts   Int                 @default(1)
+  lastError  String?
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+
+  @@index([entityType, entityId])
+  @@index([status, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Student queries ("I need another class", "change my timing", ...) raised
+// by a student or their parent to the admin team. Reviewed under the
+// support.read / support.manage permissions.
+// ---------------------------------------------------------------------------
+
+enum StudentQueryCategory {
+  DOUBT
+  EXTRA_CLASS
+  TIMING_CHANGE
+  TEACHER_CHANGE
+  TEST_HELP
+  PAYMENT
+  OTHER
+}
+
+enum StudentQueryStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+model StudentQuery {
+  id              String               @id @default(cuid())
+  queryNumber     Int                  @unique @default(autoincrement())
+  studentId       String
+  student         StudentProfile       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  raisedById      String
+  raisedBy        User                 @relation("StudentQueryRaisedBy", fields: [raisedById], references: [id], onDelete: Cascade)
+  subjectId       String?
+  subject         Subject?             @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  category        StudentQueryCategory
+  description     String
+  priority        PriorityLevel        @default(MEDIUM)
+  status          StudentQueryStatus   @default(OPEN)
+  assignedToId    String?
+  assignedTo      User?                @relation("StudentQueryAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  resolutionNotes String?
+  resolvedAt      DateTime?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+
+  events StudentQueryEvent[]
+
+  @@index([studentId, createdAt])
+  @@index([status, createdAt])
+  @@index([assignedToId])
+}
+
+model StudentQueryEvent {
+  id         String              @id @default(cuid())
+  queryId    String
+  query      StudentQuery        @relation(fields: [queryId], references: [id], onDelete: Cascade)
+  actorId    String?
+  actor      User?               @relation("StudentQueryEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+  fromStatus StudentQueryStatus?
+  toStatus   StudentQueryStatus?
+  note       String?
+  createdAt  DateTime            @default(now())
+
+  @@index([queryId, createdAt])
+}
+
+// Student → teacher feedback on one attended class. 1:1 with the class (one
+// student per class on this platform), so a second submission updates
+// nothing — the unique bookingId refuses it.
+model ClassFeedback {
+  id              String         @id @default(cuid())
+  bookingId       String         @unique
+  booking         Booking        @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  studentId       String
+  student         StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  mentorId        String
+  mentor          MentorProfile  @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+  teachingQuality Int
+  clarity         Int
+  punctuality     Int
+  overall         Int
+  review          String?
+  createdAt       DateTime       @default(now())
+
+  @@index([mentorId, createdAt])
+  @@index([studentId])
+}
+
+// Date-specific blocks on top of the weekly MentorAvailability windows
+// (leave, exams, a one-off appointment).
+model MentorUnavailability {
+  id          String        @id @default(cuid())
+  mentorId    String
+  mentor      MentorProfile @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+  startsAt    DateTime
+  endsAt      DateTime
+  reason      String?
+  createdById String?
+  createdBy   User?         @relation("MentorUnavailabilityCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime      @default(now())
+
+  @@index([mentorId, startsAt])
 }
 
 // Public "Contact Us" form (app/(marketing)/contact) — same access model as
@@ -2198,6 +2763,10 @@ model ContactMessage {
   internalNotes  String?
   nextFollowUpAt DateTime?
   activities     ContactMessageActivity[]
+  // Moved to Teacher Leads / hidden from the active inbox; row kept.
+  transferredAt  DateTime?
+  archivedAt     DateTime?
+  teacherLead    TeacherLead?             @relation("TeacherLeadFromContact")
   createdAt      DateTime                 @default(now())
   updatedAt      DateTime                 @updatedAt
 
@@ -2285,6 +2854,13 @@ enum NotificationType {
   HOMEWORK_ASSIGNED
   HOMEWORK_SUBMITTED
   HOMEWORK_REVIEWED
+  // Leads / demos / queries (2026-12-01)
+  LEAD_ASSIGNED
+  DEMO_SCHEDULED
+  DEMO_UPDATED
+  STUDENT_QUERY
+  STUDENT_QUERY_UPDATED
+  CLASS_FEEDBACK
   // Generic fallback
   GENERAL
 }
@@ -2333,30 +2909,36 @@ enum TeacherLeadStatus {
 }
 
 model TeacherLead {
-  id                 String            @id @default(cuid())
-  name               String
-  email              String
-  phone              String
-  whatsapp           String?
-  city               String?
-  state              String?
-  source             String?
-  interestedSubjects String[]          @default([])
-  interestedGrades   String[]          @default([])
-  message            String?
-  status             TeacherLeadStatus @default(NEW)
-  assignedToId       String?
-  assignedTo         User?             @relation("TeacherLeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
-  internalNotes      String?
-  contactedAt        DateTime?
+  id                         String              @id @default(cuid())
+  name                       String
+  email                      String
+  phone                      String
+  whatsapp                   String?
+  city                       String?
+  state                      String?
+  source                     String?
+  interestedSubjects         String[]            @default([])
+  interestedGrades           String[]            @default([])
+  message                    String?
+  status                     TeacherLeadStatus   @default(NEW)
+  assignedToId               String?
+  assignedTo                 User?               @relation("TeacherLeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  internalNotes              String?
+  contactedAt                DateTime?
   // Denormalized from the latest activity's nextFollowUpAt, same pattern as
   // CounsellingRequest.nextFollowUpAt — lets "who's overdue" sort cheaply.
-  nextFollowUpAt     DateTime?
+  nextFollowUpAt             DateTime?
   // Set once the lead is converted into a real applicant account.
-  mentorProfileId    String?           @unique
-  mentorProfile      MentorProfile?    @relation(fields: [mentorProfileId], references: [id], onDelete: SetNull)
-  convertedUserId    String?
-  convertedAt        DateTime?
+  mentorProfileId            String?             @unique
+  mentorProfile              MentorProfile?      @relation(fields: [mentorProfileId], references: [id], onDelete: SetNull)
+  convertedUserId            String?
+  convertedAt                DateTime?
+  // Traceability for an inquiry moved here with "Send to Teacher Leads".
+  // Unique, so the same inquiry can never be transferred twice.
+  sourceCounsellingRequestId String?             @unique
+  sourceCounsellingRequest   CounsellingRequest? @relation("TeacherLeadFromCounselling", fields: [sourceCounsellingRequestId], references: [id], onDelete: SetNull)
+  sourceContactMessageId     String?             @unique
+  sourceContactMessage       ContactMessage?     @relation("TeacherLeadFromContact", fields: [sourceContactMessageId], references: [id], onDelete: SetNull)
 
   activities TeacherLeadActivity[]
 
@@ -2561,4 +3143,122 @@ model TeacherVerificationEvent {
   createdAt       DateTime                  @default(now())
 
   @@index([mentorProfileId, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Platform settings (2026-12-01). Small key/value store for things the owner
+// edits from /admin/settings instead of env vars. First key: "owner_alerts"
+// (lib/notifications/ownerAlerts.ts) — who gets emailed when a new lead,
+// teacher lead, application, sign-up or payment comes in. Code falls back to
+// built-in defaults when a key (or this table) is missing.
+// ---------------------------------------------------------------------------
+model AppSetting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------------
+// First-party visitor analytics (2026-12-01). Fed by the marketing-site
+// tracker (components/analytics/VisitorTracker.tsx) through
+// POST /api/analytics/collect; read by /admin and /admin/analytics behind
+// `analytics.read`. Data minimisation (most visitors are Indian families and
+// minors): no IP address, no raw fingerprint components, no query strings and
+// no user linkage are stored — only a salted SHA-256 visitor hash, coarse
+// device/browser/OS families and request-header geo (country/region/city).
+// Visitors who send Do-Not-Track / Global Privacy Control, or opt out on
+// /privacy-policy, are never recorded.
+// ---------------------------------------------------------------------------
+model Visitor {
+  id                String   @id @default(cuid())
+  /// SHA-256 hex of (browser configuration + a random first-party seed), computed client-side.
+  visitorHash       String   @unique
+  firstSeenAt       DateTime @default(now())
+  lastSeenAt        DateTime @default(now())
+  sessionCount      Int      @default(0)
+  deviceType        String?
+  browser           String?
+  os                String?
+  country           String?
+  region            String?
+  city              String?
+  /// First-touch channel + source label + landing path (path only, no query).
+  firstChannel      String?
+  firstSource       String?
+  firstLandingPath  String?
+
+  sessions  VisitorSession[]
+  pageViews PageView[]
+
+  @@index([firstSeenAt])
+  @@index([lastSeenAt])
+}
+
+// One visit: a run of pageviews with no gap longer than 30 minutes (decided
+// client-side). `clientId` is the random id the browser generated, so later
+// beacons for the same visit can find the row without a round trip.
+model VisitorSession {
+  id             String   @id @default(cuid())
+  clientId       String   @unique
+  visitorId      String
+  visitor        Visitor  @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  /// True when this session created the Visitor row (first ever visit).
+  isNewVisitor   Boolean  @default(false)
+  startedAt      DateTime @default(now())
+  lastActivityAt DateTime @default(now())
+  durationSec    Int      @default(0)
+  pageviews      Int      @default(0)
+  entryPath      String
+  exitPath       String
+  /// direct | organic | ai | social | referral | campaign
+  channel        String
+  /// e.g. "google / organic", "chatgpt / ai-referral", "(direct) / (none)".
+  source         String
+  referrerHost   String?
+  utmSource      String?
+  utmMedium      String?
+  utmCampaign    String?
+  utmTerm        String?
+  utmContent     String?
+  deviceType     String?
+  browser        String?
+  os             String?
+  country        String?
+  region         String?
+  city           String?
+
+  pageViews PageView[]
+
+  @@index([startedAt])
+  @@index([visitorId, startedAt])
+  @@index([channel, startedAt])
+}
+
+model PageView {
+  id          String         @id @default(cuid())
+  clientId    String         @unique
+  sessionId   String
+  session     VisitorSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  visitorId   String
+  visitor     Visitor        @relation(fields: [visitorId], references: [id], onDelete: Cascade)
+  /// Normalised path only (no query string, no tokens).
+  path        String
+  isEntry     Boolean        @default(false)
+  createdAt   DateTime       @default(now())
+  /// Visible time on the page and deepest scroll (0–100), from the leave beacon.
+  durationMs  Int?
+  scrollDepth Int?
+  /// Core Web Vitals for the page load (only set on the hard-loaded page).
+  lcpMs       Int?
+  inpMs       Int?
+  cls         Float?
+  fcpMs       Int?
+  ttfbMs      Int?
+
+  @@index([createdAt])
+  @@index([path, createdAt])
+  @@index([sessionId])
+  @@index([visitorId, createdAt])
 }

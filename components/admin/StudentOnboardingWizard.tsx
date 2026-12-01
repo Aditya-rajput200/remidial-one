@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeft, ArrowRight, Check, Plus, Trash2 } from "lucide-react";
 import { fetchJson, invalidateApi, useApi } from "@/lib/client/apiCache";
@@ -50,6 +50,19 @@ export type OnboardingPrefill = {
   parentName?: string;
   parentEmail?: string;
   counsellingRequestId?: string;
+  // From a lead (app/admin/leads/[id]): carried forward so nothing collected
+  // during counselling has to be typed again.
+  whatsapp?: string;
+  board?: string;
+  school?: string;
+  city?: string;
+  /** Subject names from the lead, matched to the catalog when options load. */
+  subjectNames?: string[];
+  /** Preferred slots ("Mon 17:00-18:00"), copied onto each subject. */
+  slots?: string[];
+  /** The demo teacher, pre-selected for the demo's subject. */
+  demoMentorId?: string;
+  demoSubjectId?: string;
 };
 
 const STEPS = ["Student", "Academic", "Subjects & teachers", "Parent", "Review"] as const;
@@ -76,16 +89,39 @@ export function StudentOnboardingWizard({ prefill }: { prefill?: OnboardingPrefi
   const [name, setName] = useState(prefill?.name ?? "");
   const [email, setEmail] = useState(prefill?.email ?? "");
   const [phone, setPhone] = useState(prefill?.phone ?? "");
-  const [whatsapp, setWhatsapp] = useState("");
+  const [whatsapp, setWhatsapp] = useState(prefill?.whatsapp ?? "");
   const [grade, setGrade] = useState(prefill?.grade ?? "");
-  const [board, setBoard] = useState("");
-  const [school, setSchool] = useState("");
-  const [city, setCity] = useState("");
+  const [board, setBoard] = useState(prefill?.board ?? "");
+  const [school, setSchool] = useState(prefill?.school ?? "");
+  const [city, setCity] = useState(prefill?.city ?? "");
   const [learningGoals, setLearningGoals] = useState(prefill?.learningGoals ?? "");
   const [preferredTime, setPreferredTime] = useState(prefill?.preferredTime ?? "");
   const [assignedCounsellorId, setAssignedCounsellorId] = useState("");
 
   const [requirements, setRequirements] = useState<RequirementDraft[]>([newRequirement()]);
+  const [seededFromLead, setSeededFromLead] = useState(false);
+
+  // A lead's subjects become requirement rows once the catalog has loaded,
+  // with its preferred slots and (for the demo subject) the demo teacher.
+  useEffect(() => {
+    if (seededFromLead || !options) return;
+    const names = (prefill?.subjectNames ?? []).map((n) => n.toLowerCase());
+    const ids = new Set(options.subjects.filter((s) => names.includes(s.name.toLowerCase())).map((s) => s.id));
+    if (prefill?.demoSubjectId) ids.add(prefill.demoSubjectId);
+    /* eslint-disable react-hooks/set-state-in-effect -- one-time seed once options arrive */
+    setSeededFromLead(true);
+    if (ids.size === 0) return;
+    setRequirements(
+      [...ids].map((subjectId) => ({
+        ...newRequirement(),
+        subjectId,
+        gradeLabel: prefill?.grade ?? "",
+        preferredSlots: (prefill?.slots ?? []).join(", "),
+        assignedMentorId: subjectId === prefill?.demoSubjectId ? (prefill?.demoMentorId ?? "") : "",
+      })),
+    );
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [seededFromLead, options, prefill]);
 
   const [parentName, setParentName] = useState(prefill?.parentName ?? "");
   const [parentEmail, setParentEmail] = useState(prefill?.parentEmail ?? "");
@@ -169,6 +205,7 @@ export function StudentOnboardingWizard({ prefill }: { prefill?: OnboardingPrefi
       invalidateApi("/api/counsellor/students");
       invalidateApi("/api/admin/students");
       invalidateApi("/api/counselling-requests");
+      invalidateApi("/api/admin/leads");
       toast.success("Student onboarded", {
         description: result.warnings.length > 0 ? result.warnings.join("\n") : undefined,
       });

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { useApi } from "@/lib/client/apiCache";
+import { LeaveList } from "@/components/admin/teachers/AvailabilityEditor";
 import { useMentorData } from "@/lib/data/useMentorData";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Button } from "@/components/ui/Button";
@@ -104,6 +106,20 @@ export default function MentorSettingsPage() {
           {saving ? "Saving…" : "Save Availability"}
         </Button>
       </div>
+
+      <MyLeave />
+    </div>
+  );
+}
+
+/** Date-specific leave on top of the weekly grid — nothing can be booked then. */
+function MyLeave() {
+  const { data, refresh } = useApi<{ entries: { id: string; startsAt: string; endsAt: string; reason: string | null }[] }>(
+    "/api/mentors/me/unavailability",
+  );
+  return (
+    <div className="rounded-2xl border border-border bg-white p-5">
+      <LeaveList endpoint="/api/mentors/me" leave={data?.entries ?? []} editable onChanged={() => void refresh()} />
     </div>
   );
 }

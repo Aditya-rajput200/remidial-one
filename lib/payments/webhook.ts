@@ -7,7 +7,8 @@ import { createNotification } from "@/lib/notifications/create";
 import { notifyPermissionHolders } from "@/lib/notifications/create";
 import { sendEmail } from "@/lib/email/send";
 import { appUrl } from "@/lib/email/app-url";
-import { paymentFailedEmail, paymentReceivedEmail } from "@/lib/email/templates";
+import { ownerAlertEmail, paymentFailedEmail, paymentReceivedEmail } from "@/lib/email/templates";
+import { sendOwnerAlert } from "@/lib/notifications/ownerAlerts";
 import { fetchPayment, formatMinor, verifyWebhookSignature } from "@/lib/payments/razorpay";
 import type { Prisma } from "@/lib/generated/prisma/client";
 
@@ -332,6 +333,23 @@ async function applyPaid(envelope: RazorpayEnvelope): Promise<{ note?: string }>
     body: `${pkg.classesPurchased} classes. Your counsellor will schedule them.`,
     linkUrl: "/student/sessions",
   });
+
+  await sendOwnerAlert(
+    "PAYMENT_RECEIVED",
+    ownerAlertEmail({
+      title: `Payment received: ${formatMinor(payment.amountMinor, payment.currency)}`,
+      intro: `${pkg.student.user.name}'s package is now active.`,
+      facts: [
+        ["Student", pkg.student.user.name],
+        ["Paid by", payment.payer?.name],
+        ["Package", `${pkg.name} · ${pkg.classesPurchased} classes`],
+        ["Amount", formatMinor(payment.amountMinor, payment.currency)],
+        ["Invoice", invoice.number],
+      ],
+      actionLabel: "Open student",
+      actionUrl: appUrl(`/admin/students/${pkg.student.id}`),
+    }),
+  );
 
   // The counsellor is the one who has to act next: schedule the classes.
   if (pkg.student.assignedCounsellorId) {

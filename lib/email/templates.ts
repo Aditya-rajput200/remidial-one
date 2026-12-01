@@ -747,3 +747,110 @@ export function staffAccountReadyEmail(input: { name: string; role: string; setP
     ),
   };
 }
+
+// ---------------------------------------------------------------------------
+// Demo classes for leads (2026-12-01). The family has no account yet, so the
+// email carries the pasted meeting link itself.
+// ---------------------------------------------------------------------------
+
+type DemoEmailFacts = {
+  studentName: string;
+  subjectName: string;
+  teacherName: string;
+  /** Already formatted in the recipient's zone, zone named. */
+  when: string;
+  durationMinutes: number;
+  gradeLabel?: string | null;
+  meetingUrl?: string | null;
+  instructions?: string | null;
+};
+
+function demoFactRows(f: DemoEmailFacts): string {
+  return `${factRow("Student", f.studentName)}
+       ${factRow("Subject", f.subjectName)}
+       ${f.gradeLabel ? factRow("Class", f.gradeLabel) : ""}
+       ${factRow("Teacher", f.teacherName)}
+       ${factRow("When", f.when)}
+       ${factRow("Duration", `${f.durationMinutes} minutes`)}
+       ${factRow("Class link", f.meetingUrl || "We'll send the link before the class")}`;
+}
+
+function safeUrl(url: string | null | undefined): string | null {
+  return url && /^https?:\/\//i.test(url) ? url : null;
+}
+
+export function demoScheduledEmail(input: DemoEmailFacts & { forTeacher?: boolean; previousWhen?: string | null }): EmailTemplate {
+  const moved = Boolean(input.previousWhen);
+  const link = safeUrl(input.meetingUrl);
+  return {
+    subject: `${moved ? "Demo class moved" : "Demo class booked"}: ${input.subjectName} — ${input.when}`,
+    html: layout(
+      `${input.subjectName} demo ${moved ? "moved to" : "on"} ${input.when}.`,
+      `<p style="font-size:15px;line-height:1.5;">${
+        input.forTeacher
+          ? `You have a demo class with <strong>${escapeHtml(input.studentName)}</strong>, a prospective student.`
+          : `Your free demo class with Remedial One is ${moved ? "rescheduled" : "booked"}.`
+      }${moved ? ` The earlier time (${escapeHtml(input.previousWhen!)}) no longer applies.` : ""}</p>
+       <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:16px;">
+         ${demoFactRows(input)}
+       </table>
+       ${input.instructions ? `<p style="margin-top:16px;font-size:14px;line-height:1.5;"><strong>Instructions:</strong> ${escapeHtml(input.instructions)}</p>` : ""}
+       ${link ? button("Join the demo", link) : ""}
+       <p style="margin-top:20px;font-size:12px;color:#6B7280;">${
+         input.forTeacher
+           ? "Please join a few minutes early and add your feedback on your dashboard afterwards."
+           : "Please join from a laptop or tablet with a working microphone, a few minutes early. Reply to this email if you need to change the time."
+       }</p>`,
+    ),
+  };
+}
+
+export function demoCancelledEmail(input: Omit<DemoEmailFacts, "durationMinutes" | "meetingUrl"> & { reason?: string | null }): EmailTemplate {
+  return {
+    subject: `Demo class cancelled: ${input.subjectName} — ${input.when}`,
+    html: layout(
+      `The ${input.subjectName} demo on ${input.when} is cancelled.`,
+      `<p style="font-size:15px;line-height:1.5;">The demo class below has been cancelled.${
+        input.reason ? ` Reason: ${escapeHtml(input.reason)}.` : ""
+      } Our counsellor will be in touch to find a new time.</p>
+       <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:16px;">
+         ${factRow("Student", input.studentName)}
+         ${factRow("Subject", input.subjectName)}
+         ${factRow("Teacher", input.teacherName)}
+         ${factRow("Was", input.when)}
+       </table>`,
+    ),
+  };
+}
+
+/**
+ * Generic "something new came in" email for owner alerts
+ * (lib/notifications/ownerAlerts.ts) — sign-ups, teacher applications,
+ * payments, student queries, test sends. Empty fact values are dropped.
+ */
+export function ownerAlertEmail(input: {
+  title: string;
+  intro: string;
+  facts?: [label: string, value: string | null | undefined][];
+  actionLabel?: string;
+  actionUrl?: string;
+}): EmailTemplate {
+  const facts = (input.facts ?? []).filter(([, v]) => v && v.trim());
+  return {
+    subject: `${input.title} — Remedial One`,
+    html: layout(
+      escapeHtml(input.title),
+      `<p style="font-size:16px;font-weight:700;margin:0 0 8px;">${escapeHtml(input.title)}</p>
+       <p style="font-size:15px;line-height:1.5;margin:0;">${escapeHtml(input.intro)}</p>
+       ${
+         facts.length
+           ? `<table role="presentation" style="width:100%;border-collapse:collapse;margin-top:12px;">${facts
+               .map(([label, value]) => factRow(escapeHtml(label), value!))
+               .join("")}</table>`
+           : ""
+       }
+       ${input.actionUrl ? button(input.actionLabel ?? "Open admin panel", input.actionUrl) : ""}
+       <p style="font-size:12px;color:#9CA3AF;margin-top:24px;">You get this because your address is on the alert list in Admin → Settings.</p>`,
+    ),
+  };
+}

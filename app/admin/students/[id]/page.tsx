@@ -13,9 +13,16 @@ import { SkeletonDetailHeader, SkeletonTable } from "@/components/dashboard/Dash
 import { StudentEnrollmentPanel, type StudentEnrollment } from "@/components/admin/StudentEnrollmentPanel";
 import { ScheduleClassForm } from "@/components/admin/ScheduleClassForm";
 import { ProgressReportView } from "@/components/dashboard/ProgressReportView";
+import Link from "next/link";
+import { Segmented } from "@/components/admin/leads/LeadUi";
+import { StudentClassesPanel, type StudentClassesResponse } from "@/components/admin/StudentClassesPanel";
+import { StudentPackagesPanel } from "@/components/admin/StudentPackagesPanel";
+import { QueryQueue } from "@/components/admin/QueryQueue";
+import { formatLeadNumber } from "@/lib/leads/stages";
 import { confirmToast, toast, toastError } from "@/lib/toast";
 
 type StudentDetail = StudentEnrollment & {
+  studentCode: string;
   grade: string | null;
   board: string | null;
   school: string | null;
@@ -36,6 +43,16 @@ type StudentDetail = StudentEnrollment & {
   }[];
 };
 
+const STUDENT_TABS = [
+  { key: "overview", label: "Profile & subjects" },
+  { key: "schedule", label: "Class schedule" },
+  { key: "attendance", label: "Attendance" },
+  { key: "queries", label: "Queries" },
+  { key: "performance", label: "Academic performance" },
+  { key: "payments", label: "Payments & package" },
+] as const;
+type StudentTab = (typeof STUDENT_TABS)[number]["key"];
+
 export default function AdminStudentDetailPage(props: PageProps<"/admin/students/[id]">) {
   const { id } = use(props.params);
   // The counsellor endpoint carries the whole enrollment picture (requirements,
@@ -49,6 +66,9 @@ export default function AdminStudentDetailPage(props: PageProps<"/admin/students
   // Set by a subject's "Schedule classes" button; remounts the scheduler on
   // that subject (the counter makes a second click on the same one re-open it).
   const [scheduleTarget, setScheduleTarget] = useState<{ requirementId: string; nonce: number } | null>(null);
+  const [tab, setTab] = useState<StudentTab>("overview");
+  // Also carries the "converted from lead" link shown on the overview.
+  const { data: classesData } = useApi<StudentClassesResponse>(`/api/admin/students/${id}/classes`);
 
   if (loadError) notFound();
 
@@ -94,7 +114,7 @@ export default function AdminStudentDetailPage(props: PageProps<"/admin/students
   return (
     <div className="flex flex-col gap-8">
       <PageHeader
-        title={student.user.name}
+        title={`${student.studentCode} · ${student.user.name}`}
         description={student.user.email}
         action={
           student.user.status === "SUSPENDED" ? (
@@ -188,65 +208,70 @@ export default function AdminStudentDetailPage(props: PageProps<"/admin/students
         </div>
       </div>
 
-      <StudentEnrollmentPanel
-        student={student}
-        studentName={student.user.name}
-        onSchedule={(requirementId) => {
-          setScheduleTarget((prev) => ({ requirementId, nonce: (prev?.nonce ?? 0) + 1 }));
-          // Let the form remount on the chosen subject, then bring it into view.
-          requestAnimationFrame(() =>
-            document.getElementById("schedule")?.scrollIntoView({ behavior: "smooth", block: "start" }),
-          );
-        }}
-      />
+      <Segmented value={tab} onChange={setTab} options={STUDENT_TABS.map((t) => ({ ...t }))} />
 
-      {/* Only offered once a subject has a teacher — the scheduler refuses
-          otherwise, so showing the form earlier would just produce an error. */}
-      {student.requirements.some((requirement) => requirement.assignedMentor && requirement.status === "ACTIVE") ? (
-        <ScheduleClassForm
-          key={scheduleTarget ? `${scheduleTarget.requirementId}:${scheduleTarget.nonce}` : "default"}
-          studentId={student.id}
-          preselectRequirementId={scheduleTarget?.requirementId}
-          onScheduled={() => invalidateApi(key)}
-        />
+      {tab === "overview" ? (
+        <>
+          {classesData?.convertedFromLead ? (
+            <p className="rounded-xl bg-lime-soft p-3 text-sm text-ink">
+              Converted from lead{" "}
+              <Link href={`/admin/leads/${classesData.convertedFromLead.id}`} className="font-semibold underline">
+                {formatLeadNumber(classesData.convertedFromLead.leadNumber)}
+              </Link>
+              {classesData.convertedFromLead.convertedAt
+                ? ` on ${new Date(classesData.convertedFromLead.convertedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}`
+                : ""}
+              {" "}— its counselling history and demos are kept there.
+            </p>
+          ) : null}
+          <StudentEnrollmentPanel
+            student={student}
+            studentName={student.user.name}
+            onSchedule={(requirementId) => {
+              setScheduleTarget((prev) => ({ requirementId, nonce: (prev?.nonce ?? 0) + 1 }));
+              setTab("schedule");
+            }}
+          />
+        </>
       ) : null}
 
-      <section className="flex flex-col gap-4">
-        <h2 className="text-lg font-semibold text-ink">Progress report</h2>
-        <ProgressReportView studentId={student.id} />
-      </section>
-
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-ink">Recent classes</h2>
-          <Button href={`/admin/calendar?studentId=${student.id}`} size="sm" variant="ghost">
-            See on the calendar
-          </Button>
-        </div>
-        {student.bookings.length > 0 ? (
-          <div className="overflow-x-auto rounded-2xl border border-border bg-white">
-            <table className="w-full min-w-[520px] text-sm">
-              <tbody>
-                {student.bookings.map((booking) => (
-                  <tr key={booking.id} className="border-b border-border last:border-0">
-                    <td className="px-4 py-3 text-muted">{new Date(booking.scheduledAt).toLocaleString("en-IN")}</td>
-                    <td className="px-4 py-3 text-ink">{booking.mentor.user.name}</td>
-                    <td className="px-4 py-3 text-muted">{booking.subject.name}</td>
-                    <td className="px-4 py-3">
-                      <Badge tone="outline">{booking.status}</Badge>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {tab === "schedule" ? (
+        <>
+          {/* Only offered once a subject has a teacher — the scheduler refuses
+              otherwise, so showing the form earlier would just produce an error. */}
+          {student.requirements.some((requirement) => requirement.assignedMentor && requirement.status === "ACTIVE") ? (
+            <ScheduleClassForm
+              key={scheduleTarget ? `${scheduleTarget.requirementId}:${scheduleTarget.nonce}` : "default"}
+              studentId={student.id}
+              preselectRequirementId={scheduleTarget?.requirementId}
+              onScheduled={() => {
+                invalidateApi(key);
+                invalidateApi(`/api/admin/students/${student.id}/classes`);
+              }}
+            />
+          ) : (
+            <p className="rounded-xl bg-surface p-3 text-sm text-muted">Assign a teacher to a subject (Overview tab) to schedule classes.</p>
+          )}
+          <div className="flex justify-end">
+            <Button href={`/admin/calendar?studentId=${student.id}`} size="sm" variant="ghost">
+              See on the calendar
+            </Button>
           </div>
-        ) : (
-          <p className="text-sm text-muted">
-            No classes yet. Scheduling arrives with the class calendar — until then classes are created outside this
-            screen.
-          </p>
-        )}
-      </div>
+          <StudentClassesPanel studentId={student.id} mode="schedule" />
+        </>
+      ) : null}
+
+      {tab === "attendance" ? <StudentClassesPanel studentId={student.id} mode="attendance" /> : null}
+
+      {tab === "queries" ? <QueryQueue studentId={student.id} compact /> : null}
+
+      {tab === "performance" ? (
+        <section className="flex flex-col gap-4">
+          <ProgressReportView studentId={student.id} />
+        </section>
+      ) : null}
+
+      {tab === "payments" ? <StudentPackagesPanel studentId={student.id} /> : null}
     </div>
   );
 }

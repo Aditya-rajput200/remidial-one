@@ -153,11 +153,16 @@ async function seedChaptersAndTopics() {
     if (!subject) continue;
 
     for (const [index, chapterDef] of chapters.entries()) {
-      const chapter = await prisma.chapter.upsert({
-        where: { subjectId_name: { subjectId: subject.id, name: chapterDef.name } },
-        update: {},
-        create: { subjectId: subject.id, name: chapterDef.name, order: index, createdById: admin.id },
-      });
+      // Legacy (syllabus-less) catalog. (subjectId, name) is unique only
+      // among NULL-syllabus chapters now — a partial index Prisma can't use
+      // in `upsert`, hence find-then-create.
+      const chapter =
+        (await prisma.chapter.findFirst({
+          where: { subjectId: subject.id, name: chapterDef.name, syllabusId: null },
+        })) ??
+        (await prisma.chapter.create({
+          data: { subjectId: subject.id, name: chapterDef.name, order: index, createdById: admin.id },
+        }));
       chapterCount += 1;
 
       for (const [topicIndex, topicName] of chapterDef.topics.entries()) {
@@ -173,12 +178,56 @@ async function seedChaptersAndTopics() {
   console.log(`Seeded ${chapterCount} chapters and ${topicCount} topics.`);
 }
 
+// Class 3–12 curriculum layer (Phase 3a): the two national boards and the
+// current + next academic year (India's April–March school year). Additive
+// and idempotent — never overwrites admin edits to an existing row. State
+// boards are added from Admin → Curriculum as needed.
+const BOARDS = [
+  { code: "CBSE", name: "CBSE", kind: "CENTRAL" as const, order: 0 },
+  { code: "CISCE", name: "ICSE / ISC (CISCE)", kind: "CENTRAL" as const, order: 1 },
+];
+const ACADEMIC_YEARS = [
+  { label: "2026-27", startsOn: "2026-04-01", endsOn: "2027-03-31", isCurrent: true },
+  { label: "2027-28", startsOn: "2027-04-01", endsOn: "2028-03-31", isCurrent: false },
+];
+
+async function seedCurriculumCatalog() {
+  try {
+    for (const board of BOARDS) {
+      await prisma.board.upsert({ where: { code: board.code }, update: {}, create: board });
+    }
+    const anyCurrent = await prisma.academicYear.findFirst({ where: { isCurrent: true }, select: { id: true } });
+    for (const year of ACADEMIC_YEARS) {
+      await prisma.academicYear.upsert({
+        where: { label: year.label },
+        update: {},
+        create: {
+          label: year.label,
+          startsOn: new Date(`${year.startsOn}T00:00:00.000Z`),
+          endsOn: new Date(`${year.endsOn}T00:00:00.000Z`),
+          // Only claim "current" if nothing else does (one-current partial index).
+          isCurrent: year.isCurrent && !anyCurrent,
+        },
+      });
+    }
+    console.log(`Seeded ${BOARDS.length} boards and ${ACADEMIC_YEARS.length} academic years.`);
+  } catch (error) {
+    const code = (error as { code?: string }).code;
+    if (code === "P2021" || code === "P2022") {
+      console.warn("Curriculum tables missing — deploy migration 20261202090000_curriculum_layer, then re-run the seed.");
+      return;
+    }
+    throw error;
+  }
+}
+
 async function main() {
   await seedPermissions();
   await seedRolePermissions();
   await seedSuperAdmin();
   await seedSubjectsAndGrades();
   await seedChaptersAndTopics();
+  await seedCurriculumCatalog();
 }
 
 main()

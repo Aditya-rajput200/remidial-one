@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Bell } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
+import { useLiveRefresh } from "@/lib/client/liveUpdates";
 
 type Notification = {
   id: string;
@@ -67,9 +68,13 @@ export function NotificationBell() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
-    const t = setInterval(load, 60_000);
+    // Slow safety net only; new notifications normally arrive within ~15s via
+    // the live-update signal below.
+    const t = setInterval(load, 5 * 60_000);
     return () => clearInterval(t);
   }, [load]);
+
+  useLiveRefresh(load, ["notifications"]);
 
   useEffect(() => {
     function onClick(e: MouseEvent) {

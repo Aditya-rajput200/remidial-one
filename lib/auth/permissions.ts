@@ -27,6 +27,10 @@ export const PERMISSIONS = {
   "mentors.approve": "Approve or reject mentor applications",
   "mentors.suspend": "Suspend or reactivate a mentor",
 
+  "leads.read": "View student/parent leads, their counselling history and demos",
+  "leads.manage": "Create, assign, update, transfer and convert student/parent leads",
+  "demos.manage": "Book, reschedule, cancel and complete demo classes for leads",
+
   "teacher_leads.read": "View the teacher lead funnel",
   "teacher_leads.manage": "Create, assign, update, log activity on, and convert teacher leads",
   "teacher_onboarding.read": "View teacher onboarding pipelines, documents, counseling, demo, and technical assessment records",
@@ -54,6 +58,8 @@ export const PERMISSIONS = {
   "assessments.read": "View any assessment, attempt, or assessment analytics",
   "assessments.moderate": "Override marks, force-publish results, or archive any assessment",
 
+  "curriculum.manage": "Manage boards, academic years and syllabi (chapters, topics, learning objectives, prerequisites) and publish syllabus versions",
+
   "resources.manage": "Approve, hide, delete, or categorize resources",
 
   "packages.manage": "Create learning packages and assign them to students",
@@ -72,6 +78,8 @@ export const PERMISSIONS = {
 
   "audit.read": "View audit logs",
 
+  "analytics.read": "View website visitor analytics (traffic, sources, pages, devices, UX metrics)",
+
   "settings.manage": "Change platform settings and feature flags",
 } as const;
 
@@ -81,6 +89,9 @@ export const ALL_PERMISSION_KEYS = Object.keys(PERMISSIONS) as PermissionKey[];
 
 const ADMIN_BASELINE: PermissionKey[] = [
   "users.read",
+  "leads.read",
+  "leads.manage",
+  "demos.manage",
   "students.read",
   "students.manage",
   "mentors.read",
@@ -109,6 +120,7 @@ const ADMIN_BASELINE: PermissionKey[] = [
   "cms.read",
   "cms.update",
   "audit.read",
+  "analytics.read",
 ];
 
 /**
@@ -127,8 +139,11 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, PermissionKey[]> = {
   PARENT: [],
   ADMIN: ADMIN_BASELINE,
   SUPER_ADMIN: ALL_PERMISSION_KEYS,
-  CONTENT_MANAGER: ["cms.read", "cms.update", "cms.publish", "resources.manage"],
-  SUPPORT_AGENT: ["users.read", "students.read", "mentors.read", "support.read", "support.manage"],
+  // curriculum.manage: the content team owns the Class 3–12 syllabus layer
+  // (docs/class-3-12-assessment-ecosystem.md). Not in ADMIN_BASELINE — grant
+  // per user if an admin needs it; SUPER_ADMIN has it via ALL_PERMISSION_KEYS.
+  CONTENT_MANAGER: ["cms.read", "cms.update", "cms.publish", "resources.manage", "analytics.read", "curriculum.manage"],
+  SUPPORT_AGENT: ["users.read", "students.read", "mentors.read", "support.read", "support.manage", "leads.read"],
   FINANCE_MANAGER: ["payments.read", "students.read", "bookings.read"],
   MODERATOR: ["meetings.read", "meetings.join_any", "meetings.moderate", "recordings.read", "whiteboard.moderate_any"],
   // Early lead funnel + student-side counseling only. No teacher_onboarding.*
@@ -139,6 +154,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, PermissionKey[]> = {
   // not be able to reverse a verified transaction) and still no
   // teacher_onboarding.* — see the Role enum comment in schema.prisma.
   COUNSELOR: [
+    "leads.read",
+    "leads.manage",
+    "demos.manage",
     "teacher_leads.read",
     "teacher_leads.manage",
     "students.read",

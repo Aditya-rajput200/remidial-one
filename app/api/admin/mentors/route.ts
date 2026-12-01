@@ -1,53 +1,35 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/db/prisma";
 import { requirePermission } from "@/lib/auth/rbac";
 import { parsePagination } from "@/lib/api/pagination";
 import { errorResponse } from "@/lib/api/respond";
-import type { Prisma } from "@/lib/generated/prisma/client";
-import type { MentorApplicationStatus } from "@/lib/generated/prisma/enums";
+import { listTeachers, type TeacherFilters } from "@/lib/teachers/queries";
 
+/**
+ * Teacher Management list (the existing mentor list, upgraded). Mentors only
+ * appear here once they've finished onboarding — the in-pipeline statuses
+ * live under /admin/teacher-onboarding; an explicit ?status= can still target
+ * one of those. Workload, class and feedback figures are computed per page
+ * (lib/teachers/queries.ts).
+ */
 export async function GET(request: NextRequest) {
   try {
     await requirePermission("mentors.read");
-    const { searchParams } = request.nextUrl;
-    const { limit, offset } = parsePagination(searchParams);
-    const status = searchParams.get("status") ?? undefined;
-    const q = searchParams.get("q")?.trim();
-
-    // Mentors only appear here once they've finished onboarding — the
-    // in-pipeline statuses (APPLICATION/UNDER_REVIEW/NEEDS_CORRECTION/VERIFIED)
-    // live under /admin/teacher-onboarding. An explicit ?status= can still
-    // target one of those.
-    const where: Prisma.MentorProfileWhereInput = {
-      ...(status
-        ? { status: status as MentorApplicationStatus }
-        : { status: { in: ["ACTIVE", "SUSPENDED", "REJECTED"] } }),
-      ...(q
-        ? {
-            OR: [
-              { user: { name: { contains: q, mode: "insensitive" } } },
-              { user: { email: { contains: q, mode: "insensitive" } } },
-            ],
-          }
-        : {}),
+    const sp = request.nextUrl.searchParams;
+    const { limit, offset } = parsePagination(sp);
+    const availability = sp.get("availability");
+    const sort = sp.get("sort");
+    const filters: TeacherFilters = {
+      q: sp.get("q")?.trim() || undefined,
+      status: sp.get("status") || undefined,
+      subjectId: sp.get("subjectId") || undefined,
+      gradeId: sp.get("gradeId") || undefined,
+      availability: availability === "declared" || availability === "none" ? availability : undefined,
+      sort: sort === "students" || sort === "completed" || sort === "rating" || sort === "newest" ? sort : "name",
+      limit,
+      offset,
     };
-
-    const [mentors, total] = await prisma.$transaction([
-      prisma.mentorProfile.findMany({
-        where,
-        include: {
-          user: { select: { id: true, name: true, email: true, status: true, createdAt: true } },
-          subjects: { select: { slug: true, name: true } },
-          _count: { select: { bookings: true } },
-        },
-        orderBy: { createdAt: "desc" },
-        take: limit,
-        skip: offset,
-      }),
-      prisma.mentorProfile.count({ where }),
-    ]);
-
-    return NextResponse.json({ mentors, total, limit, offset });
+    const { teachers, total } = await listTeachers(filters);
+    return NextResponse.json({ mentors: teachers, total, limit, offset });
   } catch (error) {
     return errorResponse(error);
   }

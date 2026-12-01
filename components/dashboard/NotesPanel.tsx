@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { FormField } from "@/components/ui/FormField";
 import { confirmToast, toast, toastResponseError } from "@/lib/toast";
+import { useLiveRefresh } from "@/lib/client/liveUpdates";
 
 type NoteDto = {
   id: string;
@@ -58,6 +59,9 @@ export function NotesPanel() {
     const body = await response.json();
     setNotes(body.notes as NoteDto[]);
   }, []);
+
+  // New shared notes appear without a page refresh.
+  useLiveRefresh(() => void refetch(), ["notifications", "classes"]);
 
   useEffect(() => {
     let cancelled = false;

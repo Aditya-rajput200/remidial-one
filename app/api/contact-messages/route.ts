@@ -6,11 +6,10 @@ import { parsePagination } from "@/lib/api/pagination";
 import { errorResponse } from "@/lib/api/respond";
 import { checkRateLimit, RateLimitedError } from "@/lib/security/rate-limit";
 import { contactMessageSchema } from "@/lib/validation/leads";
-import { sendEmail } from "@/lib/email/send";
 import { contactMessageNotificationEmail, teacherLeadNotificationEmail } from "@/lib/email/templates";
 import { notifyPermissionHolders } from "@/lib/notifications/create";
 import { appUrl } from "@/lib/email/app-url";
-import { SITE_EMAIL } from "@/lib/seo";
+import { sendOwnerAlert } from "@/lib/notifications/ownerAlerts";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { LeadStatus } from "@/lib/generated/prisma/enums";
 
@@ -61,7 +60,7 @@ export async function POST(request: NextRequest) {
       });
 
       await Promise.all([
-        sendEmail({ to: SITE_EMAIL, subject: notification.subject, html: notification.html }),
+        sendOwnerAlert("TEACHER_LEAD", notification),
         notifyPermissionHolders("teacher_leads.read", {
           type: "NEW_TEACHER_LEAD",
           title: `New teacher lead: ${body.name}`,
@@ -87,7 +86,15 @@ export async function POST(request: NextRequest) {
       phone: body.phone || undefined,
       adminUrl: appUrl("/admin/inquiries"),
     });
-    await sendEmail({ to: SITE_EMAIL, subject: notification.subject, html: notification.html });
+    await Promise.all([
+      sendOwnerAlert("CONTACT_MESSAGE", notification),
+      notifyPermissionHolders("support.read", {
+        type: "GENERAL",
+        title: `New inquiry from ${body.name}`,
+        body: body.message.slice(0, 140),
+        linkUrl: "/admin/inquiries",
+      }),
+    ]);
 
     return NextResponse.json({ ok: true, id: created.id }, { status: 201 });
   } catch (error) {
@@ -109,6 +116,8 @@ export async function GET(request: NextRequest) {
       // this reason was routed to TeacherLead instead — Inquiries is
       // student-only.
       reason: { not: "mentor" },
+      // Transferred / archived messages leave the inbox (rows are kept).
+      archivedAt: null,
       ...(status ? { status: status as LeadStatus } : {}),
       ...(dueOnly ? { nextFollowUpAt: { lte: new Date() } } : {}),
       ...(q

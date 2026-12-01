@@ -42,6 +42,14 @@ function setEntry(key: string, entry: Entry) {
   emit(key);
 }
 
+function sameJson(a: unknown, b: unknown): boolean {
+  try {
+    return JSON.stringify(a) === JSON.stringify(b);
+  } catch {
+    return false;
+  }
+}
+
 /** fetch + JSON parse that throws an Error carrying the API's `error` message on non-2xx. */
 export async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
@@ -59,7 +67,12 @@ export function revalidateApi<T = unknown>(key: string): Promise<T | undefined> 
 
   const startedIn = generation;
   const inflight = fetchJson<T>(key).then(
-    (data) => {
+    (fetched) => {
+      // Background/live refreshes usually return identical data. Keep the old
+      // object then, so components (and forms seeded from `data`) don't
+      // re-render or reset for a no-op refresh.
+      const prev = store.get(key)?.data;
+      const data = prev !== undefined && sameJson(prev, fetched) ? (prev as T) : fetched;
       if (startedIn === generation) setEntry(key, { data, updatedAt: Date.now() });
       return data;
     },

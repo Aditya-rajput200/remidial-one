@@ -2,6 +2,7 @@ import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { buildMetadata } from "@/lib/seo";
+import { AnalyticsOptOut } from "@/components/analytics/AnalyticsOptOut";
 
 export const metadata = buildMetadata({
   title: "Privacy Policy",
@@ -21,7 +22,11 @@ const sections = [
   },
   {
     title: "Cookies & Similar Technologies",
-    body: "We use cookies and similar technologies to keep you signed in, remember preferences, and understand how the platform is used, so we can improve it. You can control cookies through your browser settings; disabling them may affect parts of the platform that require you to be signed in.",
+    body: "We use cookies and similar technologies (such as your browser's local storage) to keep you signed in, remember preferences, and measure how the public website is used. You can clear or block them through your browser settings; disabling them may affect parts of the platform that require you to be signed in.",
+  },
+  {
+    title: "Website Analytics",
+    body: "To understand which pages help families and where visitors come from, our public website records visits first-party — no third-party tracking scripts are involved in this. When you browse it, your browser creates a random visitor ID: a one-way SHA-256 hash of general settings (browser type, screen size, time zone, language) combined with a random value, stored in your browser's local storage and a first-party cookie for up to 13 months. Only that hash is sent to us, never the settings themselves. With it we record the pages you view, how long you spend and how far you scroll, the website or campaign that referred you, your device type, browser and operating system, your approximate location (country, region and city, from our hosting provider — we do not store your IP address), and page-speed measurements. This data is not linked to your account, not used for advertising, not sold or shared, and is deleted after 13 months. We do not record visits from browsers that send a Do-Not-Track or Global Privacy Control signal, and you can turn website analytics off below at any time.",
   },
   {
     title: "How We Share Information",
@@ -63,7 +68,7 @@ export default function PrivacyPolicyPage() {
             as="h1"
             eyebrow="Privacy Policy"
             title="Your privacy, plainly explained."
-            description="This policy explains what information Remedial One collects, how we use and share it, and the choices you have. Last updated August 2026."
+            description="This policy explains what information Remedial One collects, how we use and share it, and the choices you have. Last updated December 2026."
           />
         </div>
       </Section>
@@ -76,6 +81,7 @@ export default function PrivacyPolicyPage() {
               <p className="mt-3 text-sm leading-relaxed text-muted sm:text-base">{section.body}</p>
             </article>
           ))}
+          <AnalyticsOptOut />
         </div>
       </Section>
     </>
