@@ -16,6 +16,7 @@ import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { FaqAccordion } from "@/components/ui/FaqAccordion";
 import { JsonLd } from "@/components/ui/JsonLd";
 import { buildMetadata, serviceJsonLd, faqJsonLd } from "@/lib/seo";
+import { KeywordCluster } from "@/components/content/KeywordCluster";
 
 export const metadata = buildMetadata({
   title: "Learning Gap Assessment — Diagnostic Student Assessment",
@@ -200,6 +201,8 @@ export default function LearningGapAssessmentPage() {
           <FaqAccordion faqs={assessmentFaqs} />
         </div>
       </Section>
+
+      <KeywordCluster path="/learning-gap-assessment" topic="learning gap assessment" />
 
       <Section tone="ink">
         <div className="flex flex-col items-center gap-5 text-center">

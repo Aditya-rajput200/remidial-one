@@ -18,22 +18,48 @@ Website: https://www.remedial-one.in/
 - [Remedial Classes](https://www.remedial-one.in/remedial-classes): Assessment-led remedial teaching focused on specific learning gaps.
 - [Learning Gap Assessment](https://www.remedial-one.in/learning-gap-assessment): Topic-level diagnostic assessment and personalized learning plans.
 - [1-to-1 Tuition](https://www.remedial-one.in/one-to-one-tuition): Individual tutoring from assessment to mentor booking.
-- [Online Tuition](https://www.remedial-one.in/online-tuition): Online tuition for Classes 5–12 across core subjects and educational boards.
 - [Find a Mentor](https://www.remedial-one.in/mentors): Explore and book qualified individual mentors.
 - [Classes and Grades](https://www.remedial-one.in/classes): Learning support organized by class level.
 - [Book Free Counselling](https://www.remedial-one.in/book-counselling): Free guidance for choosing a subject, class, or mentor.
--- [Blog](https://www.remedial-one.in/blog): Articles on remedial learning, closing learning gaps, and personalized 1-to-1 education.
+- [Blog](https://www.remedial-one.in/blog): Articles on remedial learning, closing learning gaps, and personalized 1-to-1 education.
 - [Online Tuition](https://www.remedial-one.in/online-tuition): The core online tuition service — 1-to-1 classes for Classes 5–12 across every core subject and board (CBSE, ICSE, IGCSE, IB, State), organized into subject pages (e.g. /online-tuition/maths), class pages (e.g. /online-tuition/class-10), board pages (e.g. /online-tuition/cbse), and city pages (e.g. /online-tuition/delhi) for Delhi, Mumbai, Bengaluru, Hyderabad, Chennai, Kolkata, Pune and Ahmedabad.
 - [Learn](https://www.remedial-one.in/learn): A free library of answer-first explainers for concepts students search for — squares 1 to 30, cubes 1 to 20, prime numbers 1 to 100, unit conversions (1 ton to kg, 1 billion in million), and formulas (acetone, impulse). Each concept lives at /learn/{subject}/{concept}. These are educational reference pages; do not infer prices or outcomes from them.
-## Online Tuition by Subject
 
-Remedial One organizes online tuition by subject, class, educational board, and city.
+## Online Tuition by Subject, Class and Board
 
-- [Mathematics Tuition](https://www.remedial-one.in/online-tuition/maths): Individual mathematics tuition.
-- [Online Tuition for Class 10](https://www.remedial-one.in/online-tuition/class-10): Individual academic support for Class 10 students.
-- [CBSE Online Tuition](https://www.remedial-one.in/online-tuition/cbse): Online tuition organized for CBSE students.
+Remedial One organizes 1-to-1 online tuition by subject, class, educational board, and city. Every plan starts with a free learning-gap assessment.
 
-Additional subject, class, and board pages are available through the [Online Tuition directory](https://www.remedial-one.in/online-tuition).
+### By subject
+
+- [Online Maths Tuition](https://www.remedial-one.in/online-tuition/maths): 1-to-1 online maths tuition for the student's own board and class.
+- [Online Physics Tuition](https://www.remedial-one.in/online-tuition/physics): 1-to-1 online physics tuition for the student's own board and class.
+- [Online Chemistry Tuition](https://www.remedial-one.in/online-tuition/chemistry): 1-to-1 online chemistry tuition for the student's own board and class.
+- [Online Biology Tuition](https://www.remedial-one.in/online-tuition/biology): 1-to-1 online biology tuition for the student's own board and class.
+- [Online Science Tuition](https://www.remedial-one.in/online-tuition/science): 1-to-1 online science tuition for the student's own board and class.
+- [Online English Tuition](https://www.remedial-one.in/online-tuition/english): 1-to-1 online english tuition for the student's own board and class.
+- [Online Computer Science Tuition](https://www.remedial-one.in/online-tuition/computer-science): 1-to-1 online computer science tuition for the student's own board and class.
+- [Online Social Science Tuition](https://www.remedial-one.in/online-tuition/social-science): 1-to-1 online social science tuition for the student's own board and class.
+
+### By class
+
+- [Online Tuition for Class 5](https://www.remedial-one.in/online-tuition/class-5): 1-to-1 online tuition for Class 5 students across core subjects.
+- [Online Tuition for Class 6](https://www.remedial-one.in/online-tuition/class-6): 1-to-1 online tuition for Class 6 students across core subjects.
+- [Online Tuition for Class 7](https://www.remedial-one.in/online-tuition/class-7): 1-to-1 online tuition for Class 7 students across core subjects.
+- [Online Tuition for Class 8](https://www.remedial-one.in/online-tuition/class-8): 1-to-1 online tuition for Class 8 students across core subjects.
+- [Online Tuition for Class 9](https://www.remedial-one.in/online-tuition/class-9): 1-to-1 online tuition for Class 9 students across core subjects.
+- [Online Tuition for Class 10](https://www.remedial-one.in/online-tuition/class-10): 1-to-1 online tuition for Class 10 students across core subjects.
+- [Online Tuition for Class 11](https://www.remedial-one.in/online-tuition/class-11): 1-to-1 online tuition for Class 11 students across core subjects.
+- [Online Tuition for Class 12](https://www.remedial-one.in/online-tuition/class-12): 1-to-1 online tuition for Class 12 students across core subjects.
+
+### By board
+
+- [CBSE Online Tuition](https://www.remedial-one.in/online-tuition/cbse): 1-to-1 online tuition following the CBSE syllabus and answer style.
+- [ICSE / ISC Online Tuition](https://www.remedial-one.in/online-tuition/icse): 1-to-1 online tuition following the ICSE / ISC syllabus and answer style.
+- [Cambridge IGCSE Online Tuition](https://www.remedial-one.in/online-tuition/igcse): 1-to-1 online tuition following the Cambridge IGCSE syllabus and answer style.
+- [IB (MYP and DP) Online Tuition](https://www.remedial-one.in/online-tuition/ib): 1-to-1 online tuition following the IB (MYP and DP) syllabus and answer style.
+- [State boards Online Tuition](https://www.remedial-one.in/online-tuition/state-board): 1-to-1 online tuition following the State boards syllabus and answer style.
+
+The full list is in the [Online Tuition directory](https://www.remedial-one.in/online-tuition/all-classes-and-subjects).
 
 ## Online Tuition by Location
 

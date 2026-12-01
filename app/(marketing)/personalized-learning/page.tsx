@@ -17,6 +17,7 @@ import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { FaqAccordion } from "@/components/ui/FaqAccordion";
 import { JsonLd } from "@/components/ui/JsonLd";
 import { buildMetadata, serviceJsonLd, faqJsonLd } from "@/lib/seo";
+import { KeywordCluster } from "@/components/content/KeywordCluster";
 
 export const metadata = buildMetadata({
   title: "Personalized Learning for Students — One Student, One Mentor",
@@ -229,6 +230,8 @@ export default function PersonalizedLearningPage() {
           <FaqAccordion faqs={personalizedFaqs} />
         </div>
       </Section>
+
+      <KeywordCluster path="/personalized-learning" topic="personalized learning" />
 
       <Section tone="ink">
         <div className="flex flex-col items-center gap-5 text-center">

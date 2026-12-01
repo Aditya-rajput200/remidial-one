@@ -16,6 +16,10 @@ export default function LoginPage() {
       eyebrow="Welcome back"
       title="Pick up your learning journey right where you left off."
       description="Log in to view your sessions, mentors, and progress."
+      image={{
+        src: "/images/Welcome Back to Your Learning Journey.webp",
+        alt: "Welcome back: pick up your learning journey right where you left off. A mentor teaching a live 1-to-1 online class on a laptop, beside Maths, Science and English books.",
+      }}
     >
       <Suspense fallback={null}>
         <LoginForm />

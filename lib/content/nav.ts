@@ -18,6 +18,7 @@ import {
   Target,
   ClipboardCheck,
   Landmark,
+  Globe2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -195,6 +196,7 @@ export const footerNav: { heading: string; links: NavLink[] }[] = [
   {
     heading: "Learn",
     links: [
+      { label: "Online Tuition", href: "/online-tuition", icon: Globe2 },
       { label: "1-to-1 Tuition", href: "/one-to-one-tuition", icon: GraduationCap },
       { label: "Personalized Learning", href: "/personalized-learning", icon: Target },
       { label: "Remedial Classes", href: "/remedial-classes", icon: BookOpen },

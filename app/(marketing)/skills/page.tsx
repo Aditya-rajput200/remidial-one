@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/Card";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { JsonLd } from "@/components/ui/JsonLd";
 import { buildMetadata, itemListJsonLd } from "@/lib/seo";
+import { KeywordCluster } from "@/components/content/KeywordCluster";
 
 export const metadata = buildMetadata({
   title: "Skills Beyond Academics — 1-to-1 Classes for Students",
@@ -74,6 +75,8 @@ export default function SkillsPage() {
           })}
         </div>
       </Section>
+
+      <KeywordCluster path="/skills" topic="skills for students" />
 
       <Section tone="ink">
         <div className="flex flex-col items-center gap-5 text-center">

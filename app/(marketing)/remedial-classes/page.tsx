@@ -25,6 +25,8 @@ import { PAGE_LASTMOD } from "@/lib/seo/inventory";
 import { AnswerBlock, GuideProse, RelatedLinks, mergeFaqs } from "@/components/content/DepthSections";
 import { ComparisonTable, FlowDiagram, WeightageChart } from "@/components/content/Charts";
 import { curriculumFor, type CurriculumEntry } from "@/lib/content/curriculum";
+import { KeywordCluster } from "@/components/content/KeywordCluster";
+import { keywordsFor } from "@/lib/seo/keywords";
 
 export const metadata = buildMetadata({
   title: "Remedial Classes Online — Personalized 1-to-1 Remedial Teaching",
@@ -129,7 +131,7 @@ export default function RemedialClassesPage() {
           serviceName: "Remedial Classes and 1-to-1 Remedial Teaching",
           serviceType: "Remedial classes",
           dateModified: PAGE_LASTMOD.remedial,
-          keywords: remedialDepth.keywords,
+          keywords: keywordsFor("/remedial-classes"),
           about: ["Remedial teaching", "Learning gaps"],
           educationalLevel: "Classes 5–12",
           faqs,
@@ -311,6 +313,8 @@ export default function RemedialClassesPage() {
           <FaqAccordion faqs={faqs} />
         </div>
       </Section>
+
+      <KeywordCluster path="/remedial-classes" topic="remedial classes" />
 
       <Section tone="ink">
         <div className="flex flex-col items-center gap-5 text-center">

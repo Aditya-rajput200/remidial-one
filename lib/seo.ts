@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { keywordsFor } from "@/lib/seo/keywords";
 
 export const SITE_NAME = "Remedial One";
 export const SITE_URL = "https://www.remedial-one.in";
@@ -38,6 +39,8 @@ type BuildMetadataInput = {
   ogType?: "website" | "article";
   /** Absolute URL of a page-specific 1200x630 social image (defaults to the site card). */
   image?: { url: string; alt: string };
+  /** Keyword cluster for <meta name="keywords">; defaults to keywordsFor(path) from lib/seo/keywords.ts. */
+  keywords?: string[];
 };
 
 export function buildMetadata({
@@ -47,7 +50,9 @@ export function buildMetadata({
   noIndex,
   ogType = "website",
   image,
+  keywords,
 }: BuildMetadataInput): Metadata {
+  const keywordList = keywords ?? keywordsFor(path);
   const url = `${SITE_URL}${path}`;
   const ogImage = image ? { url: image.url, width: 1200, height: 630, alt: image.alt } : OG_IMAGE;
 
@@ -58,6 +63,7 @@ export function buildMetadata({
   return {
     title: fitsWithBrand ? title : { absolute: title },
     description,
+    ...(keywordList.length ? { keywords: keywordList } : {}),
     alternates: {
       canonical: url,
     },

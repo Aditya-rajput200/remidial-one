@@ -6,12 +6,14 @@ import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { FaqAccordion } from "@/components/ui/FaqAccordion";
 import { JsonLd } from "@/components/ui/JsonLd";
-import { buildMetadata, servicePageGraph, itemListJsonLd } from "@/lib/seo";
+import { buildMetadata, servicePageGraph, itemListJsonLd, howToJsonLd } from "@/lib/seo";
 import { coreDepth } from "@/lib/content/depth/core";
 import { BOARD_COMPARISON } from "@/lib/content/depth/boards";
 import { PAGE_LASTMOD } from "@/lib/seo/inventory";
-import { AnswerBlock, GuideProse, mergeFaqs } from "@/components/content/DepthSections";
-import { ComparisonTable, FlowDiagram } from "@/components/content/Charts";
+import { AnswerBlock, GapChecklist, GuideProse, mergeFaqs } from "@/components/content/DepthSections";
+import { ComparisonTable, FactSheet, FlowDiagram } from "@/components/content/Charts";
+import { KeywordCluster } from "@/components/content/KeywordCluster";
+import { keywordsFor } from "@/lib/seo/keywords";
 import {
   coreServicePage,
   serviceSubjects,
@@ -28,11 +30,18 @@ export function generateMetadata() {
   return buildMetadata({
     title: page.title,
     description: page.metaDescription,
-    path: "/online-tuition",
+    path: PATH,
   });
 }
 
+const PATH = "/online-tuition";
 const faqs = mergeFaqs(page.faqs, coreDepth.faqs);
+const updated = new Date(`${PAGE_LASTMOD.tuition}T00:00:00Z`).toLocaleDateString("en-IN", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
 
 export default function OnlineTuitionPage() {
   return (
@@ -45,10 +54,18 @@ export default function OnlineTuitionPage() {
           serviceName: "Online Tuition, 1-to-1",
           serviceType: "Online tuition",
           dateModified: PAGE_LASTMOD.tuition,
-          keywords: coreDepth.keywords,
-          about: ["Online tuition", "One-to-one tutoring"],
+          keywords: keywordsFor(PATH),
+          about: ["Online tuition", "One-to-one tutoring", "Home tuition", "CBSE", "ICSE", "IGCSE", "International Baccalaureate"],
           educationalLevel: "Classes 5–12",
           faqs,
+        })}
+      />
+      <JsonLd
+        data={howToJsonLd({
+          name: "How to start online tuition at Remedial One",
+          description: "The five steps from first enquiry to 1-to-1 online tuition sessions with topic-level progress tracking.",
+          path: PATH,
+          steps: coreDepth.steps.map((s) => `${s.title}: ${s.description}`),
         })}
       />
       <JsonLd
@@ -77,6 +94,23 @@ export default function OnlineTuitionPage() {
 
       <AnswerBlock question={coreDepth.answer.question} answer={coreDepth.answer.answer} />
 
+      <Section className="py-10 sm:py-12 lg:py-14">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start">
+          <FactSheet title="Online tuition at Remedial One, at a glance" facts={coreDepth.glance} />
+          <div className="flex flex-col gap-4">
+            <h2 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">Online tuition in India, built around one student</h2>
+            <p className="text-base leading-relaxed text-ink/80" data-speakable>
+              Remedial One offers 1-to-1 online tuition for Classes 5 to 12 across India and abroad. Each student gets a personal online tutor
+              matched to their subject and board, and every plan starts from a free learning-gap assessment, so sessions go to the exact topics
+              the student needs.
+            </p>
+            <p className="text-sm text-muted">
+              Last updated <time dateTime={PAGE_LASTMOD.tuition}>{updated}</time>
+            </p>
+          </div>
+        </div>
+      </Section>
+
       <Section>
         <FlowDiagram title="How online tuition works at Remedial One" steps={coreDepth.steps} />
         <ComparisonTable
@@ -85,6 +119,21 @@ export default function OnlineTuitionPage() {
           columns={coreDepth.formats.columns}
           rows={coreDepth.formats.rows}
           caption={coreDepth.formats.caption}
+        />
+      </Section>
+
+      <Section tone="surface">
+        <GapChecklist heading={coreDepth.signs.heading} intro={coreDepth.signs.intro} items={coreDepth.signs.items} eyebrow="When to start" />
+      </Section>
+
+      <Section>
+        <SectionHeading eyebrow="By stage" title={coreDepth.stages.title} />
+        <ComparisonTable
+          className="mt-8"
+          title="Classes 5–12 at a glance"
+          columns={coreDepth.stages.columns}
+          rows={coreDepth.stages.rows}
+          caption={coreDepth.stages.caption}
         />
       </Section>
 
@@ -189,8 +238,12 @@ export default function OnlineTuitionPage() {
 
       <GuideProse eyebrow="Choosing well" heading={coreDepth.choose.heading} paragraphs={coreDepth.choose.paragraphs} />
 
-      <Section tone="surface">
-        <SectionHeading eyebrow="FAQ" title="Questions about online tuition" />
+      <GuideProse eyebrow="Fees" heading={coreDepth.fees.heading} paragraphs={coreDepth.fees.paragraphs} />
+
+      <KeywordCluster path={PATH} topic="online tuition" tone="surface" />
+
+      <Section>
+        <SectionHeading eyebrow="FAQ" title="Online tuition: frequently asked questions" />
         <div className="mt-8 max-w-3xl">
           <FaqAccordion faqs={faqs} />
         </div>

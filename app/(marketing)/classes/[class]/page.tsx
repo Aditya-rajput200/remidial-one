@@ -9,6 +9,7 @@ import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { SubjectCard } from "@/components/ui/SubjectCard";
 import { JsonLd } from "@/components/ui/JsonLd";
 import { buildMetadata, courseJsonLd } from "@/lib/seo";
+import { KeywordCluster } from "@/components/content/KeywordCluster";
 
 export function generateStaticParams() {
   return classBands.map((band) => ({ class: band.slug }));
@@ -94,6 +95,8 @@ export default async function ClassBandPage(props: PageProps<"/classes/[class]">
           </div>
         </Section>
       ) : null}
+
+      <KeywordCluster path={`/classes/${band.slug}`} topic={`${band.name.toLowerCase()} tuition`} />
 
       <Section tone="ink">
         <div className="flex flex-col items-center gap-5 text-center">

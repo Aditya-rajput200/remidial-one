@@ -11,6 +11,8 @@ import { serviceSubjects, serviceGrades, serviceBoards } from "@/lib/content/onl
 import type { CityPage } from "@/lib/content/cities";
 import { cityDepth } from "@/lib/content/depth";
 import { PAGE_LASTMOD } from "@/lib/seo/inventory";
+import { keywordsFor } from "@/lib/seo/keywords";
+import { KeywordCluster } from "@/components/content/KeywordCluster";
 import { MoneyPageHero, TUITION_HIGHLIGHTS } from "@/components/leads/MoneyPageHero";
 import { AnswerBlock, GapChecklist, GuideProse, RelatedLinks, mergeFaqs } from "@/components/content/DepthSections";
 import { FactSheet, FlowDiagram } from "@/components/content/Charts";
@@ -31,7 +33,7 @@ export function CityTuitionPage({ city }: { city: CityPage }) {
           serviceName: city.h1,
           serviceType: city.primaryKeyword,
           dateModified: PAGE_LASTMOD.cities,
-          keywords: [city.primaryKeyword, ...(local?.keywords.secondary ?? [])],
+          keywords: keywordsFor(path),
           about: [`Online tuition in ${city.name}`, ...(local ? [`School education in ${local.state}`] : [])],
           image: `${SITE_URL}/og/tuition/${city.slug}`,
           areaServed: { type: "City", name: city.name, state: local?.state },
@@ -162,6 +164,8 @@ export function CityTuitionPage({ city }: { city: CityPage }) {
           <RelatedLinks title={`Related pages for ${city.name} students`} links={local.keywords.related} />
         </Section>
       ) : null}
+
+      <KeywordCluster path={path} topic={`online tuition in ${city.name}`} />
 
       {/* FAQ */}
       <Section tone="surface">

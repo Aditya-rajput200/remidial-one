@@ -4,6 +4,7 @@ import { ClassBandCard } from "@/components/ui/ClassBandCard";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { classBands } from "@/lib/content/classes";
 import { buildMetadata } from "@/lib/seo";
+import { KeywordCluster } from "@/components/content/KeywordCluster";
 
 export const metadata = buildMetadata({
   title: "Classes & Grades",
@@ -33,6 +34,8 @@ export default function ClassesPage() {
           ))}
         </div>
       </Section>
+      <KeywordCluster path="/classes" topic="tuition by class" />
+
     </>
   );
 }

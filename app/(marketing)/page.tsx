@@ -40,6 +40,7 @@ import { buildMetadata } from "@/lib/seo";
 import { publicAsset } from "@/lib/assets";
 import { prisma } from "@/lib/db/prisma";
 import { BlogPostCard, type BlogPostPreview } from "@/components/ui/BlogPostCard";
+import { KeywordCluster } from "@/components/content/KeywordCluster";
 
 export const metadata = buildMetadata({
   title: "Personalized 1-to-1 Learning, Remedial Classes & Mentorship",
@@ -472,9 +473,16 @@ export default async function HomePage() {
               title="One Student. One Mentor. One Learning Journey."
               description="Book personalized learning sessions with qualified mentors on an hourly, session-by-session basis — no batches, no fixed pace."
             />
-            <div className="mt-8">
+            <p className="mt-6 text-sm leading-relaxed text-muted sm:text-base">
+              Our <Link href="/online-tuition" className="font-medium text-ink underline underline-offset-4">online tuition</Link> covers
+              Classes 5–12 for CBSE, ICSE, IGCSE, IB and State boards, with a personal online tutor for every student.
+            </p>
+            <div className="mt-8 flex flex-wrap gap-3">
               <Button href="/one-to-one-tuition" variant="primary-black" size="lg">
                 Explore 1-to-1 Tuition
+              </Button>
+              <Button href="/online-tuition" variant="secondary-outline" size="lg">
+                Online Tuition, Classes 5–12
               </Button>
             </div>
           </ScrollReveal>
@@ -778,6 +786,8 @@ export default async function HomePage() {
       ) : null}
 
       {/* Final CTA */}
+      <KeywordCluster path="/" topic="online tuition and 1-to-1 learning" />
+
       <Section tone="ink">
         <div className="flex flex-col items-center gap-6 text-center">
           <h2 className="max-w-2xl text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-5xl">

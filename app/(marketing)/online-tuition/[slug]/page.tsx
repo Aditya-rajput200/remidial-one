@@ -17,6 +17,8 @@ import { MoneyPageHero, TUITION_HIGHLIGHTS } from "@/components/leads/MoneyPageH
 import { ServiceDepth, RelatedLinks, mergeFaqs } from "@/components/content/DepthSections";
 import { leadFormContextFor } from "@/lib/leads/pageContext";
 import { robotsFor, PAGE_LASTMOD } from "@/lib/seo/inventory";
+import { keywordsFor } from "@/lib/seo/keywords";
+import { KeywordCluster } from "@/components/content/KeywordCluster";
 
 // Every valid slug is listed below, so anything else is a real HTTP 404.
 export const dynamicParams = false;
@@ -94,7 +96,7 @@ export default async function ServicePage(props: PageProps<"/online-tuition/[slu
           serviceName: page.h1,
           serviceType: page.primaryKeyword,
           dateModified: PAGE_LASTMOD.tuition,
-          keywords: [page.primaryKeyword, ...(depth?.keywords.secondary ?? [])],
+          keywords: keywordsFor(path),
           about: [page.navLabel, ...charts.map((c) => `Class ${c.classN} ${c.subjectName}`)],
           image: ogImageUrl(page.slug),
           educationalLevel: LEVEL[page.kind](page),
@@ -174,6 +176,8 @@ export default async function ServicePage(props: PageProps<"/online-tuition/[slu
           </div>
         ) : null}
       </Section>
+
+      <KeywordCluster path={path} topic={page.primaryKeyword} />
 
       <Section tone="surface">
         <SectionHeading eyebrow="FAQ" title={`Questions about ${page.h1.replace(/, 1-to-1$/, "").toLowerCase()}`} />

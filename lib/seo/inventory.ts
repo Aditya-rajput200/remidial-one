@@ -69,9 +69,9 @@ const HAS_FEE_DATA = false;
 // Last content change per source, from git history (2026-11-27 = this change,
 // which added the inline lead form + rewritten heroes to these pages).
 export const PAGE_LASTMOD = {
-  tuition: "2026-11-27",
-  cities: "2026-11-27",
-  remedial: "2026-11-27",
+  tuition: "2026-12-01",
+  cities: "2026-12-01",
+  remedial: "2026-12-01",
   learn: "2026-09-03",
   skills: "2026-09-03",
   classes: "2026-08-29",

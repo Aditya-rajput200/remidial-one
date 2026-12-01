@@ -7,6 +7,7 @@ import { buildMetadata, breadcrumbJsonLd, itemListJsonLd } from "@/lib/seo";
 import { serviceSubjects, serviceGrades, serviceBoards } from "@/lib/content/onlineTuition";
 import { cityPages } from "@/lib/content/cities";
 import { robotsFor } from "@/lib/seo/inventory";
+import { KeywordCluster } from "@/components/content/KeywordCluster";
 
 // The crawlable HTML index for the whole tuition family (plan §15: "each page
 // family should have a crawlable HTML index page"). Plain links, grouped by
@@ -80,6 +81,8 @@ export default function AllClassesAndSubjectsPage() {
           ))}
         </div>
       </Section>
+      <KeywordCluster path="/online-tuition/all-classes-and-subjects" topic="online tuition by class, subject and board" />
+
     </>
   );
 }

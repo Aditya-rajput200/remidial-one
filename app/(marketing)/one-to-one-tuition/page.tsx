@@ -12,6 +12,7 @@ import { skills } from "@/lib/content/skills";
 import { SkillCard } from "@/components/ui/SkillCard";
 import { generalFaqs } from "@/lib/content/faqs";
 import { buildMetadata, serviceJsonLd } from "@/lib/seo";
+import { KeywordCluster } from "@/components/content/KeywordCluster";
 
 export const metadata = buildMetadata({
   title: "1-to-1 Tuition — Subjects, Skills, How It Works & Resources",
@@ -206,6 +207,8 @@ export default function OneToOneTuitionPage() {
           <FaqAccordion faqs={[...tuitionFaqs, ...generalFaqs]} />
         </div>
       </Section>
+
+      <KeywordCluster path="/one-to-one-tuition" topic="1-to-1 tuition" />
 
       <Section tone="ink">
         <div className="flex flex-col items-center gap-5 text-center">

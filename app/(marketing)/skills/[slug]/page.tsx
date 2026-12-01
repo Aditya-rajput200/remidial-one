@@ -11,6 +11,7 @@ import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { FaqAccordion } from "@/components/ui/FaqAccordion";
 import { JsonLd } from "@/components/ui/JsonLd";
 import { buildMetadata, serviceJsonLd, courseJsonLd, faqJsonLd } from "@/lib/seo";
+import { KeywordCluster } from "@/components/content/KeywordCluster";
 
 // Every valid slug is listed below, so anything else is a real HTTP 404.
 export const dynamicParams = false;
@@ -138,6 +139,8 @@ export default async function SkillDetailPage(props: PageProps<"/skills/[slug]">
           <FaqAccordion faqs={page.faqs} />
         </div>
       </Section>
+
+      <KeywordCluster path={`/skills/${page.slug}`} topic={`${page.name.toLowerCase()} classes`} />
 
       <Section tone="ink">
         <div className="flex flex-col items-center gap-5 text-center">

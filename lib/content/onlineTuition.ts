@@ -40,10 +40,10 @@ const CORE: ServicePage = {
   slug: "", // the /online-tuition index itself
   kind: "core",
   navLabel: "Online Tuition",
-  h1: "Online Tuition, One Student at a Time",
-  title: "Online Tuition — Personalised 1-to-1 Classes",
+  h1: "Online Tuition for Classes 5–12, One Student at a Time",
+  title: "Online Tuition in India — 1-to-1 Classes 5–12",
   metaDescription:
-    "Personalised online tuition for Classes 5–12. Every session is one mentor, one student, paced to a real learning-gap assessment. Book a free assessment today.",
+    "1-to-1 online tuition for Classes 5–12 with a personal online tutor. CBSE, ICSE, IGCSE, IB & State boards; maths, science, English & more. Free gap assessment.",
   primaryKeyword: "online tuition",
   intro:
     "Online tuition at Remedial One is one mentor teaching one student — never a batch. Before teaching begins, a topic-level assessment finds the exact gaps a student has, and every session is paced around them. It is the difference between re-teaching a whole subject and fixing the parts that are actually broken.",
