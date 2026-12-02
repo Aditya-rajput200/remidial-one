@@ -1,0 +1,112 @@
+{
+  "board": "CBSE",
+  "academicYear": "2026-27",
+  "source": "NCERT Maths Mela (III–V), Santoor (V), Veena (V) — chapter lists via supercop.in, 2026-12-03",
+  "syllabi": [
+    {
+      "classLevel": 3,
+      "subject": "mathematics",
+      "title": "Maths Mela (III)",
+      "notes": "Chapters from a third-party listing of NCERT Maths Mela (III); the 'Prelims' front matter is left out. Topics are drafts written from chapter content — verify against the textbook before publishing.",
+      "chapters": [
+        { "name": "What's in a Name", "topics": ["Counting and grouping objects", "Tally marks", "Recording counts"] },
+        { "name": "Toy Joy", "topics": ["2D and 3D shapes in toys", "Faces, edges and corners", "Making shapes"] },
+        { "name": "Double Century", "topics": ["Numbers up to 200", "Counting in tens and hundreds", "Place value: hundreds, tens, ones"] },
+        { "name": "Vacation with My Nani Maa", "topics": ["Addition in daily life", "Subtraction in daily life", "Word problems"] },
+        { "name": "Fun with Shapes", "topics": ["Lines and curves", "Triangles, squares and circles", "Tangrams and patterns"] },
+        { "name": "House of Hundreds - I", "topics": ["Numbers up to 999", "Place value", "Comparing and ordering numbers"] },
+        { "name": "Raksha Bandhan", "topics": ["Multiplication as repeated addition", "Equal groups", "Skip counting"] },
+        { "name": "Fair Share", "topics": ["Halves and quarters", "Sharing equally", "Introduction to fractions"] },
+        { "name": "House of Hundreds - II", "topics": ["Adding 3-digit numbers", "Subtracting 3-digit numbers", "Estimating sums"] },
+        { "name": "Fun at Class Party!", "topics": ["Division as sharing", "Division as grouping", "Multiplication facts"] },
+        { "name": "Filling and Lifting", "topics": ["Capacity: litres and millilitres", "Weight: kilograms and grams", "Comparing heavier and lighter"] },
+        { "name": "Give and Take", "topics": ["Money: rupees and paise", "Buying and selling", "Making change"] },
+        { "name": "Time Goes On", "topics": ["Reading a clock", "Days, weeks and months", "Calendar"] },
+        { "name": "The Surajkund Fair", "topics": ["Patterns", "Reading simple data", "Mixed problem solving"] }
+      ]
+    },
+    {
+      "classLevel": 4,
+      "subject": "mathematics",
+      "title": "Maths Mela (IV)",
+      "notes": "Chapters from a third-party listing of NCERT Maths Mela (IV); 'Prelims' front matter left out. Topics are drafts — verify against the textbook before publishing.",
+      "chapters": [
+        { "name": "Shapes Around Us", "topics": ["2D shapes and their properties", "3D shapes and their nets", "Shapes in the environment"] },
+        { "name": "Hide and Seek", "topics": ["Views from top, front and side", "Position and direction", "Simple maps"] },
+        { "name": "Pattern Around Us", "topics": ["Number patterns", "Shape patterns", "Extending and creating patterns"] },
+        { "name": "Thousands Around Us", "topics": ["Numbers up to 10,000", "Place value", "Comparing and ordering", "Rounding"] },
+        { "name": "Sharing and Measuring", "topics": ["Fractions as equal parts", "Halves, thirds and quarters", "Comparing simple fractions"] },
+        { "name": "Measuring Length", "topics": ["Metres and centimetres", "Kilometres", "Estimating length"] },
+        { "name": "The Cleanest Village", "topics": ["Addition with larger numbers", "Subtraction with larger numbers", "Word problems"] },
+        { "name": "Weigh it, Pour it", "topics": ["Weight: kilograms and grams", "Capacity: litres and millilitres", "Conversions"] },
+        { "name": "Equal Groups", "topics": ["Multiplication", "Division", "Multiplication tables"] },
+        { "name": "Elephants, Tigers, and Leopards", "topics": ["Multiplication and division in context", "Reading information", "Word problems"] },
+        { "name": "Fun with Symmetry", "topics": ["Lines of symmetry", "Mirror halves", "Symmetrical designs"] },
+        { "name": "Ticking Clocks and Turning Calendar", "topics": ["Telling time to the minute", "a.m. and p.m.", "Calendar and durations"] },
+        { "name": "The Transport Museum", "topics": ["Money", "Mixed operations", "Problem solving"] },
+        { "name": "Data Handling", "topics": ["Collecting data", "Tally marks", "Pictographs and bar graphs"] }
+      ]
+    },
+    {
+      "classLevel": 5,
+      "subject": "mathematics",
+      "title": "Maths Mela (V)",
+      "notes": "Chapters from a third-party listing of NCERT Maths Mela (V); 'Prelims' front matter left out. Topics are drafts — verify against the textbook before publishing.",
+      "chapters": [
+        { "name": "We the Travellers—I", "topics": ["Large numbers", "Place value up to lakhs", "Reading and writing numbers"] },
+        { "name": "Fractions", "topics": ["Equivalent fractions", "Comparing fractions", "Fractions of a collection"] },
+        { "name": "Angles as Turns", "topics": ["Angles as turns", "Right, acute and obtuse angles", "Measuring angles"] },
+        { "name": "We the Travellers—II", "topics": ["Adding and subtracting large numbers", "Estimation", "Word problems"] },
+        { "name": "Far and Near", "topics": ["Length and distance", "Units and conversions", "Comparing distances"] },
+        { "name": "The Dairy Farm", "topics": ["Multiplication of larger numbers", "Division", "Word problems"] },
+        { "name": "Shapes and Patterns", "topics": ["Properties of shapes", "Tiling patterns", "Growing patterns"] },
+        { "name": "Weight and Capacity", "topics": ["Weight", "Capacity", "Unit conversions"] },
+        { "name": "Coconut Farm", "topics": ["Multiplication and division in context", "Factors and multiples", "Problem solving"] },
+        { "name": "Symmetrical Designs", "topics": ["Lines of symmetry", "Rotational patterns", "Creating designs"] },
+        { "name": "Grandmother's Quilt", "topics": ["Area by counting squares", "Perimeter", "Patterns in grids"] },
+        { "name": "Racing Seconds", "topics": ["Time in seconds, minutes and hours", "Measuring time", "Comparing times"] },
+        { "name": "Animal Jumps", "topics": ["Multiples", "Skip counting", "Number patterns"] },
+        { "name": "Maps and Locations", "topics": ["Reading maps", "Directions", "Scale and distance"] },
+        { "name": "Data Through Pictures", "topics": ["Pictographs", "Bar graphs", "Interpreting data"] }
+      ]
+    },
+    {
+      "classLevel": 5,
+      "subject": "english",
+      "title": "Santoor (V)",
+      "notes": "Lessons from a third-party listing of NCERT Santoor (V); 'Prelims' left out. Each lesson uses suggested skill topics (not NCERT's own structure) — adjust before publishing.",
+      "chapters": [
+        { "name": "Papa's Spectacles", "topics": ["Reading and comprehension", "Vocabulary", "Grammar in context", "Speaking and writing"] },
+        { "name": "Gone with the Scooter", "topics": ["Reading and comprehension", "Vocabulary", "Grammar in context", "Speaking and writing"] },
+        { "name": "The Rainbow", "topics": ["Reading and comprehension", "Vocabulary", "Grammar in context", "Speaking and writing"] },
+        { "name": "The Wise Parrot", "topics": ["Reading and comprehension", "Vocabulary", "Grammar in context", "Speaking and writing"] },
+        { "name": "The Frog", "topics": ["Reading and comprehension", "Vocabulary", "Grammar in context", "Speaking and writing"] },
+        { "name": "What a Tank!", "topics": ["Reading and comprehension", "Vocabulary", "Grammar in context", "Speaking and writing"] },
+        { "name": "Gilli Danda", "topics": ["Reading and comprehension", "Vocabulary", "Grammar in context", "Speaking and writing"] },
+        { "name": "The Decision of the Panchayat", "topics": ["Reading and comprehension", "Vocabulary", "Grammar in context", "Speaking and writing"] },
+        { "name": "Vocation", "topics": ["Reading and comprehension", "Vocabulary", "Grammar in context", "Speaking and writing"] },
+        { "name": "Glass Bangles", "topics": ["Reading and comprehension", "Vocabulary", "Grammar in context", "Speaking and writing"] }
+      ]
+    },
+    {
+      "classLevel": 5,
+      "subject": "hindi",
+      "title": "वीणा (V)",
+      "notes": "Lessons from a third-party listing of NCERT Veena (V); 'Prelims' left out; spellings as listed — check against the book. Skill topics are a suggested template.",
+      "chapters": [
+        { "name": "किरन, पेड़ का जादू", "topics": ["पठन और बोध", "शब्द-भंडार", "व्याकरण", "लेखन और मौखिक अभिव्यक्ति"] },
+        { "name": "न्याय की कुर्सी", "topics": ["पठन और बोध", "शब्द-भंडार", "व्याकरण", "लेखन और मौखिक अभिव्यक्ति"] },
+        { "name": "चाँद का कुरता, जागो प्यारे", "topics": ["पठन और बोध", "शब्द-भंडार", "व्याकरण", "लेखन और मौखिक अभिव्यक्ति"] },
+        { "name": "होली आई, होली आई", "topics": ["पठन और बोध", "शब्द-भंडार", "व्याकरण", "लेखन और मौखिक अभिव्यक्ति"] },
+        { "name": "सुंदरिया, हाथी और चींटी", "topics": ["पठन और बोध", "शब्द-भंडार", "व्याकरण", "लेखन और मौखिक अभिव्यक्ति"] },
+        { "name": "चतुर चित्रकार, दो मेंढकों की यात्रा", "topics": ["पठन और बोध", "शब्द-भंडार", "व्याकरण", "लेखन और मौखिक अभिव्यक्ति"] },
+        { "name": "मेरा बचपन", "topics": ["पठन और बोध", "शब्द-भंडार", "व्याकरण", "लेखन और मौखिक अभिव्यक्ति"] },
+        { "name": "काजीरंगा राष्ट्रीय उद्यान की यात्रा, घूमो-देखो", "topics": ["पठन और बोध", "शब्द-भंडार", "व्याकरण", "लेखन और मौखिक अभिव्यक्ति"] },
+        { "name": "न्याय", "topics": ["पठन और बोध", "शब्द-भंडार", "व्याकरण", "लेखन और मौखिक अभिव्यक्ति"] },
+        { "name": "तीन मछलियाँ", "topics": ["पठन और बोध", "शब्द-भंडार", "व्याकरण", "लेखन और मौखिक अभिव्यक्ति"] },
+        { "name": "हमारे ये कलामंदिर", "topics": ["पठन और बोध", "शब्द-भंडार", "व्याकरण", "लेखन और मौखिक अभिव्यक्ति"] },
+        { "name": "गंगा की कहानी, गगनयान", "topics": ["पठन और बोध", "शब्द-भंडार", "व्याकरण", "लेखन और मौखिक अभिव्यक्ति"] }
+      ]
+    }
+  ]
+}

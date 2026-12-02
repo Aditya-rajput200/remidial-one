@@ -46,6 +46,11 @@ export default function AdminCurriculumPage() {
       <PageHeader
         title="Curriculum"
         description="Boards, academic years and class-wise syllabi (Classes 3–12). Students are only ever tested on their published syllabus."
+        action={
+          <Button href="/admin/curriculum/library" variant="secondary-outline" className="gap-1.5">
+            <Library className="h-4 w-4" aria-hidden /> Syllabus library · import / download
+          </Button>
+        }
       />
 
       <div role="tablist" className="flex gap-1 rounded-2xl border border-border bg-white p-1 text-sm font-medium sm:w-fit">
