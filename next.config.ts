@@ -4,7 +4,11 @@ import { seoRedirects } from "./lib/seo/redirects";
 const nextConfig: NextConfig = {
   images: {
     // Profile photos and whiteboard uploads are served from Vercel Blob.
-    remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }],
+    // Google profile photos (writer studio "Continue with Google") come from lh3.
+    remotePatterns: [
+      { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
+      { protocol: "https", hostname: "lh3.googleusercontent.com" },
+    ],
   },
   experimental: {
     // Reuse a visited/prefetched dynamic page's server payload for 30s

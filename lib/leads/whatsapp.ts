@@ -18,12 +18,12 @@ export function buildWhatsappMessage(ctx: WhatsappContext): string {
   const what = [ctx.board, ctx.classLevel ? `Class ${ctx.classLevel.replace(/^class\s*/i, "")}` : null, ctx.subject]
     .filter(Boolean)
     .join(" ");
-  const greeting = ctx.studentName ? `Hi Remedial One, this is ${ctx.studentName}.` : "Hi Remedial One,";
+  const greeting = ctx.studentName ? `Hi Remedial One! I'm ${ctx.studentName}.` : "Hi Remedial One!";
   const ask = what
-    ? `I'm looking for ${ctx.need ?? "1-to-1 help"} with ${what}.`
-    : `I'm looking for ${ctx.need ?? "1-to-1 tuition"}.`;
-  const from = ctx.pagePath ? ` (via ${ctx.pagePath})` : "";
-  return `${greeting} ${ask} Could you tell me about the free learning-gap assessment?${from}`;
+    ? `I'm looking for ${ctx.need ?? "one-to-one support"} for ${what}.`
+    : `I'm looking for ${ctx.need ?? "one-to-one tuition"}.`;
+  const from = ctx.pagePath ? ` I found you while browsing ${ctx.pagePath}.` : "";
+  return `${greeting} ${ask} Could you explain how the free learning-gap assessment works and suggest the next step?${from}`;
 }
 
 export function contextualWhatsappHref(ctx: WhatsappContext): string {

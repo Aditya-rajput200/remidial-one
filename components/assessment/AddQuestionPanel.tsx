@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/Badge";
 import {
   QuestionEditorForm,
   defaultDraft,
+  draftToPayload,
   QUESTION_TYPES,
   TYPE_LABELS,
   type QuestionDraft,
@@ -183,7 +184,7 @@ function CreateNewTab({ onAdd }: { onAdd: (questionId: string, marks: number) =>
     const res = await fetch("/api/questions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(draft),
+      body: JSON.stringify(draftToPayload(draft)),
     });
     setSaving(false);
     if (!res.ok) {

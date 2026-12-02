@@ -105,7 +105,8 @@ export function SessionProvider({
     // and every in-memory client cache, so nothing from this account can be
     // reused by whoever signs in next on this device. `replace` keeps the
     // now-unauthorized dashboard out of the back stack.
-    window.location.replace("/login");
+    // Writer-studio sessions return to the studio's own sign-in page.
+    window.location.replace(window.location.pathname.startsWith("/write") ? "/write" : "/login");
   }, []);
 
   const refreshSession = useCallback(async () => {

@@ -60,6 +60,8 @@ export const PERMISSIONS = {
 
   "curriculum.manage": "Manage boards, academic years and syllabi (chapters, topics, learning objectives, prerequisites) and publish syllabus versions",
 
+  "questions.review": "Review question-bank submissions written by others — approve them for use in generated assessments, or send them back with changes",
+
   "resources.manage": "Approve, hide, delete, or categorize resources",
 
   "packages.manage": "Create learning packages and assign them to students",
@@ -137,12 +139,15 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, PermissionKey[]> = {
   STUDENT: [],
   MENTOR: [],
   PARENT: [],
+  // Guest blog writers hold no RBAC keys: what they can do is decided by an
+  // APPROVED WriterProfile (lib/writers/auth.ts), scoped to their own posts.
+  WRITER: [],
   ADMIN: ADMIN_BASELINE,
   SUPER_ADMIN: ALL_PERMISSION_KEYS,
   // curriculum.manage: the content team owns the Class 3–12 syllabus layer
   // (docs/class-3-12-assessment-ecosystem.md). Not in ADMIN_BASELINE — grant
   // per user if an admin needs it; SUPER_ADMIN has it via ALL_PERMISSION_KEYS.
-  CONTENT_MANAGER: ["cms.read", "cms.update", "cms.publish", "resources.manage", "analytics.read", "curriculum.manage"],
+  CONTENT_MANAGER: ["cms.read", "cms.update", "cms.publish", "resources.manage", "analytics.read", "curriculum.manage", "questions.review"],
   SUPPORT_AGENT: ["users.read", "students.read", "mentors.read", "support.read", "support.manage", "leads.read"],
   FINANCE_MANAGER: ["payments.read", "students.read", "bookings.read"],
   MODERATOR: ["meetings.read", "meetings.join_any", "meetings.moderate", "recordings.read", "whiteboard.moderate_any"],

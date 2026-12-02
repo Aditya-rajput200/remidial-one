@@ -22,9 +22,21 @@ export async function sitemapUrls(file: SitemapFile): Promise<SitemapUrl[]> {
       select: { slug: true, updatedAt: true },
       orderBy: { updatedAt: "desc" },
     });
-    return posts
-      .filter((p) => !isRedirectedPath(`/blog/${p.slug}`))
-      .map((p) => ({ loc: `${SITE_URL}/blog/${p.slug}`, lastmod: p.updatedAt.toISOString().slice(0, 10), priority: 0.5 }));
+    // Author pages (E-E-A-T) — only approved writers with at least one live post.
+    const authors = await prisma.writerProfile.findMany({
+      where: { status: "APPROVED", user: { blogPostsAuthored: { some: { status: "PUBLISHED" } } } },
+      select: { slug: true, updatedAt: true },
+    });
+    return [
+      ...posts
+        .filter((p) => !isRedirectedPath(`/blog/${p.slug}`))
+        .map((p) => ({ loc: `${SITE_URL}/blog/${p.slug}`, lastmod: p.updatedAt.toISOString().slice(0, 10), priority: 0.5 })),
+      ...authors.map((a) => ({
+        loc: `${SITE_URL}/blog/authors/${a.slug}`,
+        lastmod: a.updatedAt.toISOString().slice(0, 10),
+        priority: 0.4,
+      })),
+    ];
   }
   return sitemapEntries(file).map((p) => ({
     loc: `${SITE_URL}${p.path === "/" ? "" : p.path}`,

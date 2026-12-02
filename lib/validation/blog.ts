@@ -10,7 +10,9 @@ export const createBlogPostSchema = z.object({
   tags: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
   seoTitle: z.string().trim().max(70).optional().nullable(),
   seoDescription: z.string().trim().max(160).optional().nullable(),
-  status: z.enum(["DRAFT", "PUBLISHED"]).default("DRAFT"),
+  status: z.enum(["DRAFT", "PUBLISHED", "IN_REVIEW", "CHANGES_REQUESTED"]).default("DRAFT"),
+  // Editor feedback for the writer when sending a submission back.
+  reviewNote: z.string().trim().max(2000).optional().nullable(),
 });
 
 export const updateBlogPostSchema = createBlogPostSchema.partial();

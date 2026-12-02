@@ -4,44 +4,58 @@ import { requireRole, userHasPermission } from "@/lib/auth/rbac";
 import { ForbiddenError } from "@/lib/auth/errors";
 import { errorResponse } from "@/lib/api/respond";
 import { toTeacherQuestionDto } from "@/lib/assessment/dto";
-import type { Prisma } from "@/lib/generated/prisma/client";
+import { createQuestionWithVersion } from "@/lib/questionbank/versioning";
 
 export async function POST(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const user = await requireRole("MENTOR", "ADMIN", "SUPER_ADMIN");
+    const user = await requireRole("MENTOR", "CONTENT_MANAGER", "ADMIN", "SUPER_ADMIN");
     const { id } = await params;
     const canReadAny = await userHasPermission(user, "assessments.read");
 
-    const source = await prisma.question.findUnique({ where: { id } });
+    const source = await prisma.question.findUnique({
+      where: { id },
+      include: { currentVersion: { include: { objectives: { select: { objectiveId: true } } } } },
+    });
     if (!source || (!canReadAny && source.createdById !== user.id)) {
       throw new ForbiddenError("Question not found");
     }
 
-    const duplicate = await prisma.question.create({
-      data: {
-        createdById: user.id,
+    const v = source.currentVersion;
+    // The copy keeps everything (incl. rubric/scheme) but starts its own
+    // history: version 1, DRAFT, unreviewed, owned by the copier.
+    const duplicate = await createQuestionWithVersion(
+      {
         subjectId: source.subjectId,
         chapterId: source.chapterId,
         topicId: source.topicId,
         subtopic: source.subtopic,
+        purpose: source.purpose,
+        tags: source.tags,
+        status: "DRAFT",
+        source: "MANUAL",
         type: source.type,
-        difficulty: source.difficulty,
+        text: `${source.text} (copy)`,
+        content: source.content,
+        media: source.media,
+        hint: source.hint,
+        explanation: source.explanation,
+        workedSolution: v?.workedSolution ?? null,
+        rubric: v?.rubric ?? null,
+        markingScheme: v?.markingScheme ?? null,
+        difficultyLevel: source.difficultyLevel,
         cognitiveLevel: source.cognitiveLevel,
         skills: source.skills,
-        purpose: source.purpose,
-        text: `${source.text} (copy)`,
-        explanation: source.explanation,
-        hint: source.hint,
-        tags: source.tags,
-        defaultMarks: source.defaultMarks,
-        defaultNegativeMarks: source.defaultNegativeMarks,
         estimatedTimeSeconds: source.estimatedTimeSeconds,
-        content: source.content as Prisma.InputJsonValue,
-        media: source.media as Prisma.InputJsonValue | undefined,
-        source: "MANUAL",
-        status: "DRAFT",
+        defaultMarks: Number(source.defaultMarks),
+        defaultNegativeMarks: Number(source.defaultNegativeMarks),
+        objectiveIds: v?.objectives.map((o) => o.objectiveId) ?? [],
+        passageTitle: v?.passageTitle ?? null,
+        passage: v?.passage ?? null,
+        isPYQ: v?.isPYQ ?? false,
+        sourceRef: v?.sourceRef ?? null,
       },
-    });
+      user,
+    );
 
     return NextResponse.json({ question: toTeacherQuestionDto(duplicate) }, { status: 201 });
   } catch (error) {

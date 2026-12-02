@@ -23,6 +23,9 @@ export async function GET(request: NextRequest) {
     const where: Prisma.AssessmentWhereInput = {
       ...(canReadAny ? {} : { createdById: user.id }),
       ...(status ? { status: status as Prisma.EnumAssessmentStatusFilter["equals"] } : {}),
+      // Students' self-generated practice sets aren't teacher assessments;
+      // keep them out of the mentor/admin lists (they're visible per student).
+      ownerStudentId: null,
     };
 
     const [assessments, total] = await prisma.$transaction([

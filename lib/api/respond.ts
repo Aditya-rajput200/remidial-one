@@ -13,6 +13,7 @@ import {
   CurriculumStorageMissingError,
   CurriculumValidationError,
 } from "@/lib/curriculum/errors";
+import { QuestionBankConflictError, QuestionBankValidationError } from "@/lib/questionbank/errors";
 
 /**
  * Converts a thrown error from a route handler into a safe JSON response.
@@ -66,6 +67,14 @@ export function errorResponse(error: unknown): NextResponse {
     error instanceof CurriculumStorageMissingError
   ) {
     return NextResponse.json({ error: error.message }, { status: error.status });
+  }
+  // Question-bank messages tell the author what to fix; conflicts carry the
+  // clashing questions (exact duplicates) so the UI can link them.
+  if (error instanceof QuestionBankValidationError) {
+    return NextResponse.json({ error: error.message }, { status: error.status });
+  }
+  if (error instanceof QuestionBankConflictError) {
+    return NextResponse.json({ error: error.message, related: error.related }, { status: error.status });
   }
 
   console.error(error);

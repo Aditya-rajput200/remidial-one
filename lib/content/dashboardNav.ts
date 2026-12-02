@@ -26,6 +26,14 @@ import {
   CalendarCheck,
   Wallet,
   BarChart3,
+  Library,
+  ClipboardCheck,
+  Dumbbell,
+  Trophy,
+  Target,
+  PenLine,
+  FileText,
+  BadgeCheck,
   type LucideIcon,
 } from "lucide-react";
 
@@ -52,6 +60,12 @@ export const studentNav: DashboardNavItem[] = [
   { label: "Timetable", href: "/student/timetable", icon: CalendarRange },
   { label: "Homework", href: "/student/homework", icon: ClipboardList },
   { label: "Queries", href: "/student/queries", icon: LifeBuoy },
+  // Class 3–12 practice centre (Phase 3c). Appended so studentBottomNav's
+  // index lookups below don't shift.
+  { label: "Practice", href: "/student/practice", icon: Dumbbell },
+  // Phase 6 (2026-12-03), appended for the same index reason.
+  { label: "My Syllabus", href: "/student/syllabus", icon: BookOpen },
+  { label: "Achievements", href: "/student/achievements", icon: Trophy },
 ];
 
 export const mentorNav: DashboardNavItem[] = [
@@ -68,6 +82,8 @@ export const mentorNav: DashboardNavItem[] = [
   { label: "Timetable", href: "/mentor/timetable", icon: CalendarRange },
   { label: "Homework", href: "/mentor/homework", icon: ClipboardList },
   { label: "Demo Classes", href: "/mentor/demos", icon: Presentation },
+  // Class 3–12 Phase 7 (2026-12-03), appended for the same reason.
+  { label: "Learning Gaps", href: "/mentor/gaps", icon: Target },
 ];
 
 export const adminNav: DashboardNavItem[] = [
@@ -97,13 +113,32 @@ export const adminNav: DashboardNavItem[] = [
   { label: "Settings", href: "/admin/settings", icon: Settings, permission: "settings.manage" },
   // First-party visitor analytics (2026-12-01), appended per the note above.
   { label: "Website Analytics", href: "/admin/analytics", icon: LineChart, permission: "analytics.read" },
+  // Class 3–12 curriculum layer (2026-12-02), appended per the note above.
+  { label: "Curriculum", href: "/admin/curriculum", icon: Library, permission: "curriculum.manage" },
+  // Question governance (Phase 3b). The bank is open to every admin-area
+  // author; review needs questions.review.
+  { label: "Question Bank", href: "/admin/question-bank", icon: ListChecks, permission: "questions.review" },
+  { label: "Question Review", href: "/admin/question-review", icon: ClipboardCheck, permission: "questions.review" },
+  { label: "Question Coverage", href: "/admin/question-coverage", icon: BarChart3, permission: "questions.review" },
+  // Guest blog writers (2026-12-02), appended per the note above.
+  { label: "Blog Writers", href: "/admin/blog/writers", icon: BadgeCheck, permission: "cms.read" },
 ];
+
+// Guest blog writer studio (/write) — separate from the admin panel.
+export const writerNav: DashboardNavItem[] = [
+  { label: "Dashboard", href: "/write/dashboard", icon: LayoutDashboard },
+  { label: "My Posts", href: "/write/posts", icon: FileText },
+  { label: "Write", href: "/write/new", icon: PenLine },
+  { label: "Author Profile", href: "/write/profile", icon: UserRound },
+];
+export const writerBottomNav: DashboardNavItem[] = writerNav;
 
 // Parent dashboard (2026-12-01). Each page has a child switcher; every API
 // call re-derives the parent's APPROVED children server-side.
 export const parentNav: DashboardNavItem[] = [
   { label: "Overview", href: "/parent/dashboard", icon: LayoutDashboard },
   { label: "Progress", href: "/parent/progress", icon: LineChart },
+  { label: "Learning", href: "/parent/learning", icon: BookOpen },
   { label: "Payments", href: "/parent/payments", icon: Wallet },
   { label: "Queries", href: "/parent/queries", icon: LifeBuoy },
 ];

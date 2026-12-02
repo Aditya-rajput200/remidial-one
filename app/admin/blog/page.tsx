@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useApi } from "@/lib/client/apiCache";
-import { Newspaper, Plus, Trash2 } from "lucide-react";
+import { BadgeCheck, Newspaper, Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
-import { Badge } from "@/components/ui/Badge";
+import { PostStatusBadge } from "@/components/writer/PostStatusBadge";
+import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonTable } from "@/components/dashboard/DashboardSkeletons";
@@ -14,14 +15,27 @@ type PostRow = {
   id: string;
   slug: string;
   title: string;
-  status: "DRAFT" | "PUBLISHED";
+  status: "DRAFT" | "PUBLISHED" | "IN_REVIEW" | "CHANGES_REQUESTED";
   category: string | null;
   updatedAt: string;
-  author: { name: string };
+  submittedAt: string | null;
+  author: { name: string; writerProfile: { displayName: string; slug: string } | null };
 };
 
+const FILTERS = [
+  { key: "", label: "All posts" },
+  { key: "IN_REVIEW", label: "Review queue" },
+  { key: "CHANGES_REQUESTED", label: "Sent back" },
+  { key: "DRAFT", label: "Drafts" },
+  { key: "PUBLISHED", label: "Published" },
+] as const;
+
 export default function AdminBlogPage() {
-  const { data, mutate } = useApi<{ posts?: PostRow[] }>("/api/admin/blog");
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]["key"]>("");
+  const { data, mutate } = useApi<{ posts?: PostRow[] }>(
+    filter ? `/api/admin/blog?status=${filter}` : "/api/admin/blog",
+    { keepPreviousData: true },
+  );
   const posts = data ? (data.posts ?? []) : null;
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
@@ -49,12 +63,34 @@ export default function AdminBlogPage() {
         title="Blog"
         description="Write and publish posts to the public Remedial One blog."
         action={
-          <Button href="/admin/blog/new" variant="primary-lime" className="gap-1.5">
-            <Plus className="h-4 w-4" aria-hidden />
-            New Post
-          </Button>
+          <div className="flex gap-2">
+            <Button href="/admin/blog/writers" variant="secondary-outline" className="gap-1.5">
+              <BadgeCheck className="h-4 w-4" aria-hidden />
+              Writers
+            </Button>
+            <Button href="/admin/blog/new" variant="primary-lime" className="gap-1.5">
+              <Plus className="h-4 w-4" aria-hidden />
+              New Post
+            </Button>
+          </div>
         }
       />
+
+      <div className="flex flex-wrap gap-2">
+        {FILTERS.map((f) => (
+          <button
+            key={f.key}
+            type="button"
+            onClick={() => setFilter(f.key)}
+            className={cn(
+              "rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors",
+              filter === f.key ? "bg-ink text-white" : "bg-white text-ink/70 hover:text-ink",
+            )}
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
 
       {posts === null ? (
         <SkeletonTable rows={5} cols={4} />
@@ -78,14 +114,23 @@ export default function AdminBlogPage() {
                     {post.category ? <div className="text-xs text-muted">{post.category}</div> : null}
                   </td>
                   <td className="px-4 py-3">
-                    <Badge tone={post.status === "PUBLISHED" ? "lime" : "outline"}>{post.status}</Badge>
+                    <PostStatusBadge status={post.status} />
                   </td>
-                  <td className="px-4 py-3 text-muted">{post.author.name}</td>
+                  <td className="px-4 py-3 text-muted">
+                    {post.author.writerProfile ? (
+                      <span className="flex flex-col">
+                        <span className="text-ink">{post.author.writerProfile.displayName}</span>
+                        <span className="text-xs text-muted-2">Guest writer</span>
+                      </span>
+                    ) : (
+                      post.author.name
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-muted">{new Date(post.updatedAt).toLocaleDateString()}</td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-2">
                       <Button href={`/admin/blog/${post.id}/edit`} size="sm" variant="secondary-outline">
-                        Edit
+                        {post.status === "IN_REVIEW" ? "Review" : "Edit"}
                       </Button>
                       <button
                         type="button"

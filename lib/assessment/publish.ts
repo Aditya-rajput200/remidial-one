@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { AttemptStateError } from "@/lib/assessment/errors";
 import { updateLearningProfile } from "@/lib/assessment/analytics/profile";
 import { generateAssessmentInsight } from "@/lib/assessment/ai/insight";
+import { scheduleLearningUpdate } from "@/lib/learning/afterPublish";
 
 /**
  * Publishes one result: flips the visibility gate the student's result
@@ -11,7 +12,7 @@ import { generateAssessmentInsight } from "@/lib/assessment/ai/insight";
  * publishing on AI availability — a teacher must be able to publish
  * results even when the AI provider is unset or down).
  */
-export async function publishResult(resultId: string, publisherId: string) {
+export async function publishResult(resultId: string, publisherId: string, options: { generateInsight?: boolean } = {}) {
   const result = await prisma.assessmentResult.findUniqueOrThrow({
     where: { id: resultId },
     include: {
@@ -39,5 +40,8 @@ export async function publishResult(resultId: string, publisherId: string) {
     cognitiveAccuracies: result.cognitiveMetrics.map((m) => ({ level: m.level, accuracyPercent: Number(m.accuracyPercent) })),
   });
 
-  await generateAssessmentInsight(resultId).catch(() => undefined);
+  // Phase 4+: evidence → mastery → XP/badges, after the response.
+  scheduleLearningUpdate(result.studentAssessmentId);
+
+  if (options.generateInsight !== false) await generateAssessmentInsight(resultId).catch(() => undefined);
 }

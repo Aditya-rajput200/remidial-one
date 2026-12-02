@@ -3,6 +3,32 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
+/**
+ * URL for the Prisma CLI only (migrate deploy/status, db execute, studio).
+ * The app's runtime client keeps using the pooled DATABASE_URL via the pg
+ * adapter (lib/db/prisma.ts) — that's correct for serverless traffic.
+ *
+ * Migrations must NOT go through Neon's pgbouncer pooler: `migrate deploy`
+ * takes a session-level advisory lock (pg_advisory_lock(72707369)), and in
+ * transaction-pooling mode that lock can stay stuck on a reused server
+ * connection after the CLI exits, so every later deploy times out (happened
+ * 2026-12-02). So: use DIRECT_DATABASE_URL if set, otherwise derive the
+ * direct endpoint from DATABASE_URL by dropping Neon's "-pooler" host suffix.
+ */
+function cliDatabaseUrl(): string | undefined {
+  const explicit = process.env["DIRECT_DATABASE_URL"];
+  if (explicit) return explicit;
+  const pooled = process.env["DATABASE_URL"];
+  if (!pooled) return undefined;
+  try {
+    const url = new URL(pooled);
+    if (url.hostname.includes("-pooler.")) url.hostname = url.hostname.replace("-pooler.", ".");
+    return url.toString();
+  } catch {
+    return pooled;
+  }
+}
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
@@ -10,6 +36,6 @@ export default defineConfig({
     seed: "tsx prisma/seed.ts",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    url: cliDatabaseUrl(),
   },
 });

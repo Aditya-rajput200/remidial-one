@@ -1,16 +1,23 @@
 import Image from "next/image";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import { CalendarDays, Clock, RefreshCw, ShieldCheck } from "lucide-react";
 import { Section } from "@/components/ui/Section";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
-import { Avatar } from "@/components/ui/Avatar";
 import { JsonLd } from "@/components/ui/JsonLd";
+import { BlogPostCard } from "@/components/ui/BlogPostCard";
 import { BlogDemoForm } from "@/components/forms/BlogDemoForm";
 import { BlogDemoJumpCta } from "@/components/blog/BlogDemoJumpCta";
+import { AuthorAvatar, AuthorBox } from "@/components/blog/AuthorBox";
+import { ArticleToc } from "@/components/blog/ArticleToc";
+import { EditorialNote } from "@/components/blog/EditorialNote";
 import { prisma } from "@/lib/db/prisma";
 import { buildMetadata, articleJsonLd, faqJsonLd } from "@/lib/seo";
-import { BLOG_AUTHOR } from "@/lib/content/blogAuthor";
+import { BYLINE_AUTHOR_SELECT, bylineToPerson, resolveByline, writerProfileToByline } from "@/lib/blog/byline";
+import { addHeadingAnchors } from "@/lib/blog/headings";
+import { getRelatedPosts } from "@/lib/blog/listing";
 
 export const revalidate = 60;
 
@@ -20,11 +27,16 @@ export function generateStaticParams() {
   return [];
 }
 
+// Edits within a day of publishing are just launch polish — don't show
+// "Updated" for those.
+const MEANINGFUL_UPDATE_MS = 24 * 60 * 60 * 1000;
+
 async function getPost(slug: string) {
   return prisma.blogPost.findFirst({
     where: { slug, status: "PUBLISHED" },
     include: {
-      author: { select: { name: true, avatarUrl: true } },
+      author: { select: { id: true, ...BYLINE_AUTHOR_SELECT } },
+      reviewedBy: { select: { name: true, avatarUrl: true, writerProfile: { select: BYLINE_AUTHOR_SELECT.writerProfile.select } } },
       // Present => this post came from the AI pipeline; byline it to the
       // named editorial author instead of the approving admin User.
       aiDraft: { select: { id: true } },
@@ -41,12 +53,26 @@ export async function generateMetadata({
   const post = await getPost(slug);
   if (!post) return buildMetadata({ title: "Post not found", description: "", path: `/blog/${slug}`, noIndex: true });
 
-  return buildMetadata({
+  const byline = resolveByline(post);
+  const metadata = buildMetadata({
     title: post.seoTitle || post.title,
     description: post.seoDescription || post.excerpt,
     path: `/blog/${post.slug}`,
     ogType: "article",
   });
+  return {
+    ...metadata,
+    authors: [{ name: byline.name, ...(byline.path ? { url: byline.path } : {}) }],
+    openGraph: {
+      ...metadata.openGraph,
+      type: "article",
+      publishedTime: (post.publishedAt ?? post.createdAt).toISOString(),
+      modifiedTime: post.updatedAt.toISOString(),
+      authors: [byline.name],
+      section: post.category ?? undefined,
+      tags: post.tags,
+    },
+  };
 }
 
 export default async function BlogPostPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -57,10 +83,23 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   const wordCount = post.content.replace(/<[^>]+>/g, " ").trim().split(/\s+/).filter(Boolean).length;
   const readTimeMinutes = Math.max(1, Math.ceil(wordCount / 200));
   const publishedAt = post.publishedAt ?? post.createdAt;
+  const wasUpdated = post.updatedAt.getTime() - publishedAt.getTime() > MEANINGFUL_UPDATE_MS;
+  const fmt = (d: Date) => d.toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" });
 
-  const byline = post.aiDraft
-    ? { name: BLOG_AUTHOR.name, avatarUrl: BLOG_AUTHOR.avatarUrl, title: BLOG_AUTHOR.title, bio: BLOG_AUTHOR.bio }
-    : { name: post.author.name, avatarUrl: post.author.avatarUrl, title: null as string | null, bio: null as string | null };
+  const byline = resolveByline(post);
+  const reviewer =
+    post.reviewedBy && post.reviewedAt
+      ? post.reviewedBy.writerProfile
+        ? writerProfileToByline(post.reviewedBy.writerProfile, post.reviewedBy.avatarUrl)
+        : { name: post.reviewedBy.name, path: null as string | null }
+      : null;
+
+  const { html, toc } = addHeadingAnchors(post.content);
+
+  const [related, authorPostCount] = await Promise.all([
+    getRelatedPosts({ id: post.id, category: post.category }),
+    byline.path ? prisma.blogPost.count({ where: { authorId: post.author.id, status: "PUBLISHED" } }) : Promise.resolve(0),
+  ]);
 
   // Populated only for posts from the AI blog pipeline (see AiBlogDraft) —
   // a {question, answer}[] surfaced as FAQPage structured data.
@@ -79,11 +118,14 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           description: post.excerpt,
           path: `/blog/${post.slug}`,
           authorName: byline.name,
-          authorTitle: byline.title,
-          authorBio: byline.bio,
+          author: bylineToPerson(byline),
+          reviewer: reviewer ? { name: reviewer.name, path: reviewer.path } : null,
           publishedAt: publishedAt.toISOString(),
           updatedAt: post.updatedAt.toISOString(),
           imageUrl: post.coverImageUrl,
+          section: post.category,
+          keywords: post.tags,
+          wordCount,
         })}
       />
       {faqPairs.length > 0 ? <JsonLd data={faqJsonLd(faqPairs)} /> : null}
@@ -103,35 +145,72 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           </aside>
 
           <article className="order-1 min-w-0">
-            <div className="flex flex-col gap-5">
+            <header className="flex flex-col gap-5">
               {post.category ? <Badge tone="lime">{post.category}</Badge> : null}
               <h1 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl lg:text-[2.75rem] lg:leading-[1.1]">
                 {post.title}
               </h1>
               <p className="text-base leading-relaxed text-muted sm:text-lg">{post.excerpt}</p>
-              <div className="flex items-center gap-3 border-t border-border pt-5">
-                <Avatar src={byline.avatarUrl} alt={byline.name} size="sm" />
-                <div className="flex flex-col">
-                  <span className="text-sm font-medium text-ink">
-                    {byline.name}
-                    {byline.title ? <span className="font-normal text-muted-2"> · {byline.title}</span> : null}
+
+              <div className="flex flex-col gap-4 border-t border-border pt-5">
+                <div className="flex items-center gap-3">
+                  <AuthorAvatar byline={byline} size="sm" />
+                  <div className="flex min-w-0 flex-col">
+                    <span className="text-sm font-medium text-ink">
+                      By{" "}
+                      {byline.path ? (
+                        <Link href={byline.path} rel="author" className="underline-offset-4 hover:underline">
+                          {byline.name}
+                        </Link>
+                      ) : (
+                        byline.name
+                      )}
+                    </span>
+                    {byline.headline ? <span className="truncate text-xs text-muted-2">{byline.headline}</span> : null}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CalendarDays className="h-3.5 w-3.5" aria-hidden />
+                    Published <time dateTime={publishedAt.toISOString()}>{fmt(publishedAt)}</time>
                   </span>
-                  <span className="text-xs text-muted-2">
-                    {publishedAt.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
-                    {" · "}
+                  {wasUpdated ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                      Updated <time dateTime={post.updatedAt.toISOString()}>{fmt(post.updatedAt)}</time>
+                    </span>
+                  ) : null}
+                  <span className="inline-flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5" aria-hidden />
                     {readTimeMinutes} min read
                   </span>
+                  {reviewer ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-lime-soft px-2.5 py-1 font-medium text-ink">
+                      <ShieldCheck className="h-3.5 w-3.5 text-lime-ink" aria-hidden />
+                      Reviewed by{" "}
+                      {reviewer.path ? (
+                        <Link href={reviewer.path} className="underline-offset-4 hover:underline">
+                          {reviewer.name}
+                        </Link>
+                      ) : (
+                        reviewer.name
+                      )}
+                    </span>
+                  ) : null}
                 </div>
               </div>
-            </div>
+            </header>
 
             {post.coverImageUrl ? (
               <div className="relative mt-8 aspect-[16/9] w-full overflow-hidden rounded-3xl bg-surface">
-                <Image src={post.coverImageUrl} alt="" fill className="object-cover" priority />
+                <Image src={post.coverImageUrl} alt={post.title} fill className="object-cover" priority />
               </div>
             ) : null}
 
-            <div className="prose-blog mt-8 max-w-none" dangerouslySetInnerHTML={{ __html: post.content }} />
+            <ArticleToc items={toc} />
+
+            <div className="prose-blog mt-8 max-w-none" dangerouslySetInnerHTML={{ __html: html }} />
             {post.tags.length > 0 ? (
               <div className="mt-10 flex flex-wrap gap-2 border-t border-border pt-6">
                 {post.tags.map((tag) => (
@@ -141,8 +220,31 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                 ))}
               </div>
             ) : null}
+
+            <EditorialNote
+              authorName={byline.name}
+              authorKind={byline.kind}
+              reviewerName={reviewer?.name ?? null}
+              reviewedAt={post.reviewedAt}
+              updatedAt={wasUpdated ? post.updatedAt : null}
+            />
+
+            <AuthorBox byline={byline} postCount={authorPostCount} />
           </article>
         </div>
+
+        {related.length > 0 ? (
+          <section aria-labelledby="related-posts" className="mt-16 border-t border-border pt-12">
+            <h2 id="related-posts" className="text-2xl font-semibold tracking-tight text-ink">
+              Keep reading
+            </h2>
+            <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {related.map((p) => (
+                <BlogPostCard key={p.slug} post={p} />
+              ))}
+            </div>
+          </section>
+        ) : null}
       </Section>
       <BlogDemoJumpCta />
     </>

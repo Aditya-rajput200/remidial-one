@@ -39,7 +39,7 @@ async function AdminGate({ children }: { children: ReactNode }) {
   // specific page or action within /admin is still bounded by the
   // fine-grained permission check each API route performs individually; this
   // gate only keeps ordinary end users out.
-  if (["STUDENT", "MENTOR", "PARENT"].includes(user.role)) redirect("/");
+  if (["STUDENT", "MENTOR", "PARENT", "WRITER"].includes(user.role)) redirect("/");
 
   // Seeding the session here saves the top bar (and BlogEditor's role check)
   // a client-side /api/auth/me round trip. Same mapping /api/auth/me's

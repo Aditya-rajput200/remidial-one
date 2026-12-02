@@ -1,13 +1,21 @@
 import "server-only";
+import { effectiveQuestion } from "@/lib/assessment/questionView";
+import { rubricSchema } from "@/lib/validation/question";
+import { gateAiEvaluation } from "@/lib/assessment/ai/rubricGate";
 import { prisma } from "@/lib/db/prisma";
 import { getAIProvider } from "@/lib/ai/provider";
 import type { Prisma } from "@/lib/generated/prisma/client";
 
 const SYSTEM_PROMPT = `You are assisting a teacher grading a subjective exam answer. You NEVER finalize a grade — you only
 suggest one, which the teacher can accept, edit, or reject. Given the question, the maximum marks, an optional expected
-answer/rubric, and the student's answer, respond with ONLY a JSON object:
-{ "suggestedMarks": <number, 0..maxMarks>, "keyPointsFound": ["..."], "missingConcepts": ["..."], "incorrectConcepts": ["..."], "suggestedFeedback": "..." }
-Be specific and grounded only in what the student actually wrote — never invent content they didn't write.`;
+answer and marking criteria (each with an id and maximum), and the student's answer, respond with ONLY a JSON object:
+{ "suggestedMarks": <number, 0..maxMarks — must equal the sum of criteria marks when criteria are given>,
+  "criteria": [{ "id": "<criterion id>", "marks": <0..that criterion's max>, "evidence": "<short quote or reason from the answer>" }],
+  "confidence": <0..1, how sure you are of these marks>,
+  "readability": "CLEAR" | "PARTIAL" | "UNREADABLE",
+  "keyPointsFound": ["..."], "missingConcepts": ["..."], "incorrectConcepts": ["..."], "suggestedFeedback": "..." }
+Use "UNREADABLE" (and no marks) if you cannot read the answer. Be specific and grounded only in what the student actually
+wrote — never invent content they didn't write. Lower your confidence whenever the answer is ambiguous.`;
 
 export type SuggestEvaluationResult =
   | { ok: true }
@@ -18,14 +26,17 @@ export async function suggestEvaluation(evaluationId: string): Promise<SuggestEv
     where: { id: evaluationId },
     include: {
       questionAttempt: {
-        include: { question: true, moduleQuestion: true, answer: { include: { attachments: true } } },
+        include: { question: true, questionVersion: true, moduleQuestion: true, answer: { include: { attachments: true } } },
       },
     },
   });
   if (!evaluation) return { ok: false, reason: "not_applicable" };
 
-  const { question, moduleQuestion, answer } = evaluation.questionAttempt;
+  const { moduleQuestion, answer } = evaluation.questionAttempt;
+  // Judge against the version the student actually saw (Phase 3b).
+  const question = effectiveQuestion(evaluation.questionAttempt.question, evaluation.questionAttempt.questionVersion);
   const content = question.content as { expectedAnswer?: string; rubric?: string; instructions?: string };
+  const structuredRubric = rubricSchema.safeParse(question.rubric);
   const maxMarks = Number(moduleQuestion.marks);
 
   const provider = await getAIProvider();
@@ -34,6 +45,11 @@ export async function suggestEvaluation(evaluationId: string): Promise<SuggestEv
     `Maximum marks: ${maxMarks}`,
     content.expectedAnswer ? `Expected answer: ${content.expectedAnswer}` : null,
     content.rubric ? `Rubric: ${content.rubric}` : null,
+    structuredRubric.success
+      ? `Marking criteria:\n${structuredRubric.data.criteria
+          .map((c) => `- id "${c.id}": ${c.description} (max ${c.maxMarks})${c.keyPoints.length ? `: ${c.keyPoints.join("; ")}` : ""}`)
+          .join("\n")}`
+      : null,
   ]
     .filter(Boolean)
     .join("\n");
@@ -54,6 +70,9 @@ export async function suggestEvaluation(evaluationId: string): Promise<SuggestEv
 
   let parsed: {
     suggestedMarks?: number;
+    criteria?: unknown;
+    confidence?: unknown;
+    readability?: unknown;
     keyPointsFound?: string[];
     missingConcepts?: string[];
     incorrectConcepts?: string[];
@@ -65,8 +84,14 @@ export async function suggestEvaluation(evaluationId: string): Promise<SuggestEv
     return { ok: false, reason: "request_failed" };
   }
 
-  const suggestedMarks =
-    typeof parsed.suggestedMarks === "number" ? Math.max(0, Math.min(maxMarks, parsed.suggestedMarks)) : null;
+  // Server-side gate: rubric-consistent, clamped, confidence-checked. Never final.
+  const gate = gateAiEvaluation(parsed, question.rubric, maxMarks);
+  const suggestedMarks = gate.suggestedMarks;
+  const gateFields = {
+    criteria: gate.criteria === null ? undefined : (gate.criteria as unknown as Prisma.InputJsonValue),
+    confidence: gate.confidence,
+    readability: gate.readability,
+  };
 
   await prisma.aIEvaluation.upsert({
     where: { evaluationId },
@@ -78,6 +103,7 @@ export async function suggestEvaluation(evaluationId: string): Promise<SuggestEv
       suggestedFeedback: parsed.suggestedFeedback ?? null,
       model: provider.visionModelName && attachment ? provider.visionModelName : provider.modelName,
       rawResponse: parsed as Prisma.InputJsonValue,
+      ...gateFields,
     },
     create: {
       evaluationId,
@@ -88,12 +114,18 @@ export async function suggestEvaluation(evaluationId: string): Promise<SuggestEv
       suggestedFeedback: parsed.suggestedFeedback ?? null,
       model: attachment ? provider.visionModelName : provider.modelName,
       rawResponse: parsed as Prisma.InputJsonValue,
+      ...gateFields,
     },
   });
 
-  if (evaluation.status === "PENDING") {
-    await prisma.evaluation.update({ where: { id: evaluationId }, data: { status: "AI_SUGGESTED" } });
-  }
+  // Queue reason drives the educator's sort order; re-evaluations keep theirs.
+  await prisma.evaluation.update({
+    where: { id: evaluationId },
+    data: {
+      ...(evaluation.status === "PENDING" ? { status: "AI_SUGGESTED" as const } : {}),
+      ...(evaluation.queueReason === "REEVALUATION" ? {} : { queueReason: gate.queueReason }),
+    },
+  });
 
   return { ok: true };
 }

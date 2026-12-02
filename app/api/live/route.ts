@@ -129,6 +129,11 @@ async function ownScopes(user: { id: string; role: string }): Promise<Record<str
       out.messages = token(threads);
       out.demos = token(demos);
     }
+  } else if (user.role === "WRITER") {
+    // The /write studio refreshes when an editor publishes or sends a draft back.
+    out.writerPosts = token(
+      await prisma.blogPost.aggregate({ where: { authorId: user.id }, _count: true, _max: { updatedAt: true } }),
+    );
   }
   return out;
 }
@@ -142,7 +147,7 @@ export async function GET() {
       prisma.notification.count({ where: { userId: user.id, readAt: null } }),
     ]).then(([agg, unread]) => `${token(agg)}:${unread}`);
 
-    const isStaff = !["STUDENT", "PARENT", "MENTOR"].includes(user.role);
+    const isStaff = !["STUDENT", "PARENT", "MENTOR", "WRITER"].includes(user.role);
     const staffP = isStaff
       ? getEffectivePermissions(user.id, user.role).then(async (perms) => {
           const visible = STAFF_SCOPES.filter((s) => s.permissions.some((p) => perms.has(p)));

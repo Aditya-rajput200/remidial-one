@@ -15,7 +15,10 @@ export async function loadOwnedAssessment(id: string, user: Pick<User, "id" | "r
   const assessment = await prisma.assessment.findUnique({ where: { id } });
   if (!assessment) throw new ForbiddenError("Assessment not found");
 
-  if (assessment.createdById === user.id) return { assessment, isModerator: false };
+  // A student's self-generated test (ownerStudentId) is created *by* that
+  // student but must never be manageable by them through the mentor routes
+  // (publish, assign, result visibility…). Only moderators get past here.
+  if (assessment.createdById === user.id && !assessment.ownerStudentId) return { assessment, isModerator: false };
 
   if (await userHasPermission(user, "assessments.read")) {
     return { assessment, isModerator: true };
@@ -34,13 +37,14 @@ export async function loadAccessibleAttempt(id: string, user: Pick<User, "id" | 
     where: { id },
     include: {
       student: { select: { userId: true } },
-      assessment: { select: { id: true, createdById: true } },
+      assessment: { select: { id: true, createdById: true, ownerStudentId: true } },
     },
   });
   if (!attempt) throw new ForbiddenError("Attempt not found");
 
   const isStudent = attempt.student.userId === user.id;
-  const isOwnerMentor = attempt.assessment.createdById === user.id;
+  // Not for self-generated tests: there the creator is the student, not a mentor.
+  const isOwnerMentor = attempt.assessment.createdById === user.id && !attempt.assessment.ownerStudentId;
   if (isStudent || isOwnerMentor) return { attempt, isStudent, isModerator: false };
 
   if (await userHasPermission(user, "assessments.read")) {

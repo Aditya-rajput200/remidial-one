@@ -10,8 +10,10 @@ export async function POST(
   try {
     const user = await requireRole("STUDENT");
     const { attemptId, moduleQuestionId } = await params;
-    const body = await request.json();
-    const result = await autosaveAnswer(attemptId, moduleQuestionId, body.response, user.id);
+    const body = (await request.json()) as { response?: unknown; seq?: unknown };
+    // seq: the client's monotonic save counter for this question (optional for older clients).
+    const seq = typeof body.seq === "number" && Number.isInteger(body.seq) && body.seq >= 0 && body.seq <= 2_147_483_647 ? body.seq : undefined;
+    const result = await autosaveAnswer(attemptId, moduleQuestionId, body.response, user.id, seq);
     return NextResponse.json(result);
   } catch (error) {
     return errorResponse(error);

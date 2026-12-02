@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ListChecks, Plus, FileEdit, CalendarClock, ClipboardCheck, CheckCircle2, Library } from "lucide-react";
+import { ListChecks, Plus, FileEdit, CalendarClock, ClipboardCheck, CheckCircle2, Library, Wand2, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { StatCard } from "@/components/dashboard/StatCard";
 import { Button } from "@/components/ui/Button";
@@ -61,6 +61,14 @@ export default function MentorAssessmentsPage() {
             <Button href="/mentor/assessments/question-bank" variant="secondary-outline" size="md" className="gap-2">
               <Library className="h-4 w-4" aria-hidden />
               Question Bank
+            </Button>
+            <Button href="/mentor/assessments/reevaluations" variant="ghost" size="md" className="gap-2">
+              <RotateCcw className="h-4 w-4" aria-hidden />
+              Re-checks
+            </Button>
+            <Button href="/mentor/assessments/generate" variant="secondary-outline" size="md" className="gap-2">
+              <Wand2 className="h-4 w-4" aria-hidden />
+              Generate from syllabus
             </Button>
             <Button href="/mentor/assessments/new" variant="primary-lime" size="md" className="gap-2">
               <Plus className="h-4 w-4" aria-hidden />

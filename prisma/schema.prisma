@@ -38,6 +38,10 @@ enum Role {
   // documents, evaluations, or teacher assignment — see
   // lib/auth/permissions.ts DEFAULT_ROLE_PERMISSIONS.
   COUNSELOR
+  // Guest blog writer. Created by "Continue with Google" on /write; holds no
+  // permissions — everything a writer can do is gated by an APPROVED
+  // WriterProfile (see lib/writers/auth.ts), not by RBAC keys.
+  WRITER
 }
 
 enum AccountStatus {
@@ -125,19 +129,22 @@ enum WhiteboardBackground {
 // ---------------------------------------------------------------------------
 
 model User {
-  id              String        @id @default(cuid())
-  email           String        @unique
-  passwordHash    String
-  role            Role
-  status          AccountStatus @default(PENDING_VERIFICATION)
-  emailVerifiedAt DateTime?
-  name            String
-  avatarUrl       String?
-  timezone        String        @default("UTC")
-  locale          String        @default("en")
-  country         String?
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  recommendationsAuthored Recommendation[]      @relation("RecommendationAuthor")
+  evaluationRevisions     EvaluationRevision[]  @relation("EvaluationRevisionReviewer")
+  reevaluationsResolved   ReevaluationRequest[] @relation("ReevaluationResolver")
+  id                      String                @id @default(cuid())
+  email                   String                @unique
+  passwordHash            String
+  role                    Role
+  status                  AccountStatus         @default(PENDING_VERIFICATION)
+  emailVerifiedAt         DateTime?
+  name                    String
+  avatarUrl               String?
+  timezone                String                @default("UTC")
+  locale                  String                @default("en")
+  country                 String?
+  createdAt               DateTime              @default(now())
+  updatedAt               DateTime              @updatedAt
 
   studentProfile StudentProfile?
   mentorProfile  MentorProfile?
@@ -159,17 +166,24 @@ model User {
   notesUploaded            Note[]                  @relation("NoteUploader")
   classNotesGenerated      ClassNote[]             @relation("ClassNoteGenerator")
 
-  chaptersCreated      Chapter[]
-  topicsCreated        Topic[]
-  syllabiCreated       Syllabus[]        @relation("SyllabusCreator")
-  questionsCreated     Question[]
-  assessmentsCreated   Assessment[]
-  evaluationsGiven     Evaluation[]
-  feedbackAuthored     Feedback[]
-  recommendationsMade  Recommendation[]
-  assessmentEventsMade AssessmentEvent[]
-  blogPostsAuthored    BlogPost[]
-  aiBlogDrafts         AiBlogDraft[]     @relation("AiBlogDraftAuthor")
+  chaptersCreated          Chapter[]
+  topicsCreated            Topic[]
+  syllabiCreated           Syllabus[]            @relation("SyllabusCreator")
+  questionsCreated         Question[]
+  questionVersionsAuthored QuestionVersion[]     @relation("QuestionVersionAuthor")
+  questionVersionsReviewed QuestionVersion[]     @relation("QuestionVersionReviewer")
+  questionReviewEvents     QuestionReviewEvent[] @relation("QuestionReviewActor")
+  assessmentsCreated       Assessment[]
+  evaluationsGiven         Evaluation[]
+  feedbackAuthored         Feedback[]
+  recommendationsMade      Recommendation[]      @relation("RecommendationOverrider")
+  assessmentEventsMade     AssessmentEvent[]
+  blogPostsAuthored        BlogPost[]            @relation("BlogPostAuthor")
+  blogPostsReviewed        BlogPost[]            @relation("BlogPostReviewer")
+  aiBlogDrafts             AiBlogDraft[]         @relation("AiBlogDraftAuthor")
+  writerProfile            WriterProfile?        @relation("WriterProfileUser")
+  writerProfilesReviewed   WriterProfile[]       @relation("WriterProfileReviewer")
+  oauthAccounts            OAuthAccount[]
 
   counsellingRequestActivities CounsellingRequestActivity[]
   contactMessageActivities     ContactMessageActivity[]
@@ -308,20 +322,26 @@ enum PermissionEffect {
 // ---------------------------------------------------------------------------
 
 model StudentProfile {
-  id                 String   @id @default(cuid())
+  masteryEvidence      MasteryEvidence[]
+  topicMastery         TopicMastery[]
+  reevaluationRequests ReevaluationRequest[]
+  questionBookmarks    QuestionBookmark[]
+  xpLedger             XpLedger[]
+  badges               StudentBadge[]
+  id                   String                @id @default(cuid())
   // Human-facing student ID: A01..A99, B01..Z99, AA01.. Assigned by the
   // database (sequence + next_student_code(), migration
   // 20261201210000_student_code) so every creation path gets one.
-  studentCode        String   @unique @default(dbgenerated("next_student_code()"))
-  userId             String   @unique
-  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  grade              String?
-  curriculum         String?
-  subjectsOfInterest String[] @default([])
-  learningGoals      String?
-  preferredTime      String?
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  studentCode          String                @unique @default(dbgenerated("next_student_code()"))
+  userId               String                @unique
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  grade                String?
+  curriculum           String?
+  subjectsOfInterest   String[]              @default([])
+  learningGoals        String?
+  preferredTime        String?
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
 
   // --- Onboarding (counsellor-led) -------------------------------------
   // Contact + academic context captured during onboarding. Kept here rather
@@ -348,11 +368,12 @@ model StudentProfile {
   threads      MessageThread[]
   packages     StudentPackage[]
 
-  assessmentAssignments AssessmentAssignment[]
-  studentAssessments    StudentAssessment[]
-  learningProfile       StudentLearningProfile?
-  recommendations       Recommendation[]
-  academicProfile       StudentAcademicProfile?
+  assessmentAssignments   AssessmentAssignment[]
+  studentAssessments      StudentAssessment[]
+  learningProfile         StudentLearningProfile?
+  recommendations         Recommendation[]
+  academicProfile         StudentAcademicProfile?
+  ownGeneratedAssessments Assessment[]            @relation("AssessmentOwnerStudent")
 
   convertedFromLead CounsellingRequest? @relation("LeadConvertedStudent")
   queries           StudentQuery[]
@@ -1120,6 +1141,11 @@ model Homework {
 enum BlogStatus {
   DRAFT
   PUBLISHED
+  // Writer-studio review loop (/write): a guest writer submits a draft
+  // (IN_REVIEW); an editor with cms.publish either publishes it or sends it
+  // back with BlogPost.reviewNote (CHANGES_REQUESTED).
+  IN_REVIEW
+  CHANGES_REQUESTED
 }
 
 // A marketing blog post, authored via the admin CMS editor. Gated by the
@@ -1144,14 +1170,92 @@ model BlogPost {
   // the manual CMS editor leaves it null.
   faqSchema      Json?
   authorId       String
-  author         User         @relation(fields: [authorId], references: [id])
+  author         User         @relation("BlogPostAuthor", fields: [authorId], references: [id])
   aiDraft        AiBlogDraft?
+  // Editorial review (E-E-A-T "reviewed by"): set when an editor publishes a
+  // post someone else wrote. Shown on the public post page.
+  reviewedById   String?
+  reviewedBy     User?        @relation("BlogPostReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt     DateTime?
+  // Editor -> writer feedback when a submission is sent back (CHANGES_REQUESTED).
+  reviewNote     String?
+  submittedAt    DateTime?
   publishedAt    DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
   @@index([status, publishedAt])
   @@index([authorId])
+}
+
+// ---------------------------------------------------------------------------
+// Blog writer studio (/write). Anyone can "Continue with Google" and apply;
+// an editor with cms.publish approves the application in
+// /admin/blog/writers. The profile doubles as the public author bio
+// (/blog/authors/[slug] + the author box and Person JSON-LD on every post),
+// so its fields are the E-E-A-T signals: real name, credentials, years of
+// experience, expertise, and verifiable profile links (sameAs).
+// ---------------------------------------------------------------------------
+
+enum WriterStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+model WriterProfile {
+  id              String       @id @default(cuid())
+  userId          String       @unique
+  user            User         @relation("WriterProfileUser", fields: [userId], references: [id], onDelete: Cascade)
+  status          WriterStatus @default(PENDING)
+  // Public author page URL (/blog/authors/<slug>). Frozen once approved so
+  // author links don't break.
+  slug            String       @unique
+  displayName     String
+  headline        String // one line under the name, e.g. "Maths teacher, 9 yrs CBSE Class 9-12"
+  bio             String // the "intro" paragraph(s)
+  avatarUrl       String?
+  jobTitle        String?
+  organization    String? // current school / employer (Person.worksFor)
+  location        String?
+  yearsExperience Int?
+  expertise       String[]     @default([]) // topics -> Person.knowsAbout
+  credentials     String[]     @default([]) // "M.Sc. Mathematics, University of Delhi (2014)"
+  websiteUrl      String?
+  linkedinUrl     String?
+  twitterUrl      String?
+  youtubeUrl      String?
+  instagramUrl    String?
+  // Application-only fields (never shown publicly).
+  motivation      String?
+  sampleWorkUrl   String?
+  // Trusted writers publish without editor review.
+  trusted         Boolean      @default(false)
+  reviewNote      String? // rejection / suspension reason shown to the writer
+  reviewedById    String?
+  reviewedBy      User?        @relation("WriterProfileReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt      DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([status, createdAt])
+}
+
+// External sign-in identities (currently only Google, for the writer studio).
+// Keyed by the provider's stable subject id, not the email, so an email
+// change on the Google side doesn't orphan the account.
+model OAuthAccount {
+  id                String   @id @default(cuid())
+  provider          String
+  providerAccountId String
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email             String?
+  createdAt         DateTime @default(now())
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
 }
 
 // ---------------------------------------------------------------------------
@@ -1438,6 +1542,9 @@ enum QuestionType {
   IMAGE_ANSWER
   NUMERICAL
   EQUATION
+  // Arrange items in the correct order (Phase 3b). Scored deterministically;
+  // partial credit only when the version's markingScheme allows it.
+  SEQUENCE
 }
 
 enum QuestionDifficulty {
@@ -1484,10 +1591,21 @@ enum QuestionPurpose {
   MASTERY
 }
 
+// Question.status is the author's readiness flag ("ready to use in my own
+// tests" = APPROVED, retired = ARCHIVED). Independent peer review lives on
+// QuestionVersion.reviewStatus (Phase 3b): only reviewer-APPROVED versions
+// may be selected into generated/self-serve assessments.
 enum QuestionStatus {
   DRAFT
   APPROVED
   ARCHIVED
+}
+
+enum QuestionReviewStatus {
+  DRAFT
+  PENDING_REVIEW
+  NEEDS_CHANGES
+  APPROVED
 }
 
 enum QuestionSource {
@@ -1506,6 +1624,28 @@ enum AssessmentStatus {
   EVALUATION
   RESULT_READY
   ARCHIVED
+}
+
+// Class 3-12 Phase 3c. MENTOR_SET = every pre-3c test (hand-built in the
+// builder). The others are produced by lib/assessment/generate from a
+// blueprint; see docs/class-3-12-assessment-ecosystem.md B6.
+enum AssessmentKind {
+  MENTOR_SET
+  DIAGNOSTIC
+  PRACTICE
+  REMEDIAL
+  REVISION
+  CHAPTER
+  FULL_SYLLABUS
+  EXAM_READINESS
+  CUSTOM
+}
+
+// FORMAL: keys hidden until the result. PRACTICE: each item can be
+// "committed" (locked) and its answer revealed immediately.
+enum AssessmentMode {
+  FORMAL
+  PRACTICE
 }
 
 enum ResultVisibility {
@@ -1618,18 +1758,20 @@ model Chapter {
 // topics in different boards' syllabi with the same key are "the same
 // concept" without merging the official syllabuses.
 model Topic {
-  id            String   @id @default(cuid())
-  chapterId     String
-  chapter       Chapter  @relation(fields: [chapterId], references: [id], onDelete: Cascade)
-  parentTopicId String?
-  parentTopic   Topic?   @relation("TopicSubtopics", fields: [parentTopicId], references: [id], onDelete: Cascade)
-  conceptKey    String?
-  name          String
-  order         Int      @default(0)
-  createdById   String
-  createdBy     User     @relation(fields: [createdById], references: [id])
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  masteryEvidence MasteryEvidence[]
+  topicMastery    TopicMastery[]
+  id              String            @id @default(cuid())
+  chapterId       String
+  chapter         Chapter           @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  parentTopicId   String?
+  parentTopic     Topic?            @relation("TopicSubtopics", fields: [parentTopicId], references: [id], onDelete: Cascade)
+  conceptKey      String?
+  name            String
+  order           Int               @default(0)
+  createdById     String
+  createdBy       User              @relation(fields: [createdById], references: [id])
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
 
   subtopics Topic[] @relation("TopicSubtopics")
 
@@ -1724,7 +1866,8 @@ model Syllabus {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  chapters Chapter[]
+  chapters    Chapter[]
+  assessments Assessment[]
 
   @@unique([boardId, classLevel, subjectId, academicYearId, version])
   @@index([status])
@@ -1742,6 +1885,8 @@ model LearningObjective {
   order          Int             @default(0)
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
+
+  questionVersions QuestionVersionObjective[]
 
   @@unique([topicId, code])
   @@index([topicId, order])
@@ -1824,15 +1969,16 @@ model StudentAcademicSubject {
 // ---------------------------------------------------------------------------
 
 model Question {
-  id          String   @id @default(cuid())
+  bookmarks   QuestionBookmark[]
+  id          String             @id @default(cuid())
   createdById String
-  createdBy   User     @relation(fields: [createdById], references: [id])
+  createdBy   User               @relation(fields: [createdById], references: [id])
   subjectId   String?
-  subject     Subject? @relation(fields: [subjectId], references: [id])
+  subject     Subject?           @relation(fields: [subjectId], references: [id])
   chapterId   String?
-  chapter     Chapter? @relation(fields: [chapterId], references: [id])
+  chapter     Chapter?           @relation(fields: [chapterId], references: [id])
   topicId     String?
-  topic       Topic?   @relation(fields: [topicId], references: [id])
+  topic       Topic?             @relation(fields: [topicId], references: [id])
   subtopic    String?
 
   type           QuestionType
@@ -1866,9 +2012,27 @@ model Question {
   isArchived Boolean @default(false)
   usageCount Int     @default(0)
 
+  // 1..5 (Basic to Advanced/HOTS), the Class 3-12 difficulty scale; the older
+  // 4-value `difficulty` enum is kept in sync for existing screens.
+  difficultyLevel Int @default(3) @db.SmallInt
+
+  // Versioning (Phase 3b). The columns above are the editable "head". Every
+  // head edit after a version is locked (submitted, reviewed, or pinned by a
+  // published test/attempt) creates a new QuestionVersion. Scoring and
+  // reports read the pinned version, never the head.
+  currentVersionId  String?          @unique
+  currentVersion    QuestionVersion? @relation("QuestionCurrentVersion", fields: [currentVersionId], references: [id], onDelete: SetNull)
+  // Latest version a reviewer (not the author) approved: the only one
+  // selectable into generated assessments. Null = never independently reviewed.
+  reviewedVersionId String?          @unique
+  reviewedVersion   QuestionVersion? @relation("QuestionReviewedVersion", fields: [reviewedVersionId], references: [id], onDelete: SetNull)
+  // Reworded/parametric siblings; the selector treats the group as one item.
+  variantGroupId    String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  versions         QuestionVersion[]          @relation("QuestionVersions")
   moduleQuestions  AssessmentModuleQuestion[]
   questionAttempts StudentQuestionAttempt[]
   metric           QuestionMetric?
@@ -1881,6 +2045,94 @@ model Question {
   @@index([difficulty])
   @@index([cognitiveLevel])
   @@index([status])
+  @@index([difficultyLevel])
+  @@index([variantGroupId])
+}
+
+// Immutable snapshot of everything scoring or display depends on. A version
+// may only be edited in place while it is DRAFT/NEEDS_CHANGES *and* not
+// pinned by any AssessmentModuleQuestion/StudentQuestionAttempt. Enforced in
+// lib/questionbank/versioning.ts, the only writer.
+model QuestionVersion {
+  // Phase 5: case-/passage-based questions carry the shared stimulus with the version.
+  passageTitle String?
+  passage      String?
+  id           String               @id @default(cuid())
+  questionId   String
+  question     Question             @relation("QuestionVersions", fields: [questionId], references: [id], onDelete: Cascade)
+  versionNo    Int
+  reviewStatus QuestionReviewStatus @default(DRAFT)
+
+  type                 QuestionType
+  text                 String
+  content              Json
+  media                Json?
+  hint                 String?
+  explanation          String?
+  workedSolution       String?
+  // { criteria: [{ id, description, maxMarks, keyPoints[] }] } for subjective types.
+  rubric               Json?
+  // { partial: "NONE" | "PROPORTIONAL" }; see lib/assessment/scoring.ts.
+  markingScheme        Json?
+  difficulty           QuestionDifficulty
+  difficultyLevel      Int                @db.SmallInt
+  cognitiveLevel       CognitiveLevel
+  skills               QuestionSkill[]    @default([])
+  estimatedTimeSeconds Int
+  defaultMarks         Decimal            @db.Decimal(6, 2)
+  defaultNegativeMarks Decimal            @db.Decimal(6, 2)
+  source               QuestionSource
+  // e.g. { exam: "CBSE", year: 2024, paper: "Set 1", qNo: "12" } for PYQs.
+  sourceRef            Json?
+  isPYQ                Boolean            @default(false)
+  // sha256 of type + normalized text + sorted option texts (lib/questionbank/hash.ts).
+  contentHash          String?
+
+  createdById  String
+  createdBy    User      @relation("QuestionVersionAuthor", fields: [createdById], references: [id])
+  createdAt    DateTime  @default(now())
+  submittedAt  DateTime?
+  reviewedById String?
+  reviewedBy   User?     @relation("QuestionVersionReviewer", fields: [reviewedById], references: [id])
+  reviewedAt   DateTime?
+  reviewNote   String?
+
+  currentOf  Question? @relation("QuestionCurrentVersion")
+  reviewedOf Question? @relation("QuestionReviewedVersion")
+
+  objectives       QuestionVersionObjective[]
+  reviewEvents     QuestionReviewEvent[]
+  moduleQuestions  AssessmentModuleQuestion[]
+  questionAttempts StudentQuestionAttempt[]
+
+  @@unique([questionId, versionNo])
+  @@index([reviewStatus, createdAt])
+  @@index([contentHash])
+}
+
+model QuestionVersionObjective {
+  questionVersionId String
+  questionVersion   QuestionVersion   @relation(fields: [questionVersionId], references: [id], onDelete: Cascade)
+  objectiveId       String
+  objective         LearningObjective @relation(fields: [objectiveId], references: [id], onDelete: Restrict)
+
+  @@id([questionVersionId, objectiveId])
+  @@index([objectiveId])
+}
+
+// Append-only review trail (submit / approve / request changes).
+model QuestionReviewEvent {
+  id                String               @id @default(cuid())
+  questionVersionId String
+  questionVersion   QuestionVersion      @relation(fields: [questionVersionId], references: [id], onDelete: Cascade)
+  actorId           String
+  actor             User                 @relation("QuestionReviewActor", fields: [actorId], references: [id])
+  fromStatus        QuestionReviewStatus
+  toStatus          QuestionReviewStatus
+  note              String?
+  createdAt         DateTime             @default(now())
+
+  @@index([questionVersionId, createdAt])
 }
 
 // ---------------------------------------------------------------------------
@@ -1931,6 +2183,18 @@ model Assessment {
 
   resultsPublishedAt DateTime?
 
+  // Phase 3c. A student's self-generated test has ownerStudentId set (and
+  // createdById = that student's user). Such tests are never editable through
+  // the mentor routes; see lib/assessment/access.ts.
+  kind           AssessmentKind  @default(MENTOR_SET)
+  mode           AssessmentMode  @default(FORMAL)
+  ownerStudentId String?
+  ownerStudent   StudentProfile? @relation("AssessmentOwnerStudent", fields: [ownerStudentId], references: [id], onDelete: Cascade)
+  syllabusId     String?
+  syllabus       Syllabus?       @relation(fields: [syllabusId], references: [id], onDelete: SetNull)
+  // The validated blueprint the generator ran (kind, scope, count, mix, seed).
+  blueprint      Json?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1943,6 +2207,8 @@ model Assessment {
   @@index([createdById])
   @@index([status])
   @@index([subjectId])
+  @@index([ownerStudentId, createdAt])
+  @@index([kind])
 }
 
 model AssessmentAssignment {
@@ -1976,20 +2242,29 @@ model AssessmentModule {
 }
 
 model AssessmentModuleQuestion {
-  id            String           @id @default(cuid())
-  moduleId      String
-  module        AssessmentModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
-  questionId    String
-  question      Question         @relation(fields: [questionId], references: [id])
-  order         Int              @default(0)
-  marks         Decimal          @db.Decimal(6, 2)
-  negativeMarks Decimal          @default(0) @db.Decimal(6, 2)
+  id                String           @id @default(cuid())
+  moduleId          String
+  module            AssessmentModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  questionId        String
+  question          Question         @relation(fields: [questionId], references: [id])
+  // Pinned when the test goes LIVE (null while DRAFT/REVIEW = follow the
+  // question's current version). Attempts copy it at start.
+  questionVersionId String?
+  questionVersion   QuestionVersion? @relation(fields: [questionVersionId], references: [id], onDelete: Restrict)
+  order             Int              @default(0)
+  marks             Decimal          @db.Decimal(6, 2)
+  negativeMarks     Decimal          @default(0) @db.Decimal(6, 2)
+  // Why the generator picked this question (Phase 3c): a ReasonCode from
+  // lib/assessment/generate/selector.ts plus a human sentence for reports.
+  reasonCode        String?
+  reasonDetail      String?
 
   questionAttempts StudentQuestionAttempt[]
 
   @@unique([moduleId, questionId])
   @@index([moduleId, order])
   @@index([questionId])
+  @@index([questionVersionId])
 }
 
 // ---------------------------------------------------------------------------
@@ -2048,16 +2323,22 @@ model StudentModuleAttempt {
 }
 
 model StudentQuestionAttempt {
-  id                  String                   @id @default(cuid())
-  studentAssessmentId String
-  studentAssessment   StudentAssessment        @relation(fields: [studentAssessmentId], references: [id], onDelete: Cascade)
-  moduleQuestionId    String
-  moduleQuestion      AssessmentModuleQuestion @relation(fields: [moduleQuestionId], references: [id], onDelete: Cascade)
+  masteryEvidence      MasteryEvidence?
+  reevaluationRequests ReevaluationRequest[]
+  id                   String                   @id @default(cuid())
+  studentAssessmentId  String
+  studentAssessment    StudentAssessment        @relation(fields: [studentAssessmentId], references: [id], onDelete: Cascade)
+  moduleQuestionId     String
+  moduleQuestion       AssessmentModuleQuestion @relation(fields: [moduleQuestionId], references: [id], onDelete: Cascade)
   // Denormalized from moduleQuestion.questionId so analytics can join
   // straight to Question (chapter/topic/skill/cognitive) without a detour
   // through AssessmentModuleQuestion on every aggregation query.
-  questionId          String
-  question            Question                 @relation(fields: [questionId], references: [id])
+  questionId           String
+  question             Question                 @relation(fields: [questionId], references: [id])
+  // The exact version this student saw and is scored against (Phase 3b).
+  // Null only for attempts that predate versioning and weren't backfilled.
+  questionVersionId    String?
+  questionVersion      QuestionVersion?         @relation(fields: [questionVersionId], references: [id], onDelete: Restrict)
 
   state            QuestionAttemptState @default(NOT_VISITED)
   visitCount       Int                  @default(0)
@@ -2067,7 +2348,10 @@ model StudentQuestionAttempt {
   changeCount      Int                  @default(0)
 
   isCorrect     Boolean?
-  marksObtained Decimal? @db.Decimal(6, 2)
+  marksObtained Decimal?  @db.Decimal(6, 2)
+  // PRACTICE mode: the moment the student checked this answer. Committed items
+  // are locked (no further autosave) and their key may be revealed.
+  committedAt   DateTime?
 
   answer     StudentAnswer?
   evaluation Evaluation?
@@ -2075,6 +2359,7 @@ model StudentQuestionAttempt {
   @@unique([studentAssessmentId, moduleQuestionId])
   @@index([studentAssessmentId])
   @@index([questionId])
+  @@index([questionVersionId])
 }
 
 model StudentAnswer {
@@ -2085,6 +2370,10 @@ model StudentAnswer {
   // numeric value, match-the-following pairs, etc. — see
   // lib/validation/question.ts for the per-type response contract.
   response          Json
+  // Client-side monotonic save counter per question (Phase 3c): a save with a
+  // seq lower than or equal to the stored one is stale (an out-of-order retry)
+  // and is ignored.
+  seq               Int                    @default(0)
   autosavedAt       DateTime               @default(now())
   createdAt         DateTime               @default(now())
   updatedAt         DateTime               @updatedAt
@@ -2115,6 +2404,11 @@ model AnswerAttachment {
 // ---------------------------------------------------------------------------
 
 model Evaluation {
+  // Phase 5: why this item is in the educator queue (see EvaluationQueueReason).
+  queueReason       EvaluationQueueReason?
+  // Per-criterion marks the educator finalized: [{ id, marks }].
+  rubricScores      Json?
+  revisions         EvaluationRevision[]
   id                String                 @id @default(cuid())
   questionAttemptId String                 @unique
   questionAttempt   StudentQuestionAttempt @relation(fields: [questionAttemptId], references: [id], onDelete: Cascade)
@@ -2133,6 +2427,10 @@ model Evaluation {
 }
 
 model AIEvaluation {
+  // Phase 5 rubric output: [{ id, marks, evidence }], model confidence 0..1, readability of a handwritten upload.
+  criteria          Json?
+  confidence        Decimal?   @db.Decimal(4, 3)
+  readability       String?
   id                String     @id @default(cuid())
   evaluationId      String     @unique
   evaluation        Evaluation @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
@@ -2340,6 +2638,9 @@ model Feedback {
 }
 
 model Recommendation {
+  // Phase 7: the mentor/staff member who wrote a TEACHER recommendation.
+  authorId       String?
+  author         User?                @relation("RecommendationAuthor", fields: [authorId], references: [id], onDelete: SetNull)
   id             String               @id @default(cuid())
   studentId      String
   student        StudentProfile       @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -2348,7 +2649,7 @@ model Recommendation {
   content        String
   source         RecommendationSource @default(AI)
   overriddenById String?
-  overriddenBy   User?                @relation(fields: [overriddenById], references: [id])
+  overriddenBy   User?                @relation("RecommendationOverrider", fields: [overriddenById], references: [id])
   createdAt      DateTime             @default(now())
 
   @@index([studentId])
@@ -2861,6 +3162,9 @@ enum NotificationType {
   STUDENT_QUERY
   STUDENT_QUERY_UPDATED
   CLASS_FEEDBACK
+  // Assessment ecosystem (Class 3-12 phases 3b-5)
+  QUESTION_REVIEWED
+  REEVALUATION_UPDATE
   // Generic fallback
   GENERAL
 }
@@ -3172,22 +3476,22 @@ model AppSetting {
 // /privacy-policy, are never recorded.
 // ---------------------------------------------------------------------------
 model Visitor {
-  id                String   @id @default(cuid())
+  id               String   @id @default(cuid())
   /// SHA-256 hex of (browser configuration + a random first-party seed), computed client-side.
-  visitorHash       String   @unique
-  firstSeenAt       DateTime @default(now())
-  lastSeenAt        DateTime @default(now())
-  sessionCount      Int      @default(0)
-  deviceType        String?
-  browser           String?
-  os                String?
-  country           String?
-  region            String?
-  city              String?
+  visitorHash      String   @unique
+  firstSeenAt      DateTime @default(now())
+  lastSeenAt       DateTime @default(now())
+  sessionCount     Int      @default(0)
+  deviceType       String?
+  browser          String?
+  os               String?
+  country          String?
+  region           String?
+  city             String?
   /// First-touch channel + source label + landing path (path only, no query).
-  firstChannel      String?
-  firstSource       String?
-  firstLandingPath  String?
+  firstChannel     String?
+  firstSource      String?
+  firstLandingPath String?
 
   sessions  VisitorSession[]
   pageViews PageView[]
@@ -3261,4 +3565,144 @@ model PageView {
   @@index([path, createdAt])
   @@index([sessionId])
   @@index([visitorId, createdAt])
+}
+
+// ===========================================================================
+// Class 3-12 phases 4-7 (docs/class-3-12-assessment-ecosystem.md). One
+// migration: 20261203090000_mastery_and_learning.
+// ===========================================================================
+
+// Phase 4. One row per *trusted* scored item (objective auto-scored, or a
+// FINALIZED evaluation) on a published result. Keyed by questionAttemptId, so
+// a re-evaluation replaces the row instead of adding a second one; mastery is
+// always recomputed from these rows (lib/mastery), never incremented.
+model MasteryEvidence {
+  id                String                 @id @default(cuid())
+  studentId         String
+  student           StudentProfile         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  topicId           String
+  topic             Topic                  @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  questionAttemptId String                 @unique
+  questionAttempt   StudentQuestionAttempt @relation(fields: [questionAttemptId], references: [id], onDelete: Cascade)
+  difficultyLevel   Int                    @db.SmallInt
+  // 0..1 share of the item's marks earned (negative marks count as 0).
+  credit            Decimal                @db.Decimal(5, 4)
+  assessmentKind    AssessmentKind
+  occurredAt        DateTime
+  createdAt         DateTime               @default(now())
+  updatedAt         DateTime               @updatedAt
+
+  @@index([studentId, topicId, occurredAt])
+  @@index([topicId])
+}
+
+// Derived, rebuildable cache of lib/mastery/compute.ts over MasteryEvidence.
+model TopicMastery {
+  studentId      String
+  student        StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  topicId        String
+  topic          Topic          @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  level          Int            @default(1) @db.SmallInt
+  score          Decimal        @default(0) @db.Decimal(5, 4)
+  evidenceCount  Int            @default(0)
+  distinctDays   Int            @default(0)
+  lastEvidenceAt DateTime?
+  nextReviewAt   DateTime?
+  reachedLevelAt DateTime?
+  updatedAt      DateTime       @updatedAt
+
+  @@id([studentId, topicId])
+  @@index([studentId, nextReviewAt])
+  @@index([topicId, level])
+}
+
+// Phase 5.
+enum EvaluationQueueReason {
+  NO_RUBRIC
+  LOW_CONFIDENCE
+  UNREADABLE
+  AI_DRAFT
+  REEVALUATION
+  MANUAL
+}
+
+// Append-only: every educator mark change after the first finalize.
+model EvaluationRevision {
+  id            String     @id @default(cuid())
+  evaluationId  String
+  evaluation    Evaluation @relation(fields: [evaluationId], references: [id], onDelete: Cascade)
+  reviewerId    String
+  reviewer      User       @relation("EvaluationRevisionReviewer", fields: [reviewerId], references: [id])
+  previousMarks Decimal?   @db.Decimal(6, 2)
+  newMarks      Decimal    @db.Decimal(6, 2)
+  reason        String?
+  createdAt     DateTime   @default(now())
+
+  @@index([evaluationId, createdAt])
+}
+
+enum ReevaluationStatus {
+  OPEN
+  ACCEPTED
+  REJECTED
+  RESOLVED
+}
+
+model ReevaluationRequest {
+  id                String                 @id @default(cuid())
+  questionAttemptId String
+  questionAttempt   StudentQuestionAttempt @relation(fields: [questionAttemptId], references: [id], onDelete: Cascade)
+  studentId         String
+  student           StudentProfile         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  reason            String
+  status            ReevaluationStatus     @default(OPEN)
+  resolvedById      String?
+  resolvedBy        User?                  @relation("ReevaluationResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolution        String?
+  createdAt         DateTime               @default(now())
+  resolvedAt        DateTime?
+
+  @@index([status, createdAt])
+  @@index([questionAttemptId])
+  @@index([studentId])
+}
+
+// Phase 6.
+model QuestionBookmark {
+  studentId         String
+  student           StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  questionId        String
+  question          Question       @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  // The completed attempt it was bookmarked from: proves the student has
+  // already answered it, which is what allows showing the key on the list.
+  questionAttemptId String?
+  note              String?
+  createdAt         DateTime       @default(now())
+
+  @@id([studentId, questionId])
+  @@index([studentId, createdAt])
+}
+
+// Idempotent XP awards: sourceKey (e.g. "correct:<versionId>") is unique, so
+// replaying an award never double-counts.
+model XpLedger {
+  id        String         @id @default(cuid())
+  studentId String
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  amount    Int
+  reason    String
+  sourceKey String         @unique
+  createdAt DateTime       @default(now())
+
+  @@index([studentId, createdAt])
+}
+
+// Badge definitions live in code (lib/gamification/badges.ts).
+model StudentBadge {
+  studentId String
+  student   StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  badgeCode String
+  awardedAt DateTime       @default(now())
+
+  @@id([studentId, badgeCode])
 }

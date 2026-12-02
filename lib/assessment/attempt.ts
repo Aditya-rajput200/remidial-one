@@ -2,13 +2,16 @@ import "server-only";
 import { prisma } from "@/lib/db/prisma";
 import { ForbiddenError } from "@/lib/auth/errors";
 import { AttemptStateError } from "@/lib/assessment/errors";
-import { answerResponseSchemas, type QuestionTypeKey } from "@/lib/validation/question";
+import { answerResponseSchemas, rubricSchema, type QuestionTypeKey } from "@/lib/validation/question";
 import { scoreAnswer, isSubjectiveType } from "@/lib/assessment/scoring";
-import { toStudentQuestionDto, randomizeOptionOrder } from "@/lib/assessment/dto";
+import { toStudentQuestionDto, randomizeOptionOrder, scrambleSequenceItems } from "@/lib/assessment/dto";
+import { effectiveNegativeMarks, effectiveQuestion } from "@/lib/assessment/questionView";
 import { seededShuffle } from "@/lib/assessment/shuffle";
 import { computeResultMetrics, type EnrichedAttempt } from "@/lib/assessment/analytics/metrics";
 import { persistResultMetrics, recomputeAssessmentMetric, recomputeQuestionMetric } from "@/lib/assessment/analytics/persist";
 import { recomputeEvaluationStatus } from "@/lib/assessment/lifecycle";
+import { publishResult } from "@/lib/assessment/publish";
+import { stageForClass } from "@/lib/curriculum/stage";
 import type { SubmissionReason } from "@/lib/generated/prisma/client";
 
 /** Loads an attempt and asserts it belongs to `userId`'s StudentProfile. */
@@ -50,7 +53,7 @@ export async function startOrResumeAttempt(assessmentId: string, userId: string)
 
   const modules = await prisma.assessmentModule.findMany({
     where: { assessmentId },
-    include: { questions: true },
+    include: { questions: { include: { question: { select: { currentVersionId: true } } } } },
   });
 
   const serverExpiresAt = new Date(now.getTime() + assessment.durationMinutes * 60_000);
@@ -65,7 +68,15 @@ export async function startOrResumeAttempt(assessmentId: string, userId: string)
       serverExpiresAt,
       moduleAttempts: { create: modules.map((m) => ({ moduleId: m.id, startedAt: now })) },
       questionAttempts: {
-        create: modules.flatMap((m) => m.questions.map((mq) => ({ moduleQuestionId: mq.id, questionId: mq.questionId }))),
+        // Each attempt records the exact question version it is shown and
+        // scored against: the test's pin (set at publish), else the current one.
+        create: modules.flatMap((m) =>
+          m.questions.map((mq) => ({
+            moduleQuestionId: mq.id,
+            questionId: mq.questionId,
+            questionVersionId: mq.questionVersionId ?? mq.question.currentVersionId,
+          })),
+        ),
       },
       events: { create: { assessmentId, actorId: userId, type: "TEST_STARTED" } },
     },
@@ -92,7 +103,7 @@ export async function getTakePayload(attemptId: string, userId: string) {
           question: true,
           questionAttempts: {
             where: { studentAssessmentId: attemptId },
-            include: { answer: { include: { attachments: true } } },
+            include: { answer: { include: { attachments: true } }, questionVersion: true },
           },
         },
       },
@@ -109,18 +120,26 @@ export async function getTakePayload(attemptId: string, userId: string) {
       timeLimitMinutes: m.timeLimitMinutes,
       questions: questions.map((mq) => {
         const qa = mq.questionAttempts[0];
-        const dto = toStudentQuestionDto(mq.question);
-        const content = attempt.assessment.randomizeOptions
+        const dto = toStudentQuestionDto(effectiveQuestion(mq.question, qa?.questionVersion));
+        const optionOrdered = attempt.assessment.randomizeOptions
           ? randomizeOptionOrder(dto.content, `${attemptId}:${mq.id}`, seededShuffle)
           : dto.content;
+        const content = dto.type === "SEQUENCE" ? scrambleSequenceItems(optionOrdered, `${attemptId}:${mq.id}`, seededShuffle) : optionOrdered;
         return {
           moduleQuestionId: mq.id,
           marks: Number(mq.marks),
-          negativeMarks: Number(mq.negativeMarks),
+          negativeMarks: effectiveNegativeMarks(Number(mq.negativeMarks), attempt.assessment.negativeMarkingEnabled),
           question: { ...dto, content },
           state: qa?.state ?? "NOT_VISITED",
           response: qa?.answer?.response ?? null,
           attachments: qa?.answer?.attachments ?? [],
+          // Practice mode: a checked item stays locked and shows its feedback after a reload.
+          committed: Boolean(qa?.committedAt),
+          reveal:
+            attempt.assessment.mode === "PRACTICE" && qa?.committedAt
+              ? toPracticeReveal(effectiveQuestion(mq.question, qa.questionVersion), qa.isCorrect, qa.marksObtained === null ? null : Number(qa.marksObtained))
+              : null,
+          saveSeq: qa?.answer?.seq ?? 0,
         };
       }),
     };
@@ -141,15 +160,93 @@ export async function getTakePayload(attemptId: string, userId: string) {
       freeNavigation: attempt.assessment.freeNavigation,
       calculatorAllowed: attempt.assessment.calculatorAllowed,
       negativeMarkingEnabled: attempt.assessment.negativeMarkingEnabled,
+      mode: attempt.assessment.mode,
+      kind: attempt.assessment.kind,
+      selfGenerated: Boolean(attempt.assessment.ownerStudentId),
+      // Phase 6: the player adapts its layout to the student's class group.
+      stage: await studentStage(attempt.studentId),
     },
     modules: orderedModules,
   };
 }
 
-async function assertInProgressAndNotExpired(attemptId: string, userId: string) {
+async function studentStage(studentId: string) {
+  const profile = await prisma.studentAcademicProfile.findUnique({ where: { studentId }, select: { classLevel: true } }).catch(() => null);
+  return profile ? stageForClass(profile.classLevel) : null;
+}
+
+/**
+ * Practice-mode feedback for one committed item: the full key and the
+ * explanations. Only ever built for an item whose answer is already locked
+ * (committedAt set), so it can't be used to peek before answering.
+ */
+function toPracticeReveal(
+  question: { type: string; content: unknown; explanation: string | null; workedSolution: string | null; hint: string | null },
+  isCorrect: boolean | null,
+  marksObtained: number | null,
+) {
+  return {
+    isCorrect,
+    marksObtained,
+    correctContent: question.content,
+    explanation: question.explanation,
+    workedSolution: question.workedSolution,
+  };
+}
+
+/**
+ * PRACTICE mode: lock one answered item, score it now and return its
+ * feedback. Locked items reject further autosaves, so the reveal can't be
+ * used to change an answer. Submitting later re-scores from the same saved
+ * answers, so the final result matches what was shown here.
+ */
+export async function commitPracticeItem(attemptId: string, moduleQuestionId: string, userId: string) {
+  const attempt = await assertInProgressAndNotExpired(attemptId, userId);
+  if (attempt.assessment.mode !== "PRACTICE") throw new AttemptStateError("Answers are revealed after you submit this test.");
+
+  const qa = await prisma.studentQuestionAttempt.findUnique({
+    where: { studentAssessmentId_moduleQuestionId: { studentAssessmentId: attemptId, moduleQuestionId } },
+    include: { question: true, questionVersion: true, moduleQuestion: true, answer: true },
+  });
+  if (!qa) throw new ForbiddenError("Question not found in this attempt");
+  const shown = effectiveQuestion(qa.question, qa.questionVersion);
+  if (qa.committedAt) return toPracticeReveal(shown, qa.isCorrect, qa.marksObtained === null ? null : Number(qa.marksObtained));
+  if (!qa.answer) throw new AttemptStateError("Answer the question first.");
+  const type = shown.type as QuestionTypeKey;
+  if (isSubjectiveType(type)) throw new AttemptStateError("Written answers are checked by your teacher, not instantly.");
+
+  const scored = scoreAnswer(
+    type,
+    shown.content,
+    qa.answer.response,
+    Number(qa.moduleQuestion.marks),
+    effectiveNegativeMarks(Number(qa.moduleQuestion.negativeMarks), attempt.assessment.negativeMarkingEnabled),
+    shown.markingScheme,
+  );
+  // Conditional update: two quick taps can't commit (and score) twice.
+  const now = new Date();
+  const claimed = await prisma.studentQuestionAttempt.updateMany({
+    where: { id: qa.id, committedAt: null },
+    data: { committedAt: now, isCorrect: scored.isCorrect, marksObtained: scored.marksObtained },
+  });
+  if (claimed.count === 0) {
+    const fresh = await prisma.studentQuestionAttempt.findUniqueOrThrow({ where: { id: qa.id } });
+    return toPracticeReveal(shown, fresh.isCorrect, fresh.marksObtained === null ? null : Number(fresh.marksObtained));
+  }
+  return toPracticeReveal(shown, scored.isCorrect, scored.marksObtained);
+}
+
+/**
+ * Late-save grace: an autosave that left the browser just before the deadline
+ * can arrive a few seconds after it. Accept saves up to this long past the
+ * server deadline (never past submission). Everything else stays strict.
+ */
+export const AUTOSAVE_GRACE_MS = 15_000;
+
+async function assertInProgressAndNotExpired(attemptId: string, userId: string, graceMs = 0) {
   const attempt = await loadOwnAttemptFull(attemptId, userId);
   if (attempt.status !== "IN_PROGRESS") throw new AttemptStateError("This attempt is no longer in progress");
-  if (attempt.serverExpiresAt && new Date() > attempt.serverExpiresAt) {
+  if (attempt.serverExpiresAt && Date.now() > attempt.serverExpiresAt.getTime() + graceMs) {
     await submitAttempt(attemptId, "TIME_EXPIRED");
     throw new AttemptStateError("Time is up — this attempt has been submitted");
   }
@@ -170,24 +267,54 @@ export async function visitQuestion(attemptId: string, moduleQuestionId: string,
   });
 }
 
-export async function autosaveAnswer(attemptId: string, moduleQuestionId: string, rawResponse: unknown, userId: string) {
-  await assertInProgressAndNotExpired(attemptId, userId);
+export async function autosaveAnswer(attemptId: string, moduleQuestionId: string, rawResponse: unknown, userId: string, seq?: number) {
+  await assertInProgressAndNotExpired(attemptId, userId, AUTOSAVE_GRACE_MS);
 
   const qa = await prisma.studentQuestionAttempt.findUnique({
     where: { studentAssessmentId_moduleQuestionId: { studentAssessmentId: attemptId, moduleQuestionId } },
-    include: { question: true, answer: true, studentAssessment: { select: { assessmentId: true } } },
+    include: {
+      question: { select: { type: true } },
+      questionVersion: { select: { type: true } },
+      answer: true,
+      studentAssessment: { select: { assessmentId: true } },
+    },
   });
   if (!qa) throw new ForbiddenError("Question not found in this attempt");
+  if (qa.committedAt) throw new AttemptStateError("You've already checked this answer, so it's locked.");
 
-  const response = answerResponseSchemas[qa.question.type as QuestionTypeKey].parse(rawResponse);
+  // "Clear response": an empty payload removes the saved answer (unless a
+  // newer save already superseded this request).
+  if (rawResponse === null || (typeof rawResponse === "object" && Object.keys(rawResponse as object).length === 0)) {
+    if (qa.answer && (seq === undefined || qa.answer.seq < seq)) {
+      await prisma.studentAnswer.delete({ where: { id: qa.answer.id } });
+      await prisma.studentQuestionAttempt.update({
+        where: { id: qa.id },
+        data: { state: qa.state === "ANSWERED_MARKED" ? "MARKED_FOR_REVIEW" : "VISITED" },
+      });
+    }
+    return { ok: true, stale: false, autosavedAt: new Date(), seq: seq ?? 0, cleared: true };
+  }
+
+  const type = (qa.questionVersion?.type ?? qa.question.type) as QuestionTypeKey;
+  const response = answerResponseSchemas[type].parse(rawResponse);
   const now = new Date();
   const isFirstAnswer = !qa.answer;
 
-  await prisma.studentAnswer.upsert({
-    where: { questionAttemptId: qa.id },
-    update: { response, autosavedAt: now },
-    create: { questionAttemptId: qa.id, response, autosavedAt: now },
-  });
+  if (seq !== undefined && qa.answer) {
+    // Only a newer save may overwrite: an out-of-order retry of an older
+    // answer is acknowledged but ignored (it must not undo the newer one).
+    const updated = await prisma.studentAnswer.updateMany({
+      where: { questionAttemptId: qa.id, seq: { lt: seq } },
+      data: { response, seq, autosavedAt: now },
+    });
+    if (updated.count === 0) return { ok: true, stale: true, autosavedAt: qa.answer.autosavedAt, seq: qa.answer.seq };
+  } else {
+    await prisma.studentAnswer.upsert({
+      where: { questionAttemptId: qa.id },
+      update: { response, autosavedAt: now, ...(seq !== undefined ? { seq } : {}) },
+      create: { questionAttemptId: qa.id, response, autosavedAt: now, seq: seq ?? 0 },
+    });
+  }
 
   const nextState = qa.state === "MARKED_FOR_REVIEW" || qa.state === "ANSWERED_MARKED" ? "ANSWERED_MARKED" : "ANSWERED";
   await prisma.studentQuestionAttempt.update({
@@ -210,7 +337,7 @@ export async function autosaveAnswer(attemptId: string, moduleQuestionId: string
     },
   });
 
-  return { ok: true, autosavedAt: now };
+  return { ok: true, stale: false, autosavedAt: now, seq: seq ?? 0 };
 }
 
 export async function markForReview(attemptId: string, moduleQuestionId: string, marked: boolean, userId: string) {
@@ -236,10 +363,10 @@ export async function submitAttempt(attemptId: string, reason: SubmissionReason)
   const attempt = await prisma.studentAssessment.findUniqueOrThrow({
     where: { id: attemptId },
     include: {
-      assessment: { select: { id: true, subjectId: true } },
+      assessment: { select: { id: true, subjectId: true, negativeMarkingEnabled: true, ownerStudentId: true } },
       student: { select: { id: true, userId: true } },
       questionAttempts: {
-        include: { moduleQuestion: true, question: true, answer: true },
+        include: { moduleQuestion: true, question: true, questionVersion: true, answer: true },
       },
     },
   });
@@ -250,14 +377,26 @@ export async function submitAttempt(attemptId: string, reason: SubmissionReason)
   }
 
   const now = new Date();
+  // Claim the submission atomically: of two concurrent submits (button +
+  // timer, two tabs), exactly one proceeds; the other reports "submitted".
+  const claim = await prisma.studentAssessment.updateMany({
+    where: { id: attemptId, status: "IN_PROGRESS", submittedAt: null },
+    data: { submittedAt: now },
+  });
+  if (claim.count === 0) {
+    const existingResult = await prisma.assessmentResult.findUnique({ where: { studentAssessmentId: attemptId } });
+    return { attemptId, resultId: existingResult?.id ?? null, status: "SUBMITTED" as const };
+  }
   const updates: { id: string; isCorrect: boolean | null; marksObtained: number | null }[] = [];
   const enriched: EnrichedAttempt[] = [];
   let hasPendingSubjective = false;
 
   for (const qa of attempt.questionAttempts) {
-    const type = qa.question.type as QuestionTypeKey;
+    const shown = effectiveQuestion(qa.question, qa.questionVersion);
+    const type = shown.type as QuestionTypeKey;
     const marks = Number(qa.moduleQuestion.marks);
-    const negativeMarks = Number(qa.moduleQuestion.negativeMarks);
+    // G10: per-question negative marks only count when the test turns negative marking on.
+    const negativeMarks = effectiveNegativeMarks(Number(qa.moduleQuestion.negativeMarks), attempt.assessment.negativeMarkingEnabled);
     const hasAnswer = Boolean(qa.answer);
 
     let isCorrect: boolean | null = null;
@@ -266,7 +405,7 @@ export async function submitAttempt(attemptId: string, reason: SubmissionReason)
     if (isSubjectiveType(type)) {
       hasPendingSubjective = true;
     } else if (hasAnswer) {
-      const scored = scoreAnswer(type, qa.question.content, qa.answer!.response, marks, negativeMarks);
+      const scored = scoreAnswer(type, shown.content, qa.answer!.response, marks, negativeMarks, shown.markingScheme);
       isCorrect = scored.isCorrect;
       marksObtained = scored.marksObtained;
     }
@@ -281,20 +420,21 @@ export async function submitAttempt(attemptId: string, reason: SubmissionReason)
       type,
       chapterId: qa.question.chapterId,
       topicId: qa.question.topicId,
-      cognitiveLevel: qa.question.cognitiveLevel,
-      skills: qa.question.skills,
+      cognitiveLevel: shown.cognitiveLevel as EnrichedAttempt["cognitiveLevel"],
+      skills: shown.skills as EnrichedAttempt["skills"],
     });
   }
 
   await prisma.$transaction([
     ...updates.map((u) => prisma.studentQuestionAttempt.update({ where: { id: u.id }, data: { isCorrect: u.isCorrect, marksObtained: u.marksObtained } })),
     ...attempt.questionAttempts
-      .filter((qa) => isSubjectiveType(qa.question.type as QuestionTypeKey))
+      .filter((qa) => isSubjectiveType((qa.questionVersion?.type ?? qa.question.type) as QuestionTypeKey))
       .map((qa) =>
         prisma.evaluation.upsert({
           where: { questionAttemptId: qa.id },
           update: {},
-          create: { questionAttemptId: qa.id, status: "PENDING" },
+          // Phase 5: items whose version has no valid rubric are flagged for the educator up front.
+          create: { questionAttemptId: qa.id, status: "PENDING", queueReason: rubricSchema.safeParse(qa.questionVersion?.rubric).success ? "MANUAL" : "NO_RUBRIC" },
         }),
       ),
   ]);
@@ -351,6 +491,14 @@ export async function submitAttempt(attemptId: string, reason: SubmissionReason)
   });
 
   await recomputeEvaluationStatus(attempt.assessment.id);
+
+  // A student's own generated test has no teacher to publish it: release the
+  // result immediately when everything was auto-scored (self-serve sets are
+  // objective-only, so that's always the case). No AI insight per practice
+  // set — that's for teacher-published assessments.
+  if (attempt.assessment.ownerStudentId && !hasPendingSubjective) {
+    await publishResult(result.id, attempt.student.userId, { generateInsight: false });
+  }
 
   return { attemptId, resultId: result.id, status };
 }

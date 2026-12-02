@@ -243,6 +243,11 @@
   color: var(--color-ink);
 }
 
+/* Table-of-contents jump targets clear the sticky site header. */
+.prose-blog h2[id],
+.prose-blog h3[id] {
+  scroll-margin-top: 6rem;
+}
 .prose-blog h4 {
   margin-block: 1em 0.4em;
   font-size: 1.0625rem;

@@ -13,6 +13,8 @@ import { OverviewClasses } from "@/components/dashboard/OverviewClasses";
 import { Button } from "@/components/ui/Button";
 import { SkeletonStatCards, SkeletonSessionList } from "@/components/dashboard/DashboardSkeletons";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { AcademicSetupPrompt } from "@/components/curriculum/AcademicSetupPrompt";
+import { TodayCard } from "@/components/learning/TodayCard";
 
 export default function StudentDashboardPage() {
   const { session } = useSession();
@@ -57,6 +59,9 @@ export default function StudentDashboardPage() {
         title={`Welcome back, ${session?.name.split(" ")[0]}`}
         description="Here's where your learning stands today."
       />
+
+      <AcademicSetupPrompt />
+      <TodayCard />
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard icon={CalendarClock} value={upcoming.length} label="Upcoming classes" />

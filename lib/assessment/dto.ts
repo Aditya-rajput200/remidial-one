@@ -1,3 +1,5 @@
+import { seededShuffle } from "@/lib/assessment/shuffle";
+
 /**
  * Central place that decides what a student is allowed to see vs. a
  * teacher/admin. No API route should hand-strip answer-key fields itself —
@@ -31,6 +33,8 @@ type QuestionRecord = {
   isArchived: boolean;
   createdAt: Date;
   updatedAt: Date;
+  passageTitle?: string | null;
+  passage?: string | null;
 };
 
 /** Full record — teacher/admin only. Never send this to a student. */
@@ -50,6 +54,7 @@ const ANSWER_KEY_FIELDS = new Set([
   "correctExpression",
   "expectedAnswer",
   "rubric",
+  "correctOrder",
 ]);
 
 function stripAnswerKey(content: unknown): unknown {
@@ -71,6 +76,8 @@ export function toStudentQuestionDto(question: QuestionRecord) {
     content: stripAnswerKey(question.content),
     media: question.media,
     estimatedTimeSeconds: question.estimatedTimeSeconds,
+    passageTitle: question.passageTitle ?? null,
+    passage: question.passage ?? null,
   };
 }
 
@@ -89,6 +96,22 @@ export function randomizeOptionOrder(content: unknown, seedKey: string, shuffle:
   return clone;
 }
 
+/**
+ * SEQUENCE items are stored in the correct order, so they must ALWAYS be
+ * scrambled for a student — regardless of the test's randomizeOptions flag —
+ * and never come out in the stored (= answer) order. Deterministic per seed.
+ */
+export function scrambleSequenceItems(content: unknown, seedKey: string, shuffle: <T>(items: T[], key: string) => T[]): unknown {
+  if (typeof content !== "object" || content === null) return content;
+  const clone = { ...(content as Record<string, unknown>) };
+  const items = clone.items;
+  if (!Array.isArray(items) || items.length < 2) return clone;
+  let shuffled = shuffle(items, `${seedKey}:items`);
+  if (shuffled.every((item, i) => item === items[i])) shuffled = [...items.slice(1), items[0]];
+  clone.items = shuffled;
+  return clone;
+}
+
 /** What a student sees on a published result — answer key + explanation restored, subject to Assessment.showCorrectAnswers/showSolutions. */
 export function toResultQuestionDto(
   question: QuestionRecord,
@@ -98,9 +121,16 @@ export function toResultQuestionDto(
     id: question.id,
     type: question.type,
     text: question.text,
-    content: options.showCorrectAnswers ? question.content : stripAnswerKey(question.content),
+    // Without answers, a SEQUENCE's stored item order *is* the answer — scramble it too.
+    content: options.showCorrectAnswers
+      ? question.content
+      : question.type === "SEQUENCE"
+        ? scrambleSequenceItems(stripAnswerKey(question.content), `result:${question.id}`, seededShuffle)
+        : stripAnswerKey(question.content),
     explanation: options.showSolutions ? question.explanation : null,
     hint: question.hint,
+    passageTitle: question.passageTitle ?? null,
+    passage: question.passage ?? null,
     difficulty: question.difficulty,
     cognitiveLevel: question.cognitiveLevel,
     skills: question.skills,

@@ -10,9 +10,12 @@ const ACCEPTED_TYPES = "image/png,image/jpeg,image/webp";
 export function BlogCoverUploader({
   coverImageUrl,
   onChange,
+  uploadUrl = "/api/admin/blog/upload",
 }: {
   coverImageUrl: string | null;
   onChange: (url: string | null) => void;
+  /** Writer studio passes /api/writer/upload. */
+  uploadUrl?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -21,7 +24,7 @@ export function BlogCoverUploader({
     setBusy(true);
     const formData = new FormData();
     formData.append("file", file);
-    const response = await fetch("/api/admin/blog/upload", { method: "POST", body: formData });
+    const response = await fetch(uploadUrl, { method: "POST", body: formData });
     const body = await response.json().catch(() => ({}));
     setBusy(false);
     if (!response.ok) {

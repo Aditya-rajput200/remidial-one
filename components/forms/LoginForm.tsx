@@ -9,6 +9,19 @@ import { Button } from "@/components/ui/Button";
 import { useSession } from "@/lib/auth/SessionProvider";
 import { dashboardPathForRole } from "@/lib/auth/session";
 import { toast } from "@/lib/toast";
+import { GoogleSignInButton } from "@/components/writer/GoogleSignInButton";
+
+// Errors the Google callback (app/api/auth/google/callback) sends back here.
+const GOOGLE_ERRORS: Record<string, string> = {
+  google_not_configured: "Google sign-in isn't available yet. Please log in with your email and password.",
+  google_cancelled: "Google sign-in was cancelled.",
+  invalid_state: "That sign-in attempt expired. Please try again.",
+  google_failed: "We couldn't complete Google sign-in. Please try again.",
+  email_unverified: "Your Google account's email address isn't verified.",
+  staff_account: "Staff accounts sign in with email and password.",
+  suspended: "This account has been suspended. Please contact support.",
+  rate_limited: "Too many attempts. Please wait a few minutes and try again.",
+};
 
 // A redirect target must be an internal path ("/foo"), never a
 // protocol-relative or absolute URL — otherwise `?redirect=` could be used
@@ -23,6 +36,8 @@ export function LoginForm() {
   const searchParams = useSearchParams();
   const { login, refreshSession } = useSession();
   const [submitting, setSubmitting] = useState(false);
+  const googleError = searchParams.get("error");
+  const googleEmail = searchParams.get("email");
 
   // Landing here can mean a dashboard route just redirected us because the
   // session had expired or been revoked server-side. The SessionProvider's
@@ -63,9 +78,40 @@ export function LoginForm() {
         <p className="text-sm text-muted">Log in to continue your learning journey.</p>
       </div>
 
+      {googleError === "google_no_account" ? (
+        <div role="alert" className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-ink">
+          There&apos;s no Remedial One account for{" "}
+          <span className="font-semibold">{googleEmail ?? "that Google account"}</span> yet.{" "}
+          <Link href="/signup" className="font-semibold underline underline-offset-4">
+            Create an account
+          </Link>{" "}
+          first, then you can use Google to log in.
+        </div>
+      ) : googleError && GOOGLE_ERRORS[googleError] ? (
+        <div role="alert" className="rounded-2xl border border-error/30 bg-error/5 p-4 text-sm text-error">
+          {GOOGLE_ERRORS[googleError]}
+        </div>
+      ) : null}
+
+      <GoogleSignInButton flow="login" next={safeRedirect(searchParams.get("redirect"))} className="w-full" />
+
+      <div className="flex items-center gap-3 text-xs text-muted-2" aria-hidden>
+        <span className="h-px flex-1 bg-border" />
+        or log in with email
+        <span className="h-px flex-1 bg-border" />
+      </div>
+
       <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
         <FormField label="Email address" htmlFor="login-email">
-          <Input id="login-email" name="email" type="email" placeholder="you@example.com" autoComplete="email" required />
+          <Input
+            id="login-email"
+            name="email"
+            type="email"
+            placeholder="you@example.com"
+            autoComplete="email"
+            defaultValue={googleEmail ?? undefined}
+            required
+          />
         </FormField>
         <FormField label="Password" htmlFor="login-password">
           <Input id="login-password" name="password" type="password" placeholder="••••••••" autoComplete="current-password" required />

@@ -22,14 +22,16 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     }
     const tree = await getSyllabusTree(id);
     // Misconceptions are authoring metadata for question writers, not student-facing.
+    const withoutMisconceptions = <T extends { misconceptions: unknown }>(topic: T): Omit<T, "misconceptions"> => {
+      const copy: Partial<T> = { ...topic };
+      delete copy.misconceptions;
+      return copy as Omit<T, "misconceptions">;
+    };
     return NextResponse.json({
       syllabus: tree.syllabus,
       chapters: tree.chapters.map((c) => ({
         ...c,
-        topics: c.topics.map(({ misconceptions: _m, subtopics, ...t }) => ({
-          ...t,
-          subtopics: subtopics.map(({ misconceptions: _sm, ...s }) => s),
-        })),
+        topics: c.topics.map((t) => ({ ...withoutMisconceptions(t), subtopics: t.subtopics.map(withoutMisconceptions) })),
       })),
     });
   } catch (error) {

@@ -12,7 +12,8 @@ export type Role =
   | "content_manager"
   | "support_agent"
   | "finance_manager"
-  | "moderator";
+  | "moderator"
+  | "writer";
 
 export type Session = {
   id: string;
@@ -33,7 +34,8 @@ export type ApiRole =
   | "CONTENT_MANAGER"
   | "SUPPORT_AGENT"
   | "FINANCE_MANAGER"
-  | "MODERATOR";
+  | "MODERATOR"
+  | "WRITER";
 
 const API_TO_CLIENT_ROLE: Record<ApiRole, Role> = {
   STUDENT: "student",
@@ -45,6 +47,7 @@ const API_TO_CLIENT_ROLE: Record<ApiRole, Role> = {
   SUPPORT_AGENT: "support_agent",
   FINANCE_MANAGER: "finance_manager",
   MODERATOR: "moderator",
+  WRITER: "writer",
 };
 
 export function dashboardPathForRole(role: Role): string {
@@ -53,6 +56,8 @@ export function dashboardPathForRole(role: Role): string {
       return "/mentor/dashboard";
     case "parent":
       return "/parent/dashboard";
+    case "writer":
+      return "/write";
     case "admin":
     case "super_admin":
     case "content_manager":

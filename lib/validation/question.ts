@@ -16,6 +16,9 @@ import { z } from "zod";
 const optionSchema = z.object({
   id: z.string().min(1),
   text: z.string().trim().min(1).max(2000),
+  // Picture options (Phase 3b) — the Class 3–5 "picture choice" format is an
+  // MCQ whose options carry images, not a separate type.
+  imageUrl: z.url().max(2000).optional(),
 });
 
 const mcqContentSchema = z.object({
@@ -73,6 +76,16 @@ const equationContentSchema = z.object({
   tolerance: z.number().min(0).default(0),
 });
 
+const sequenceContentSchema = z
+  .object({
+    items: z.array(optionSchema).min(2).max(10),
+    correctOrder: z.array(z.string().min(1)).min(2).max(10),
+  })
+  .refine(
+    (c) => c.correctOrder.length === c.items.length && new Set(c.correctOrder).size === c.items.length && c.correctOrder.every((id) => c.items.some((i) => i.id === id)),
+    { message: "correctOrder must list every item id exactly once", path: ["correctOrder"] },
+  );
+
 export const questionContentSchemas = {
   MCQ: mcqContentSchema,
   MULTIPLE_CORRECT: multipleCorrectContentSchema,
@@ -84,6 +97,7 @@ export const questionContentSchemas = {
   IMAGE_ANSWER: imageAnswerContentSchema,
   NUMERICAL: numericalContentSchema,
   EQUATION: equationContentSchema,
+  SEQUENCE: sequenceContentSchema,
 } as const;
 
 export type QuestionTypeKey = keyof typeof questionContentSchemas;
@@ -103,6 +117,7 @@ const textResponseSchema = z.object({ text: z.string().trim().max(20000) });
 const imageAnswerResponseSchema = z.object({ note: z.string().trim().max(1000).optional() });
 const numericalResponseSchema = z.object({ value: z.number() });
 const equationResponseSchema = z.object({ text: z.string().trim().max(1000) });
+const sequenceResponseSchema = z.object({ order: z.array(z.string().min(1)).max(10) });
 
 export const answerResponseSchemas = {
   MCQ: mcqResponseSchema,
@@ -115,11 +130,49 @@ export const answerResponseSchemas = {
   IMAGE_ANSWER: imageAnswerResponseSchema,
   NUMERICAL: numericalResponseSchema,
   EQUATION: equationResponseSchema,
+  SEQUENCE: sequenceResponseSchema,
 } as const;
 
 export function parseAnswerResponse(type: QuestionTypeKey, response: unknown) {
   return answerResponseSchemas[type].parse(response);
 }
+
+// --- Marking scheme & rubric (Phase 3b) -------------------------------------
+
+/**
+ * Per-version scoring policy. `partial` applies only to types with
+ * independent parts (MULTIPLE_CORRECT, MATCH_FOLLOWING, SEQUENCE); others are
+ * always all-or-nothing. When omitted, MATCH_FOLLOWING defaults to
+ * PROPORTIONAL (its pre-3b behaviour) and everything else to NONE.
+ */
+export const markingSchemeSchema = z.object({
+  partial: z.enum(["NONE", "PROPORTIONAL"]),
+});
+export type MarkingScheme = z.infer<typeof markingSchemeSchema>;
+
+export const rubricSchema = z
+  .object({
+    criteria: z
+      .array(
+        z.object({
+          id: z.string().trim().min(1).max(40),
+          description: z.string().trim().min(1).max(500),
+          maxMarks: z.number().min(0).max(100),
+          keyPoints: z.array(z.string().trim().min(1).max(300)).max(20).default([]),
+        }),
+      )
+      .min(1)
+      .max(20),
+  })
+  .refine((r) => new Set(r.criteria.map((c) => c.id)).size === r.criteria.length, { message: "Criterion ids must be unique" });
+export type Rubric = z.infer<typeof rubricSchema>;
+
+export const sourceRefSchema = z.object({
+  exam: z.string().trim().max(60).optional(),
+  year: z.number().int().min(1990).max(2100).optional(),
+  paper: z.string().trim().max(120).optional(),
+  qNo: z.string().trim().max(20).optional(),
+});
 
 // --- Question CRUD -----------------------------------------------------------
 
@@ -170,6 +223,19 @@ const questionFieldsSchema = z.object({
   estimatedTimeSeconds: z.number().int().min(5).max(3600).default(60),
   content: z.unknown(),
   media: z.unknown().optional(),
+  // Phase 3b. difficultyLevel (1–5) wins over the legacy `difficulty` enum
+  // when given; the two are kept in sync by lib/questionbank/versioning.ts.
+  difficultyLevel: z.number().int().min(1).max(5).optional(),
+  workedSolution: z.string().trim().max(10000).optional().nullable(),
+  markingScheme: markingSchemeSchema.optional().nullable(),
+  rubric: rubricSchema.optional().nullable(),
+  objectiveIds: z.array(z.string().min(1)).max(10).optional(),
+  isPYQ: z.boolean().optional(),
+  sourceRef: sourceRefSchema.optional().nullable(),
+  // Phase 5: case-/passage-based questions. Sibling questions share the
+  // same passage text; the player shows it above the question.
+  passageTitle: z.string().trim().max(200).optional().nullable(),
+  passage: z.string().trim().max(10000).optional().nullable(),
 });
 
 export const createQuestionSchema = questionFieldsSchema.superRefine((data, ctx) => {
@@ -181,7 +247,21 @@ export const createQuestionSchema = questionFieldsSchema.superRefine((data, ctx)
   }
 });
 
-export const updateQuestionSchema = questionFieldsSchema
+// Same fields WITHOUT defaults: `.partial()` keeps `.default()`s in Zod v4,
+// so deriving update from the create shape used to inject difficulty=MEDIUM,
+// skills=[], marks=1… into every PATCH and silently reset them (fixed 3b).
+const updatableFieldsSchema = questionFieldsSchema.extend({
+  difficulty: z.enum(DIFFICULTIES),
+  cognitiveLevel: z.enum(COGNITIVE_LEVELS),
+  skills: z.array(z.enum(QUESTION_SKILLS)),
+  purpose: z.enum(QUESTION_PURPOSES),
+  tags: z.array(z.string().trim().min(1).max(50)),
+  defaultMarks: z.number().min(0).max(1000),
+  defaultNegativeMarks: z.number().min(0).max(1000),
+  estimatedTimeSeconds: z.number().int().min(5).max(3600),
+});
+
+export const updateQuestionSchema = updatableFieldsSchema
   .partial()
   .extend({
     isArchived: z.boolean().optional(),
@@ -207,6 +287,8 @@ export const questionSearchSchema = z.object({
   skill: z.enum(QUESTION_SKILLS).optional(),
   cognitiveLevel: z.enum(COGNITIVE_LEVELS).optional(),
   status: z.enum(["DRAFT", "APPROVED", "ARCHIVED"]).optional(),
+  reviewStatus: z.enum(["DRAFT", "PENDING_REVIEW", "NEEDS_CHANGES", "APPROVED"]).optional(),
+  difficultyLevel: z.coerce.number().int().min(1).max(5).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(20),
   offset: z.coerce.number().int().min(0).default(0),
 });

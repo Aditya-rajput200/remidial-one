@@ -8,7 +8,7 @@ import { TrackedWhatsAppLink } from "@/components/leads/TrackedWhatsAppLink";
 export function FloatingContactButton() {
   return (
     <TrackedWhatsAppLink
-      href={whatsappHref("Hi! I'd like some help with Remedial One.")}
+      href={whatsappHref("Hi Remedial One! I'd like to learn more about your one-to-one tutoring and free learning-gap assessment. Could you guide me on the next steps?")}
       placement="floating-button"
       ariaLabel="Chat with Remedial One on WhatsApp"
       data-floating-contact

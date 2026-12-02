@@ -6,6 +6,7 @@ import { useMentorData } from "@/lib/data/useMentorData";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { SessionCard } from "@/components/dashboard/SessionCard";
 import { ProgressReportView } from "@/components/dashboard/ProgressReportView";
+import { LearningPanel } from "@/components/learning/LearningPanel";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -50,6 +51,12 @@ export default function MentorStudentDetailPage(props: PageProps<"/mentor/studen
         <h2 className="text-lg font-semibold text-ink">Progress report</h2>
         {/* Scoped server-side to the subjects this teacher teaches. */}
         <ProgressReportView studentId={studentId} classLinkBase="/mentor/classes" />
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="text-lg font-semibold text-ink">Syllabus learning</h2>
+        {/* Mastery from practice and tests (lib/learning/access.ts: taught or assigned students only). */}
+        <LearningPanel studentId={studentId} />
       </section>
 
       <section className="flex flex-col gap-4">

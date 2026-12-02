@@ -13,6 +13,7 @@ import { BlogCoverUploader } from "@/components/admin/BlogCoverUploader";
 import { slugify } from "@/lib/blog/slugify-client";
 import { useSession } from "@/lib/auth/SessionProvider";
 import { toast } from "@/lib/toast";
+import { invalidateApi } from "@/lib/client/apiCache";
 
 export type BlogPostFormValue = {
   id?: string;
@@ -25,7 +26,35 @@ export type BlogPostFormValue = {
   tags: string[];
   seoTitle: string | null;
   seoDescription: string | null;
-  status: "DRAFT" | "PUBLISHED";
+  status: BlogPostStatus;
+};
+
+export type BlogPostStatus = "DRAFT" | "PUBLISHED" | "IN_REVIEW" | "CHANGES_REQUESTED";
+
+/**
+ * The same editor serves the admin CMS and the guest-writer studio (/write).
+ * Mode only changes the endpoints and the action buttons:
+ *  - admin:  Save / Publish, plus "Request changes" on a writer's submission
+ *  - writer: Save draft / Submit for review (or Publish for trusted writers)
+ */
+type EditorMode = "admin" | "writer";
+
+const MODE_CONFIG: Record<
+  EditorMode,
+  { api: string; upload: string; list: string; edit: (id: string) => string }
+> = {
+  admin: {
+    api: "/api/admin/blog",
+    upload: "/api/admin/blog/upload",
+    list: "/admin/blog",
+    edit: (id) => `/admin/blog/${id}/edit`,
+  },
+  writer: {
+    api: "/api/writer/posts",
+    upload: "/api/writer/upload",
+    list: "/write/posts",
+    edit: (id) => `/write/posts/${id}`,
+  },
 };
 
 const EMPTY: BlogPostFormValue = {
@@ -59,16 +88,31 @@ function buildAutosavePayload(v: BlogPostFormValue) {
   };
 }
 
-export function BlogEditor({ initial }: { initial?: BlogPostFormValue }) {
+export function BlogEditor({
+  initial,
+  mode = "admin",
+  trustedWriter = false,
+}: {
+  initial?: BlogPostFormValue;
+  mode?: EditorMode;
+  /** Writer mode: trusted writers publish without editor review. */
+  trustedWriter?: boolean;
+}) {
   const router = useRouter();
   const { session } = useSession();
-  const canPublish = session?.role === "super_admin" || session?.role === "content_manager";
+  const config = MODE_CONFIG[mode];
+  const canPublish =
+    mode === "writer" ? trustedWriter : session?.role === "super_admin" || session?.role === "content_manager";
+  // Admin looking at a guest writer's submission.
+  const reviewingSubmission = mode === "admin" && initial?.status === "IN_REVIEW";
+  const [changesOpen, setChangesOpen] = useState(false);
+  const [changesNote, setChangesNote] = useState("");
 
   const [value, setValue] = useState<BlogPostFormValue>(initial ?? EMPTY);
   const [slugTouched, setSlugTouched] = useState(Boolean(initial));
   const [tagInput, setTagInput] = useState("");
   const [seoOpen, setSeoOpen] = useState(false);
-  const [saving, setSaving] = useState<"draft" | "publish" | null>(null);
+  const [saving, setSaving] = useState<"draft" | "publish" | "submit" | "changes" | null>(null);
   const [autosaveStatus, setAutosaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
 
   const lastSavedRef = useRef(JSON.stringify(buildAutosavePayload(initial ?? EMPTY)));
@@ -94,7 +138,7 @@ export function BlogEditor({ initial }: { initial?: BlogPostFormValue }) {
 
       setAutosaveStatus("saving");
       try {
-        const endpoint = value.id ? `/api/admin/blog/${value.id}` : "/api/admin/blog";
+        const endpoint = value.id ? `${config.api}/${value.id}` : config.api;
         const method = value.id ? "PATCH" : "POST";
         const res = await fetch(endpoint, {
           method,
@@ -111,7 +155,7 @@ export function BlogEditor({ initial }: { initial?: BlogPostFormValue }) {
         if (!value.id && body?.post?.id) {
           skipNextAutosaveRef.current = true;
           setValue((prev) => ({ ...prev, id: body.post.id, slug: body.post.slug }));
-          router.replace(`/admin/blog/${body.post.id}/edit`);
+          router.replace(config.edit(body.post.id));
         } else if (body?.post?.slug && body.post.slug !== value.slug) {
           skipNextAutosaveRef.current = true;
           setValue((prev) => ({ ...prev, slug: body.post.slug }));
@@ -156,16 +200,30 @@ export function BlogEditor({ initial }: { initial?: BlogPostFormValue }) {
     }
   }
 
-  async function handleSave(status: "DRAFT" | "PUBLISHED") {
+  // `status: null` saves content without changing the status (e.g. an
+  // editor fixing typos in a submission that is still awaiting review).
+  async function handleSave(status: BlogPostStatus | null, reviewNote?: string) {
     if (!value.title.trim() || !value.excerpt.trim() || !value.content.trim()) {
       toast.error("Title, excerpt, and content are required.");
       return;
     }
 
-    setSaving(status === "PUBLISHED" ? "publish" : "draft");
+    setSaving(
+      status === "PUBLISHED"
+        ? "publish"
+        : status === "IN_REVIEW"
+          ? "submit"
+          : status === "CHANGES_REQUESTED"
+            ? "changes"
+            : "draft",
+    );
 
-    const payload = { ...value, status };
-    const endpoint = value.id ? `/api/admin/blog/${value.id}` : "/api/admin/blog";
+    const payload = {
+      ...buildAutosavePayload(value),
+      ...(status ? { status } : {}),
+      ...(reviewNote ? { reviewNote } : {}),
+    };
+    const endpoint = value.id ? `${config.api}/${value.id}` : config.api;
     const method = value.id ? "PATCH" : "POST";
 
     const res = await fetch(endpoint, {
@@ -182,8 +240,17 @@ export function BlogEditor({ initial }: { initial?: BlogPostFormValue }) {
       return;
     }
 
-    toast.success(status === "PUBLISHED" ? "Post published" : "Draft saved");
-    router.push("/admin/blog");
+    toast.success(
+      status === "PUBLISHED"
+        ? "Post published"
+        : status === "IN_REVIEW"
+          ? "Submitted for review. You'll be notified when an editor responds."
+          : status === "CHANGES_REQUESTED"
+            ? "Sent back to the writer"
+            : "Saved",
+    );
+    invalidateApi(config.api);
+    router.push(config.list);
     router.refresh();
   }
 
@@ -191,7 +258,8 @@ export function BlogEditor({ initial }: { initial?: BlogPostFormValue }) {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        handleSave("DRAFT");
+        // Saving never silently pulls a submission or a live post back to draft.
+        handleSave(value.id && value.status !== "DRAFT" ? null : "DRAFT");
       }}
       className="flex flex-col gap-6"
     >
@@ -239,13 +307,21 @@ export function BlogEditor({ initial }: { initial?: BlogPostFormValue }) {
               lists carry over automatically. Since the post title is already the page&apos;s H1,
               any H1 in pasted content becomes an H2 here.
             </p>
-            <RichTextEditor value={value.content} onChange={(html) => update("content", html)} />
+            <RichTextEditor
+              value={value.content}
+              onChange={(html) => update("content", html)}
+              uploadUrl={config.upload}
+            />
           </Card>
         </div>
 
         <div className="flex flex-col gap-5">
           <Card>
-            <BlogCoverUploader coverImageUrl={value.coverImageUrl} onChange={(url) => update("coverImageUrl", url)} />
+            <BlogCoverUploader
+              coverImageUrl={value.coverImageUrl}
+              onChange={(url) => update("coverImageUrl", url)}
+              uploadUrl={config.upload}
+            />
           </Card>
 
           <Card>
@@ -336,11 +412,69 @@ export function BlogEditor({ initial }: { initial?: BlogPostFormValue }) {
         </div>
       </div>
 
-      <div className="flex items-center gap-3 border-t border-border pt-5">
+      {changesOpen ? (
+        <Card className="border-amber-300 bg-amber-50/60">
+          <FormField
+            label="What should the writer change?"
+            htmlFor="review-note"
+            hint="The writer sees this note in their studio and gets it by email."
+          >
+            <Textarea
+              id="review-note"
+              value={changesNote}
+              onChange={(e) => setChangesNote(e.target.value)}
+              rows={4}
+              maxLength={2000}
+              placeholder="e.g. Add a worked example for Q3, cite the 2025 CBSE sample paper, and tighten the intro."
+            />
+          </FormField>
+          <div className="mt-3 flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant="primary-black"
+              disabled={saving !== null || changesNote.trim().length < 5}
+              onClick={() => handleSave("CHANGES_REQUESTED", changesNote.trim())}
+            >
+              {saving === "changes" ? "Sending…" : "Send back to writer"}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => setChangesOpen(false)}>
+              Cancel
+            </Button>
+          </div>
+        </Card>
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-3 border-t border-border pt-5">
         <Button type="submit" variant="secondary-outline" disabled={saving !== null}>
-          {saving === "draft" ? "Saving…" : "Save Draft"}
+          {saving === "draft" ? "Saving…" : value.id && value.status !== "DRAFT" ? "Save changes" : "Save Draft"}
         </Button>
-        {canPublish ? (
+        {mode === "writer" && !canPublish && value.status !== "IN_REVIEW" && value.status !== "PUBLISHED" ? (
+          <Button
+            type="button"
+            variant="primary-lime"
+            disabled={saving !== null}
+            onClick={() => handleSave("IN_REVIEW")}
+          >
+            {saving === "submit" ? "Submitting…" : "Submit for review"}
+          </Button>
+        ) : null}
+        {reviewingSubmission && canPublish && !changesOpen ? (
+          <Button
+            type="button"
+            variant="secondary-outline"
+            disabled={saving !== null}
+            onClick={() => setChangesOpen(true)}
+          >
+            Request changes
+          </Button>
+        ) : null}
+        {mode === "admin" && value.id && value.status === "PUBLISHED" ? (
+          <Button type="button" variant="ghost" disabled={saving !== null} onClick={() => handleSave("DRAFT")}>
+            Unpublish
+          </Button>
+        ) : null}
+        {canPublish && value.status !== "PUBLISHED" ? (
           <Button
             type="button"
             variant="primary-lime"

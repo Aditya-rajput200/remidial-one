@@ -6,6 +6,7 @@ import { errorResponse } from "@/lib/api/respond";
 import { recordAuditLog } from "@/lib/audit/log";
 import { loadOwnedAssessment, assertCanModify } from "@/lib/assessment/access";
 import { buildPublishedSnapshot, computeAssessmentTotalMarks } from "@/lib/assessment/lifecycle";
+import { freezeAssessmentQuestions } from "@/lib/questionbank/versioning";
 import { updateAssessmentSchema, assignStudentsSchema } from "@/lib/validation/assessment";
 import type { Assessment, AssessmentStatus } from "@/lib/generated/prisma/client";
 
@@ -125,6 +126,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         }
 
         const totalMarks = await computeAssessmentTotalMarks(id);
+        // Pin every question to its current version before going LIVE, so
+        // later edits fork new versions instead of changing this test.
+        await freezeAssessmentQuestions(id);
         const publishedSnapshot = await buildPublishedSnapshot(id);
         const assessment = await prisma.assessment.update({
           where: { id },

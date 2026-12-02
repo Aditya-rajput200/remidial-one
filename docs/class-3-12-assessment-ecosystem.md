@@ -678,7 +678,7 @@ Playwright (dev dependency), a disposable test database.
 
 *(Empty. Entries are appended as phases land.)*
 
-### Phase 3a — Curriculum layer (PARTIAL: backend done, UI not built; migration not yet applied) — 2026-12-02
+### Phase 3a — Curriculum layer (deployed to the DB 2026-12-02; signed-in UI walkthrough and DB integration tests pending)
 
 Done:
 - **Schema + migration** `prisma/migrations/20261202090000_curriculum_layer` (generated offline; apply with `npx prisma migrate deploy`, then `npx prisma db seed`). New: Board, AcademicYear, Syllabus, LearningObjective, TopicPrerequisite, Misconception, StudentAcademicProfile, StudentAcademicSubject. Chapter gains `syllabusId?`, Topic gains `parentTopicId?` + `conceptKey?`. Hand-written: classLevel CHECKs, partial unique indexes (legacy chapter names, one ACTIVE syllabus per tuple, one current year).
@@ -687,8 +687,176 @@ Done:
 - **APIs**: `/api/admin/curriculum` (+ `boards`, `years`, `syllabi`, `syllabi/[id]` with `ops|publish|archive|clone`, `topics/search`), all behind `curriculum.manage`. `/api/curriculum/options` and `/api/curriculum/syllabi/[id]` (ACTIVE only for non-managers). `/api/academic-profile/[studentRef|me]`.
 - **Permission** `curriculum.manage` (CONTENT_MANAGER; SUPER_ADMIN via all). Needs `prisma db seed`.
 - **Existing code touched**: `app/api/subjects/[id]/chapters` now lists and counts legacy chapters only. `app/api/chapters/[id]/topics` POST refuses syllabus chapters. `prisma/seed.ts` uses find-then-create for legacy chapters and seeds CBSE/CISCE plus the 2026-27 and 2027-28 years. `lib/api/respond.ts` maps curriculum errors. `lib/audit/actions.ts` adds curriculum actions.
-- **Tests**: `lib/curriculum/__tests__/curriculum.test.ts` (20 tests: stages, cycles, tree, policy, scope, profile validation). `tsc` is clean, and vitest passes (31 tests including the existing assessment tests).
+- **Tests**: `lib/curriculum/__tests__/curriculum.test.ts` (20 tests: stages, cycles, tree, policy, scope, profile validation). `tsc` and eslint are clean. The full vitest suite passes (222 tests). Dev-server smoke test: every new API returns 401 without a session, `/admin/curriculum` and `/student/onboarding/academic` redirect to login, and the server logged no errors.
+
+- **UI**:
+  - `/admin/curriculum`: tabs for syllabi (filters + create draft), boards (add, hide/activate) and academic years (add, make current), plus an admin nav entry gated on `curriculum.manage`.
+  - `/admin/curriculum/[id]`: tree editor. Chapters, topics and one level of subtopics with rename, reorder and delete (delete only in drafts). Per topic: concept key, learning objectives with cognitive level, misconceptions, and a prerequisite search across syllabi. Publish, clone (new version or another year), archive and delete-draft actions, plus a panel to adopt unassigned legacy chapters.
+  - `/student/onboarding/academic`: 3-step wizard (class and board → subjects with "syllabus ready / coming soon" → optional language, goals, difficult topics, exam, competitive tracks). Large touch targets, and copy for Classes 3–5 invites a parent to help.
+  - `AcademicSetupPrompt` on `/student/dashboard`: asks for setup, or summarises the profile with an Edit link. It renders nothing if the curriculum API is unavailable.
+  - Shared client types are in `components/curriculum/types.ts`.
 
 Pending (3a):
-- UI: `/admin/curriculum` (syllabus list, boards, years), the `/admin/curriculum/[id]` tree editor, `/student/onboarding/academic` wizard plus a dashboard prompt, and an admin nav entry.
-- Integration tests against a disposable DB (publish atomicity, clone, access matrix). None have run, and the migration has not been applied anywhere.
+- Click through both flows signed in as a content manager and as a student. Not done yet: the user chose to skip it on 2026-12-02.
+- Integration tests against a disposable DB (publish atomicity, clone, access matrix).
+- A parent-facing screen for editing a child's profile (the API already allows APPROVED parents). This lands with the Phase 7 parent tab.
+
+**Deployment note (2026-12-02):** the curriculum tables reached the live DB through `prisma db push`, which skipped the hand-written tail of the migration. Repaired with `prisma/fixups/20261202_curriculum_constraints.sql` (3 partial unique indexes and 5 CHECKs, verified present), then `prisma migrate resolve --applied 20261202090000_curriculum_layer`. Seed verified: CBSE and CISCE, 2026-27 (current) and 2027-28, and `curriculum.manage` granted to CONTENT_MANAGER and SUPER_ADMIN. **Don't use `db push` on this DB.** It skips anything Prisma can't model (partial indexes, CHECKs, functions such as `next_student_code()`).
+
+### Phase 3b — Question governance (deployed to the DB 2026-12-02; signed-in walkthrough and DB integration tests pending)
+
+Apply in this order (live DB, use `migrate deploy`, never `db push`):
+1. `npx prisma migrate deploy` (applies `20261202150000_question_versioning`; your `20261202120000_blog_writer_studio` goes with it)
+2. `npx tsx --tsconfig tsconfig.json scripts/backfill-question-hashes.ts` (content hashes for the backfilled v1 rows)
+3. `npx prisma db seed` (grants the new `questions.review` permission)
+
+Until step 1 runs, any server on this code will 500 on question and assessment screens, because Prisma selects the new `Question` columns.
+
+Done:
+- **Schema**: `QuestionVersion` (immutable snapshot: type, text, content, media, hint, explanation, workedSolution, rubric, markingScheme, difficulty + difficultyLevel 1–5, cognitive, skills, time, marks, source/sourceRef/isPYQ, contentHash, review fields), `QuestionVersionObjective`, `QuestionReviewEvent`, and the `QuestionReviewStatus` enum (DRAFT/PENDING_REVIEW/NEEDS_CHANGES/APPROVED). `QuestionType.SEQUENCE`. `Question` gets `difficultyLevel`, `currentVersionId`, `reviewedVersionId` and `variantGroupId`. `AssessmentModuleQuestion` and `StudentQuestionAttempt` get a `questionVersionId` pin (ON DELETE RESTRICT). The migration adds pg_trgm with a trigram index on `Question.text`, plus difficulty CHECKs. **Backfill:** every question gets v1 (reviewStatus DRAFT, so nothing counts as peer-reviewed), tests already past DRAFT/REVIEW are pinned to v1, and so are all existing attempts.
+- **Two meanings of "approved"** (D2 default applied): `Question.status` stays the author's "ready for my own tests" flag. Mentors keep using their own questions in their own tests, as before. `QuestionVersion.reviewStatus` / `Question.reviewedVersionId` is the independent review. Only reviewed versions will be selectable by the 3c generator.
+- **Versioning** (`lib/questionbank/versioning.ts`, the only writer): edits to a DRAFT/NEEDS_CHANGES version that nothing pins update it in place. Any other edit forks version N+1. Placement, tags, purpose and status never fork. A test is pinned at publish (`freezeAssessmentQuestions`), and each attempt copies its pin at start. The old "scoring fields locked while live" rule is gone, because pins now protect history.
+- **Readers moved onto the pinned version** (`lib/assessment/questionView.ts` `effectiveQuestion`): the take payload, autosave validation, submit scoring, evaluation recompute, the AI evaluation prompt (now also given the structured rubric), the mentor evaluation queue, and student results.
+- **Review workflow** (`lib/questionbank/review.ts` + `reviewRules.ts`): before a submission is accepted, the question must sit under a syllabus topic and have an explanation (objective types), or a rubric whose criteria add up to the question's marks (written types). Exact duplicates also block it. The reviewer must not be the author, which is enforced server-side. Approve sets `reviewedVersionId`. Request-changes needs a note. Every step writes a `QuestionReviewEvent` and an audit log entry. Authors can withdraw a pending submission.
+- **Duplicates**: exact match by `contentHash` (normalized stem + sorted options, `lib/questionbank/hash.ts`) is a warning at create and a block at submit or import. Near matches by trigram similarity are advisory only (shown on create and in the review queue).
+- **Scoring**: per-version `markingScheme.partial` (NONE/PROPORTIONAL). MULTIPLE_CORRECT proportional credit = (hits − wrong picks)/correct. SEQUENCE is exact, or (LCS−1)/(n−1). MATCH_FOLLOWING keeps its old proportional default. Repeated pairs no longer inflate MATCH scores. **G10 fixed:** negative marks apply only when `Assessment.negativeMarkingEnabled`. Unanswered still scores 0. Stored marks no longer read "-0".
+- **Answer-key safety**: `correctOrder` is stripped, and SEQUENCE items are always scrambled for students (never in answer order, even with option shuffling off). That includes results that hide answers.
+- **Picture choice**: MCQ/MULTIPLE_CORRECT options can carry `imageUrl`. It isn't a separate type.
+- **Import/export** (`lib/questionbank/csv.ts`, pure, with a client-side preview; `importExport.ts`): a documented CSV template covering all types except CASE/PASSAGE. Dry run checks for duplicates against the bank and within the file. Commit creates DRAFT, unreviewed questions in the importer's bank, up to 500 rows. Export includes answer keys (teacher-only), and "all" needs `assessments.read`.
+- **APIs**: `POST /api/questions/[id]/review` (submit/withdraw), `GET /api/review/questions`, `POST /api/review/question-versions/[id]`, `POST /api/questions/import`, `GET /api/questions/export`, `GET /api/curriculum/syllabi` (published syllabi; drafts too for curriculum managers). The question routes now also accept CONTENT_MANAGER. `GET /api/questions/[id]` returns the version history. Create returns duplicate hints. PATCH reports `forkedVersion`.
+- **Pre-existing bug fixed:** `updateQuestionSchema` injected defaults (difficulty MEDIUM, skills [], marks 1…) into every PATCH, which silently reset those fields on any partial edit.
+- **UI**:
+  - Question editor: 1–5 difficulty, SEQUENCE editor, option pictures, a partial-credit toggle, a rubric editor (shows the total against the marks), worked solution, and syllabus → chapter → topic → objectives classification.
+  - Question bank: version and review badges, reviewer notes, Mark ready, Send for review / Withdraw, version history, review-status filter, Import / Export.
+  - CSV import page with a template download.
+  - `/admin/question-review` queue: answer-key view, rubric, objectives, comparison with the approved version, near duplicates, approve / send back. Your own questions are listed but can't be decided.
+  - `/admin/question-bank` for the content team.
+  - Nav entries gated on `questions.review`.
+  - The student player supports SEQUENCE (large up/down targets, "Keep this order") and picture options.
+- **Permission** `questions.review` → CONTENT_MANAGER (SUPER_ADMIN via all).
+- **Tests**: `lib/questionbank/__tests__/questionbank.test.ts` (26 tests: schemes, SEQUENCE, G10, version overlay, answer-key leaks, hashing, difficulty map, update-schema defaults, CSV parse/build/round-trip, review rules). The full suite passes (259). `tsc` and eslint are clean. Smoke test on the running dev server: all new APIs return 401 without a session and the new pages redirect to login.
+
+Not done / deferred:
+- The migration and hash backfill haven't been run, and no flow has been tried signed in (no test accounts on the live DB).
+- CASE_BASED / PASSAGE types (stem + child questions) are moved to Phase 5 with exam readiness. Misconception tagging of MCQ distractors is not built yet (it lands with the 3c/4 analytics that use it). Notifying authors when a review is decided needs new `NotificationType` values and is not built.
+- Integration tests against a disposable DB (fork-vs-edit-in-place, pin on publish, concurrent edits) are still pending.
+
+**Deployment note (2026-12-02):** `migrate deploy` applied `20261202120000_blog_writer_studio` and `20261202150000_question_versioning`. Hash backfill ran, with 0 rows to hash because the live bank had 0 questions, 0 test questions and 0 attempts, so the v1 backfill and pinning had nothing to touch. The seed granted `questions.review` and `curriculum.manage` to CONTENT_MANAGER and SUPER_ADMIN. Verified: pg_trgm and its trigram index, the 3 CHECK constraints, and `migrate status` up to date. `/blog` now loads (it previously failed on the missing WriterProfile table).
+
+### Phase 3c — Test generator + practice mode (deployed to the DB 2026-12-02; signed-in walkthrough and DB integration tests pending)
+
+Apply: `npx prisma migrate deploy` (`20261202190000_generated_assessments`, additive). No seed or backfill is needed. Until it runs, any server on this code will 500 on assessment screens (new `Assessment` columns).
+
+Done:
+- **Schema**: enums `AssessmentKind` (MENTOR_SET default + DIAGNOSTIC/PRACTICE/REMEDIAL/REVISION/CHAPTER/FULL_SYLLABUS/EXAM_READINESS/CUSTOM) and `AssessmentMode` (FORMAL/PRACTICE). `Assessment` gets kind, mode, ownerStudentId, syllabusId and blueprint. `AssessmentModuleQuestion` gets reasonCode/reasonDetail. `StudentQuestionAttempt` gets committedAt. `StudentAnswer` gets seq.
+- **Selector** (`lib/assessment/generate/selector.ts`, pure, 13 tests): seeded and deterministic. It spreads coverage across topics (largest-remainder apportionment with overflow redistribution), deals the difficulty mix's levels across slots, and chooses within a topic by recency (avoids anything seen in the last 30 days while alternatives exist), then difficulty fit, then untested objectives, then exposure, then a seeded tie-break. A variant group counts as one question. It never leaves the requested topics, never pads, and reports `shortfall`. Every pick gets a reason: COVERAGE, UNTESTED_OBJECTIVE, REVISIT, FALLBACK_DIFFICULTY or FALLBACK_COVERAGE (Phase 4 adds WEAK_TOPIC, PREREQUISITE and RETENTION_CHECK), plus a plain-language sentence.
+- **Blueprints** (`blueprint.ts`, pure, 5 tests): per-kind validation and defaults from the stage presets (practice size, balanced test mix per stage, a mix centred on a chosen level and clipped to the stage range, generous timing).
+- **Generator** (`generate.ts`):
+  - **Students:** scope always comes from `resolveStudentScope`, and chapter/topic ids outside the student's published syllabus are rejected. Only reviewer-approved versions of *objective* types are used (self-serve sets have no marker, and we never invent a score). The result is a LIVE single-attempt test owned by the student: no negative marking, full feedback, options shuffled, versions pinned at creation, reasons stored, the student assigned, and the attempt started. Rate limit: 30 per hour.
+  - **Mentors:** the same selector over a published syllabus they choose, written-answer types allowed, producing a DRAFT for the normal builder. Reviewed versions are pinned at creation, so publishing keeps them.
+- **Security**: a self-generated test's creator is the student. `loadOwnedAssessment` and `loadAccessibleAttempt` no longer treat that creator as the owning mentor, so students can't publish, reassign or re-configure their own sets through the mentor routes. Self-generated sets are also left out of the mentor/admin assessment lists.
+- **Practice mode**: `POST /api/student/attempts/[id]/commit/[mqId]` locks a saved answer, scores it, and returns the key, explanation and worked solution. A conditional update stops a double tap from scoring twice. Autosave refuses locked items, FORMAL tests refuse commits, and written answers can't be "checked". The take payload restores committed items and their feedback after a reload.
+- **Results**: self-generated sets auto-publish on submit (no AI insight per practice set). The results API and page now include a question-by-question review (correct / partly / not, marks, explanation, "Why this question"). Practice reports say they're for learning, not an official exam score.
+- **Saving reliability**:
+  - Each autosave carries a per-question `seq`, and the server ignores a save that isn't newer.
+  - The client keeps a localStorage outbox (`lib/client/answerOutbox.ts`, 5 tests): an entry is written before sending, removed only when its seq is acknowledged, replayed on reload, on `online` and every 10 s. 4xx responses are dropped with a message; network errors and 5xx are retried.
+  - The header shows Saved / Saving… / "N not saved yet". Submit flushes the outbox first.
+  - Clear Response now really clears the saved answer (it used to fail validation).
+  - Server-side: a 15 s grace for autosaves that arrive just after the deadline, and an atomic submit claim (`submittedAt` IS NULL), so a button press and the timer can't double-submit.
+- **UI**:
+  - `/student/practice` (subject → Practice / Chapter test / Full syllabus, with chapter and topic picks showing how many questions are ready, and difficulty; Classes 3–5 get simpler copy and no full-syllabus option). "Practice" is added to the student nav (appended, so the bottom-nav indices are unchanged).
+  - Player: a "Check answer" button with a feedback panel in practice mode, the timer hidden for practice, Finish instead of Submit, and a "See my report" link after self-generated sets.
+  - `/mentor/assessments/generate` ("Generate from syllabus" button on the mentor list).
+- **APIs**: `POST /api/student/practice`, `GET /api/student/practice/options` (subjects → chapters → topics with reviewed-question counts; no content), `POST /api/assessments/generate`, and the commit route. Autosave accepts `seq`.
+- **Tests**: the full suite passes (283). `tsc` and eslint are clean. On the running dev server, the new APIs return 401 without a session and the pages redirect to login.
+
+Not done / deferred:
+- The migration hasn't been run. No generation has been exercised against data: the live bank has 0 reviewed questions, so the generator correctly answers "no reviewed questions yet" for everything.
+- EXAM_READINESS (board paper patterns) is Phase 5. DIAGNOSTIC, REMEDIAL and REVISION need mastery (Phase 4). Age-specific player layouts are Phase 6.
+- Integration tests against a disposable DB (generation scope enforcement, commit race, stale-seq race, submit claim) are still pending.
+
+**Deployment note (2026-12-02):** `20261202190000_generated_assessments` was applied by the user with `PRISMA_SCHEMA_DISABLE_ADVISORY_LOCK=1`. A normal `migrate deploy` timed out because Prisma's migrate advisory lock (72707369) had leaked onto a pooled Neon backend after the earlier 3b deploy ran through the `-pooler` URL. Verified: all 9 new columns are present, `migrate status` is up to date, and the 2 existing assessments read as `MENTOR_SET`. **The stale lock is still held**, so the next plain `migrate deploy` will time out the same way until that pooled backend recycles (or is terminated / the compute restarted), unless the lock bypass is used again. Long-term fix: run migrations against the direct (non-pooler) URL.
+
+**Follow-up (2026-12-02):** `prisma7.config.ts` now points the Prisma CLI at the direct Neon endpoint (`DIRECT_DATABASE_URL`, or `DATABASE_URL` minus `-pooler`). The app runtime still uses the pooled URL. Verified with `migrate status`, which now connects to the non-pooler host. This stops new lock leaks. The lock already stuck from 3b is database-wide and still blocks a plain deploy until that pooled backend recycles.
+
+
+### Phases 4–8 — mastery, advanced assessment, student experience, educator/parent views, hardening (deployed to the DB 2026-12-03; signed-in walkthrough and integration tests pending)
+
+Apply: `npx prisma migrate deploy` (`20261203090000_mastery_and_learning`, additive). The CLI now connects directly to Neon, and the stale advisory lock had cleared by 2026-12-03, so no bypass is needed. Optional afterwards: `npx tsx --tsconfig tsconfig.json scripts/rebuild-mastery.ts` builds mastery/XP from any already-published results (idempotent). Until the migration runs, any server on this code will error on the learning, evaluation and question-bank screens.
+
+**Schema (one migration for phases 4–7):**
+- MasteryEvidence, TopicMastery (with level/score/credit/difficulty CHECKs)
+- EvaluationQueueReason, EvaluationRevision, ReevaluationRequest(+Status)
+- Evaluation.queueReason/rubricScores; AIEvaluation.criteria/confidence/readability
+- QuestionVersion.passage/passageTitle
+- QuestionBookmark, XpLedger (unique sourceKey), StudentBadge
+- Recommendation.authorId (the existing Recommendation↔User relation was named `RecommendationOverrider`; no DB change)
+- NotificationType QUESTION_REVIEWED, REEVALUATION_UPDATE
+
+**Phase 4 — mastery & adaptive learning**
+- `lib/mastery/compute.ts` (pure, 11 tests). Levels 1–5 are *replayed* from all evidence, day by day (IST days), so recomputing is idempotent and order-independent. The score is weighted by recency (30-day half-life) and difficulty.
+  - **Level gates:** L2 needs score ≥ 0.55 over ≥ 4 items. L3 needs ≥ 0.65, 3 correct at difficulty 3+, and ≥ 2 days. L4 needs ≥ 0.75, 2 correct at difficulty 4+, and studied prerequisites ≥ L3. L5 adds a correct answer ≥ 7 days after reaching L4.
+  - **Hysteresis:** going down needs 2 consecutive below-gate study days, and drops one level at most.
+  - **Revision intervals:** 1/3/7/14/30 days, halved after a shaky last session.
+- `lib/mastery/service.ts`: evidence comes only from PUBLISHED results and only from trusted items (answered objective items, or educator-FINALIZED written ones; never AI-only, pending or unanswered). It's keyed by question attempt, so a re-evaluation *replaces* the row.
+- `lib/learning/afterPublish.ts` runs evidence → mastery → XP/badges through Next `after()`, so it never blocks a submit. `publishResult` calls it, and so does re-publishing after a re-check.
+- `lib/mastery/recommend.ts` (pure): revision due → strengthen weak topics (≥ 3 answers, level ≤ 1 or < 50%) → a diagnostic for subjects with no evidence → level-up practice. Every suggestion carries its reason and a time estimate.
+- `lib/mastery/summary.ts` + `GET /api/learning/[studentRef|me]`: access follows the progress-report rule (`lib/learning/access.ts`: self, approved parent, teaching/assigned mentor, `students.read`).
+- **Generator:**
+  - New kinds: DIAGNOSTIC (every syllabus topic, stage mix, formal), REMEDIAL (weak topics + in-syllabus prerequisites below L3, one level easier, reasons WEAK_TOPIC/PREREQUISITE), REVISION (due topics at mastery level, RETENTION_CHECK) and EXAM_READINESS (full syllabus, formal, prefers PYQs).
+  - "Automatic" practice difficulty now aims each topic at the student's own level.
+  - The selector takes per-topic targets (level optional, own reason) and `preferPYQ`.
+  - Mentors are limited to chapter/full/custom/exam-readiness kinds.
+- `scripts/rebuild-mastery.ts`.
+- **Deviation:** the diagnostic is a fixed broad form rather than a mid-test adaptive staircase. Adaptivity comes from the mastery-driven sets that follow it.
+
+**Phase 5 — advanced assessment**
+- `lib/assessment/ai/rubricGate.ts` (pure, tested): the AI must return per-criterion marks, confidence and readability. The server clamps each criterion, checks the total and checks confidence ≥ 0.75, then queues the item as AI_DRAFT, LOW_CONFIDENCE, UNREADABLE (no marks suggested) or NO_RUBRIC. AI never finalizes.
+- Written items with no valid rubric are flagged NO_RUBRIC at submit. The prompt now includes criterion ids.
+- `finalizeEvaluation`: optional per-criterion scores, validated against the pinned rubric. A reason is required to change a finalized mark, and every finalize writes an `EvaluationRevision`. After publication, marks change only through an ACCEPTED re-evaluation request; the result is then re-published, mastery recomputed and the student notified.
+- Re-evaluation (`lib/assessment/reevaluation.ts`): the student asks (written, teacher-marked items on published results; one active request per item, 3 per test, rate-limited). The mentor accepts (the item reopens, the result goes UNDER_REVIEW while the student keeps the published view) or rejects (an explanation is required). Notifications go both ways.
+  - APIs: `/api/student/reevaluation-requests`, `/api/mentor/reevaluations[/id]`.
+- Case/passage-based questions: a `passage` + `passageTitle` on the version (editor section, shown above the question in the player, results and marking; part of the duplicate hash). PYQ checkbox plus exam/year in the editor.
+- Authors are notified when a reviewer decides (QUESTION_REVIEWED).
+- **UI:**
+  - The marking screen sorts by queue reason and shows the AI draft per criterion with confidence and readability, a rubric scorer with a running total, a required reason when re-marking, marking history, and re-check banners.
+  - `/mentor/assessments/reevaluations`.
+  - The student result page has "Ask for a re-check" and shows its status.
+- **Deviation:** a passage is shared by giving sibling questions the same text, not through a parent "case" entity with child questions.
+
+**Phase 6 — student experience**
+- The player adapts by class group: Classes 3–5 get one large card, a progress bar instead of the palette, browser read-aloud (speechSynthesis, nothing sent anywhere), no timer, and gentler feedback copy. Classes 6–8 get a palette toggle. Classes 9–12 keep the exam palette. The stage comes from the academic profile.
+- "Today" card on the student dashboard: continue an in-progress attempt, top 3 evidence-based recommendations with one-tap start, streak and XP.
+- `/student/syllabus` explorer: mastery per topic shown by stage (stars only for 3–5, name for 6–8, name + score for 9–12) with one-tap practice per topic.
+- `/student/achievements`: XP, streak, badges, how XP is earned, the mastery ladder. No leaderboard by design.
+- `/student/bookmarks`: questions saved from published results only, which is what makes showing the key safe. "Save for revision" on result pages.
+- Practice centre: Revision / Strengthen / Starting-point check / Exam readiness, with the older-only ones hidden for Classes 3–5.
+- **Gamification** (`lib/gamification/*`, idempotent through unique `sourceKey`):
+  - XP: +10 for the first correct answer per question version, +20 for a finished set (≥ 3 answers, ≥ 3 s each), +50 per new mastery level, +15 for 5 answers in a day.
+  - Badges: first set, 3/7-day streak, level-up, topic Advanced, 50/200 correct.
+- Nav: My Syllabus and Achievements are appended to the student nav.
+
+**Phase 7 — educators & parents**
+- `components/learning/LearningPanel.tsx`: read-only subjects, going well / needs support, suggested next, recent sets, consistency, and teacher suggestions. Mentors and staff can add a revision suggestion (`POST /api/learning/[id]/recommendations`, which notifies the student).
+- On the mentor student page.
+- `/parent/learning` (child picker, added to the parent nav).
+- `/mentor/gaps` + `GET /api/mentor/gaps`: topics where most of the mentor's students struggle (aggregates only).
+- `/admin/question-coverage` + `GET /api/admin/question-coverage`:
+  - reviewed-question counts per topic × difficulty (red = 0, grey < 8),
+  - in-review and unreviewed counts,
+  - questions whose observed difficulty is ≥ 2 levels off (≥ 30 attempts),
+  - self-practice completion over 30 days,
+  - marking and re-check backlog.
+  - Needs curriculum.manage, questions.review or assessments.read.
+- **Deferred:** the weekly parent email digest (needs an opt-in setting and a cron job).
+
+**Phase 8 — hardening**
+- New tests: mastery (11), rubric gate, recommendations, gamification, quality, and an exhaustive **answer-key leak scan** that fails if any question type's student or hidden-answer payload contains a key field. The suite has 331 tests, all passing. `tsc` and eslint are clean.
+- Smoke test on a fresh dev server: every new API returns 401 without a session, every new page redirects to login, and the server logged no errors.
+- **Not done, and needs tooling that isn't installed here:**
+  - integration tests against a disposable Postgres (scope enforcement, commit/submit races, re-evaluation flow, mastery recompute on re-publish),
+  - Playwright tests across screen sizes,
+  - load tests.
+- Nothing from 3a–8 has been exercised signed in yet.
+
+**Deployment note (2026-12-03):** `20261203090000_mastery_and_learning` applied with a plain `migrate deploy` over the direct endpoint. Verified: 7 tables, 4 CHECKs and the new columns are present, `migrate status` is up to date, and no advisory lock is left. `scripts/rebuild-mastery.ts` ran with 0 students, since no published results exist yet. It must be run with `--conditions=react-server` (the usage line in the script says so).

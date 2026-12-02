@@ -6,13 +6,25 @@ import { recordAuditLog } from "@/lib/audit/log";
 import { sanitizeBlogHtml } from "@/lib/blog/sanitize";
 import { uniqueBlogSlug } from "@/lib/blog/slugify";
 import { updateBlogPostSchema } from "@/lib/validation/blog";
+import { createNotification } from "@/lib/notifications/create";
 
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     await requirePermission("cms.read");
     const { id } = await params;
 
-    const post = await prisma.blogPost.findUnique({ where: { id } });
+    const post = await prisma.blogPost.findUnique({
+      where: { id },
+      include: {
+        author: {
+          select: {
+            name: true,
+            writerProfile: { select: { displayName: true, headline: true, slug: true, status: true, trusted: true } },
+          },
+        },
+        reviewedBy: { select: { name: true } },
+      },
+    });
     if (!post) {
       return NextResponse.json({ error: "Post not found" }, { status: 404 });
     }
@@ -38,6 +50,20 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (body.status === "PUBLISHED") {
       await requirePermission("cms.publish");
     }
+    // Sending a writer's submission back is an editorial decision too.
+    const requestingChanges = body.status === "CHANGES_REQUESTED" && existing.status !== "CHANGES_REQUESTED";
+    if (requestingChanges) {
+      await requirePermission("cms.publish");
+      if (!body.reviewNote?.trim()) {
+        return NextResponse.json({ error: "Tell the writer what to change." }, { status: 400 });
+      }
+    }
+    if (body.status === "IN_REVIEW" && existing.status !== "IN_REVIEW") {
+      return NextResponse.json({ error: "Only the writer can submit a post for review." }, { status: 400 });
+    }
+    // An editor publishing someone else's post is the "reviewed by" signal
+    // shown on the public page.
+    const reviewingOthers = isPublishing && existing.authorId !== user.id;
 
     // A title edit alone doesn't change the slug — leave it alone so
     // published links don't silently break; only an explicit slug edit does.
@@ -56,16 +82,48 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         ...(body.seoTitle !== undefined ? { seoTitle: body.seoTitle } : {}),
         ...(body.seoDescription !== undefined ? { seoDescription: body.seoDescription } : {}),
         ...(body.status !== undefined ? { status: body.status } : {}),
-        ...(isPublishing ? { publishedAt: new Date() } : {}),
+        ...(isPublishing ? { publishedAt: new Date(), reviewNote: null } : {}),
+        ...(reviewingOthers ? { reviewedById: user.id, reviewedAt: new Date() } : {}),
+        ...(requestingChanges ? { reviewNote: body.reviewNote } : {}),
       },
     });
 
     await recordAuditLog({
       actorId: user.id,
-      action: isPublishing ? "BLOG_POST_PUBLISHED" : "BLOG_POST_UPDATED",
+      action: isPublishing
+        ? "BLOG_POST_PUBLISHED"
+        : requestingChanges
+          ? "BLOG_POST_CHANGES_REQUESTED"
+          : "BLOG_POST_UPDATED",
       resourceType: "BlogPost",
       resourceId: post.id,
     });
+
+    // Tell a guest writer what happened to their submission.
+    if ((isPublishing || requestingChanges) && existing.authorId !== user.id) {
+      const author = await prisma.user.findUnique({
+        where: { id: existing.authorId },
+        select: { writerProfile: { select: { id: true } } },
+      });
+      if (author?.writerProfile) {
+        await createNotification({
+          userId: existing.authorId,
+          type: "GENERAL",
+          email: true,
+          ...(isPublishing
+            ? {
+                title: "Your post is live",
+                body: `"${post.title}" has been reviewed and published.`,
+                linkUrl: `/blog/${post.slug}`,
+              }
+            : {
+                title: "Your editor requested changes",
+                body: `"${post.title}": ${body.reviewNote}`,
+                linkUrl: `/write/posts/${post.id}`,
+              }),
+        });
+      }
+    }
 
     return NextResponse.json({ post });
   } catch (error) {

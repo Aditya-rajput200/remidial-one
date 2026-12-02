@@ -1,13 +1,25 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, Upload } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Textarea } from "@/components/ui/Textarea";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 
-type Option = { id: string; text: string };
+type Option = { id: string; text: string; imageUrl?: string };
+
+/** Option label with an optional picture (Class 3–5 picture-choice questions). */
+function OptionLabel({ opt }: { opt: Option }) {
+  if (!opt.imageUrl) return <>{opt.text}</>;
+  return (
+    <span className="flex flex-col gap-2">
+      {/* eslint-disable-next-line @next/next/no-img-element -- author-supplied URL of unknown host */}
+      <img src={opt.imageUrl} alt={opt.text} className="max-h-40 w-auto rounded-lg object-contain" loading="lazy" />
+      <span>{opt.text}</span>
+    </span>
+  );
+}
 
 export function AnswerInput({
   type,
@@ -41,7 +53,7 @@ export function AnswerInput({
               onChange={() => onChange({ selectedOptionId: opt.id })}
               className="h-4 w-4"
             />
-            {opt.text}
+            <OptionLabel opt={opt} />
           </label>
         ))}
       </div>
@@ -68,10 +80,52 @@ export function AnswerInput({
               }
               className="h-4 w-4"
             />
-            {opt.text}
+            <OptionLabel opt={opt} />
           </label>
         ))}
       </div>
+    );
+  }
+
+  if (type === "SEQUENCE") {
+    const items = (content.items as Option[]) ?? [];
+    // Until the student moves something, show (and save nothing for) the scrambled order.
+    const saved = (response?.order as string[] | undefined) ?? [];
+    const order = saved.length === items.length && saved.every((id) => items.some((i) => i.id === id)) ? saved : items.map((i) => i.id);
+    const move = (from: number, to: number) => {
+      if (to < 0 || to >= order.length) return;
+      const next = [...order];
+      [next[from], next[to]] = [next[to], next[from]];
+      onChange({ order: next });
+    };
+    return (
+      <ol className="flex flex-col gap-2.5" aria-label="Put these in the right order">
+        {order.map((id, i) => {
+          const item = items.find((x) => x.id === id)!;
+          return (
+            <li key={id} className="flex items-center gap-3 rounded-xl border border-border px-4 py-3 text-sm">
+              <span className="w-5 shrink-0 font-semibold text-muted">{i + 1}</span>
+              <span className="flex-1">
+                <OptionLabel opt={item} />
+              </span>
+              <button type="button" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label={`Move “${item.text}” up`} className="flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-ink disabled:opacity-30">
+                <ArrowUp className="h-5 w-5" />
+              </button>
+              <button type="button" onClick={() => move(i, i + 1)} disabled={i === order.length - 1} aria-label={`Move “${item.text}” down`} className="flex h-11 w-11 items-center justify-center rounded-lg text-muted hover:bg-surface hover:text-ink disabled:opacity-30">
+                <ArrowDown className="h-5 w-5" />
+              </button>
+            </li>
+          );
+        })}
+        {saved.length === 0 ? (
+          // Moving an item saves; this lets a student keep the order as shown.
+          <li className="list-none">
+            <Button type="button" variant="secondary-outline" size="sm" className="w-fit" onClick={() => onChange({ order })}>
+              Keep this order
+            </Button>
+          </li>
+        ) : null}
+      </ol>
     );
   }
 

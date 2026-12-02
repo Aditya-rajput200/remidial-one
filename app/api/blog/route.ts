@@ -4,6 +4,7 @@ import { parsePagination } from "@/lib/api/pagination";
 import { errorResponse } from "@/lib/api/respond";
 import { redirectedBlogSlugs } from "@/lib/seo/redirects";
 import type { Prisma } from "@/lib/generated/prisma/client";
+import { BYLINE_AUTHOR_SELECT, resolveByline } from "@/lib/blog/byline";
 
 // Public blog listing — published posts only.
 export async function GET(request: NextRequest) {
@@ -45,15 +46,18 @@ export async function GET(request: NextRequest) {
           tags: true,
           publishedAt: true,
           content: true,
-          author: { select: { name: true, avatarUrl: true } },
+          author: { select: BYLINE_AUTHOR_SELECT },
+          aiDraft: { select: { id: true } },
         },
       }),
       prisma.blogPost.count({ where }),
     ]);
 
     return NextResponse.json({
-      posts: posts.map(({ content, ...post }) => ({
+      posts: posts.map(({ content, author, aiDraft, ...post }) => ({
         ...post,
+        // Same credit as the post page: guest writer / editorial author / staff.
+        author: (({ name, avatarUrl }) => ({ name, avatarUrl }))(resolveByline({ author, aiDraft })),
         readTimeMinutes: Math.max(1, Math.ceil(content.replace(/<[^>]+>/g, " ").trim().split(/\s+/).length / 200)),
       })),
       total,

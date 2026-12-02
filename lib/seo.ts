@@ -9,7 +9,7 @@ export const SITE_PHONE = "+919334857780";
 export const SITE_PHONE_DISPLAY = "+91 93348 57780";
 // Support WhatsApp line — deliberately separate from SITE_PHONE above, which
 // is the general contact number used for tel: links and JSON-LD.
-export const SITE_WHATSAPP = "919470448026";
+export const SITE_WHATSAPP = "919135313172";
 
 /** Builds a wa.me deep link that opens a chat with SITE_WHATSAPP, optionally pre-filled. */
 export function whatsappHref(message?: string): string {
@@ -178,6 +178,49 @@ export function faqJsonLd(faqs: { question: string; answer: string }[]) {
   };
 }
 
+/** A schema.org Person for bylines and author pages (E-E-A-T). Undefined fields are dropped by JSON.stringify. */
+export type PersonSchemaInput = {
+  name: string;
+  /** Site-relative author page path, e.g. /blog/authors/jane-doe */
+  path?: string | null;
+  jobTitle?: string | null;
+  description?: string | null;
+  imageUrl?: string | null;
+  sameAs?: string[];
+  knowsAbout?: string[];
+  credentials?: string[];
+  worksFor?: string | null;
+  yearsExperience?: number | null;
+};
+
+export function personJsonLd(p: PersonSchemaInput) {
+  return {
+    "@type": "Person",
+    ...(p.path ? { "@id": `${SITE_URL}${p.path}#person`, url: `${SITE_URL}${p.path}` } : {}),
+    name: p.name,
+    jobTitle: p.jobTitle ?? undefined,
+    description: p.description ?? undefined,
+    image: p.imageUrl ?? undefined,
+    sameAs: p.sameAs?.length ? p.sameAs : undefined,
+    knowsAbout: p.knowsAbout?.length ? p.knowsAbout : undefined,
+    hasCredential: p.credentials?.length
+      ? p.credentials.map((name) => ({ "@type": "EducationalOccupationalCredential", name }))
+      : undefined,
+    worksFor: p.worksFor ? { "@type": "Organization", name: p.worksFor } : undefined,
+    hasOccupation:
+      p.jobTitle && p.yearsExperience
+        ? {
+            "@type": "Occupation",
+            name: p.jobTitle,
+            experienceRequirements: {
+              "@type": "OccupationalExperienceRequirements",
+              monthsOfExperience: p.yearsExperience * 12,
+            },
+          }
+        : undefined,
+  };
+}
+
 export function articleJsonLd(input: {
   title: string;
   description: string;
@@ -188,23 +231,48 @@ export function articleJsonLd(input: {
   imageUrl?: string | null;
   authorTitle?: string | null;
   authorBio?: string | null;
+  /** Richer author entity; when present it replaces authorName/Title/Bio. */
+  author?: PersonSchemaInput;
+  /** Editor who reviewed the post before publishing. */
+  reviewer?: PersonSchemaInput | null;
+  section?: string | null;
+  keywords?: string[];
+  wordCount?: number;
 }) {
+  const url = `${SITE_URL}${input.path}`;
+  const author = input.author ?? {
+    name: input.authorName,
+    jobTitle: input.authorTitle,
+    description: input.authorBio,
+  };
   return {
     "@context": "https://schema.org",
     "@type": "BlogPosting",
+    "@id": `${url}#article`,
     headline: input.title,
     description: input.description,
-    url: `${SITE_URL}${input.path}`,
+    url,
+    mainEntityOfPage: { "@type": "WebPage", "@id": url, ...(input.reviewer ? { reviewedBy: personJsonLd(input.reviewer) } : {}) },
     datePublished: input.publishedAt,
     dateModified: input.updatedAt,
     image: input.imageUrl ?? undefined,
-    author: {
-      "@type": "Person",
-      name: input.authorName,
-      jobTitle: input.authorTitle ?? undefined,
-      description: input.authorBio ?? undefined,
-    },
-    publisher: { "@type": "EducationalOrganization", name: SITE_NAME },
+    inLanguage: "en-IN",
+    articleSection: input.section ?? undefined,
+    keywords: input.keywords?.length ? input.keywords.join(", ") : undefined,
+    wordCount: input.wordCount,
+    author: personJsonLd(author),
+    publisher: { "@type": "EducationalOrganization", "@id": ORGANIZATION_ID, name: SITE_NAME, url: SITE_URL },
+  };
+}
+
+/** Author page: ProfilePage whose main entity is the writer. */
+export function profilePageJsonLd(input: { path: string; person: PersonSchemaInput; dateModified?: string }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    url: `${SITE_URL}${input.path}`,
+    dateModified: input.dateModified,
+    mainEntity: personJsonLd({ ...input.person, path: input.path }),
   };
 }
 

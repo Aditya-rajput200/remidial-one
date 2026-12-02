@@ -51,9 +51,12 @@ export function RichTextEditor({
   value,
   onChange,
   placeholder = "Start writing…",
+  uploadUrl = "/api/admin/blog/upload",
 }: {
   value: string;
   onChange: (html: string) => void;
+  /** Writer studio passes /api/writer/upload. */
+  uploadUrl?: string;
   placeholder?: string;
 }) {
   const editorRef = useRef<HTMLDivElement>(null);
@@ -119,7 +122,7 @@ export function RichTextEditor({
     setUploading(true);
     const formData = new FormData();
     formData.append("file", file);
-    const response = await fetch("/api/admin/blog/upload", { method: "POST", body: formData });
+    const response = await fetch(uploadUrl, { method: "POST", body: formData });
     const body = await response.json().catch(() => ({}));
     setUploading(false);
     if (!response.ok || !body.url) {

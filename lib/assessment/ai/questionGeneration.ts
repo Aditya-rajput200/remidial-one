@@ -1,4 +1,5 @@
 import "server-only";
+import { ensureCurrentVersion } from "@/lib/questionbank/versioning";
 import { prisma } from "@/lib/db/prisma";
 import { getAIProvider } from "@/lib/ai/provider";
 import { questionContentSchemas, type QuestionTypeKey } from "@/lib/validation/question";
@@ -128,6 +129,9 @@ export async function generateQuestions(
     orderBy: { createdAt: "desc" },
     take: toCreate.length,
   });
+
+  // createMany can't write related rows: give each new question its v1 (DRAFT, unreviewed).
+  for (const { id } of created) await ensureCurrentVersion(id);
 
   return { ok: true, created: toCreate.length, rejected, questionIds: created.map((q) => q.id) };
 }

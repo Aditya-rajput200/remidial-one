@@ -26,12 +26,12 @@ describe("buildWhatsappMessage", () => {
     expect(
       buildWhatsappMessage({ classLevel: "10", subject: "Maths", board: "CBSE", need: "board exam revision", pagePath: "/online-tuition/class-10" }),
     ).toBe(
-      "Hi Remedial One, I'm looking for board exam revision with CBSE Class 10 Maths. Could you tell me about the free learning-gap assessment? (via /online-tuition/class-10)",
+      "Hi Remedial One! I'm looking for board exam revision for CBSE Class 10 Maths. Could you explain how the free learning-gap assessment works and suggest the next step? I found you while browsing /online-tuition/class-10.",
     );
   });
   it("degrades gracefully with no context", () => {
     expect(buildWhatsappMessage({})).toBe(
-      "Hi Remedial One, I'm looking for 1-to-1 tuition. Could you tell me about the free learning-gap assessment?",
+      "Hi Remedial One! I'm looking for one-to-one tuition. Could you explain how the free learning-gap assessment works and suggest the next step?",
     );
   });
 });
