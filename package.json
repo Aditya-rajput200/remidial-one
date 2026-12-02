@@ -13,6 +13,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "prisma:studio": "prisma studio",
+    "content:sync": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/sync-content-db.ts",
+    "syllabus:import": "tsx --conditions=react-server --tsconfig tsconfig.json scripts/import-syllabus.ts",
     "db:seed": "prisma db seed",
     "seo:audit": "tsx --tsconfig tsconfig.json scripts/seo-audit.ts",
     "indexnow": "tsx --tsconfig tsconfig.json scripts/indexnow-submit.ts"

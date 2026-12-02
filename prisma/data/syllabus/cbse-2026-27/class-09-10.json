@@ -1,0 +1,166 @@
+{
+  "board": "CBSE",
+  "academicYear": "2026-27",
+  "source": "Class 9: new NCERT Ganita Manjari, Exploration, Understanding Society (2026-27, via kedovo.com/tiwariacademy.com). Class 10: rationalised NCERT (2023), confirmed unchanged for 2026-27 via kedovo.com/learncbse.net. Read 2026-12-03.",
+  "syllabi": [
+    {
+      "classLevel": 9,
+      "subject": "mathematics",
+      "title": "Ganita Manjari (IX) Parts 1 & 2",
+      "notes": "Part 1 (1–8) titles from two third-party sources. Part 2 (9–14) exact titles weren't published in the sources — these are descriptive names; rename from the book. Topics are drafts.",
+      "chapters": [
+        { "name": "Orienting Yourself: The Use of Coordinates", "topics": ["The Cartesian plane", "Plotting points", "Distance between points", "Coordinates in real life"] },
+        { "name": "Introduction to Linear Polynomials", "topics": ["Polynomials in one variable", "Linear polynomials", "Zeros of a linear polynomial", "Graphs of linear polynomials"] },
+        { "name": "The World of Numbers", "topics": ["Rational numbers", "Irrational numbers", "Real numbers on the number line", "Decimal expansions"] },
+        { "name": "Exploring Algebraic Identities", "topics": ["Standard identities", "Factorisation using identities", "Visual proofs of identities"] },
+        { "name": "I'm Up and Down, and Round and Round", "topics": ["Periodic patterns", "Rotations and circles", "Angles and turns"] },
+        { "name": "Measuring Space: Perimeter and Area", "topics": ["Perimeter", "Area of triangles (Heron's formula)", "Area of quadrilaterals", "Area of composite figures"] },
+        { "name": "The Mathematics of Maybe: Introduction to Probability", "topics": ["Experiments and outcomes", "Empirical probability", "Theoretical probability"] },
+        { "name": "Predicting What Comes Next: Exploring Sequences and Progressions", "topics": ["Sequences", "Arithmetic progressions", "General term", "Patterns and prediction"] },
+        { "name": "Propositions and their Converses", "topics": ["Statements and propositions", "Converse of a statement", "Reasoning and proof"] },
+        { "name": "Data Handling", "topics": ["Collecting and organising data", "Graphical representation", "Mean, median and mode"] },
+        { "name": "Algorithms", "topics": ["What is an algorithm", "Step-by-step procedures", "Algorithms in mathematics"] },
+        { "name": "Quadrilaterals", "topics": ["Properties of quadrilaterals", "Parallelograms", "Mid-point theorem"] },
+        { "name": "Linear Equations in Two Variables", "topics": ["Equations in two variables", "Solutions", "Graph of a linear equation"] },
+        { "name": "Surface Area and Volume", "topics": ["Surface area of solids", "Volume of solids", "Spheres, cones and cylinders"] }
+      ]
+    },
+    {
+      "classLevel": 9,
+      "subject": "science",
+      "title": "Exploration (IX)",
+      "notes": "Chapters from one third-party source (kedovo.com) for the new NCERT Exploration book. Topics are drafts.",
+      "chapters": [
+        { "name": "Exploration: Entering the World of Secondary Science", "topics": ["Scientific inquiry", "Measurement and units", "Laboratory safety"] },
+        { "name": "Cell: The Building Block of Life", "topics": ["Discovery of the cell", "Cell structure", "Cell organelles", "Plant and animal cells"] },
+        { "name": "Tissues in Action", "topics": ["Plant tissues", "Animal tissues", "Structure and function"] },
+        { "name": "Describing Motion Around Us", "topics": ["Distance and displacement", "Speed and velocity", "Acceleration", "Motion graphs"] },
+        { "name": "Exploring Mixtures and their Separation", "topics": ["Types of mixtures", "Solutions, suspensions and colloids", "Separation techniques"] },
+        { "name": "How Forces Affect Motion", "topics": ["Balanced and unbalanced forces", "Newton's laws of motion", "Momentum"] },
+        { "name": "Work, Energy and Simple Machines", "topics": ["Work", "Kinetic and potential energy", "Power", "Simple machines"] },
+        { "name": "Journey Inside the Atom", "topics": ["Subatomic particles", "Atomic models", "Electron configuration"] },
+        { "name": "Atomic Foundations of Matter", "topics": ["Atoms and molecules", "Atomic and molecular mass", "Mole concept"] },
+        { "name": "Sound Waves: Characteristics and Applications", "topics": ["Production and propagation of sound", "Characteristics of sound", "Echo and ultrasound"] },
+        { "name": "Reproduction: How Life Continues", "topics": ["Asexual reproduction", "Sexual reproduction", "Reproduction in plants and animals"] },
+        { "name": "Patterns in Life: Diversity and Classification", "topics": ["Basis of classification", "Hierarchy of classification", "Major groups of organisms"] },
+        { "name": "Earth as a System: Energy, Matter and Life", "topics": ["Spheres of the Earth", "Energy flow", "Biogeochemical cycles"] }
+      ]
+    },
+    {
+      "classLevel": 9,
+      "subject": "social-science",
+      "title": "Understanding Society: India and Beyond (IX) Part 1",
+      "notes": "Part 1 chapters from one third-party source (kedovo.com). Part 2 was released in late September 2026 but no chapter list was available — add it from the book. Topics are drafts.",
+      "chapters": [
+        { "name": "Understanding Social Science", "topics": ["What social science studies", "Disciplines of social science", "Methods and sources"] },
+        { "name": "Shaping of the Earth's Surface", "topics": ["Interior of the Earth", "Endogenic and exogenic forces", "Landforms"] },
+        { "name": "Atmosphere and Climate", "topics": ["Structure of the atmosphere", "Weather and climate", "Climate of India"] },
+        { "name": "Early Humans and Beginning of Civilisation", "topics": ["Early humans", "Agriculture and settlement", "Early civilisations"] },
+        { "name": "State and Society up to 1000 CE", "topics": ["Early states", "Society and economy", "Culture"] },
+        { "name": "Democracy", "topics": ["What is democracy", "Features of democracy", "Democracy in India"] },
+        { "name": "Elections", "topics": ["Why elections", "Electoral system in India", "Free and fair elections"] },
+        { "name": "Building Blocks in Economics: The Problem of Choice", "topics": ["Scarcity and choice", "Opportunity cost", "Basic economic problems"] },
+        { "name": "The Price Puzzle: What Drives the Market", "topics": ["Demand", "Supply", "Price determination"] }
+      ]
+    },
+    {
+      "classLevel": 10,
+      "subject": "mathematics",
+      "title": "Mathematics (X) — NCERT rationalised",
+      "notes": "Rationalised NCERT (2023) chapter list, confirmed for 2026-27 by two third-party sources. Topics are drafts from chapter content — verify before publishing.",
+      "chapters": [
+        { "name": "Real Numbers", "topics": ["Fundamental Theorem of Arithmetic", "HCF and LCM by prime factorisation", "Irrational numbers and proofs"] },
+        { "name": "Polynomials", "topics": ["Zeros of a polynomial", "Geometrical meaning of zeros", "Relationship between zeros and coefficients"] },
+        { "name": "Pair of Linear Equations in Two Variables", "topics": ["Graphical method", "Substitution method", "Elimination method", "Word problems"] },
+        { "name": "Quadratic Equations", "topics": ["Standard form", "Solution by factorisation", "Quadratic formula", "Nature of roots"] },
+        { "name": "Arithmetic Progressions", "topics": ["nth term of an AP", "Sum of first n terms", "Applications"] },
+        { "name": "Triangles", "topics": ["Similar figures", "Basic Proportionality Theorem", "Criteria for similarity"] },
+        { "name": "Coordinate Geometry", "topics": ["Distance formula", "Section formula", "Midpoint"] },
+        { "name": "Introduction to Trigonometry", "topics": ["Trigonometric ratios", "Ratios of specific angles", "Trigonometric identities"] },
+        { "name": "Some Applications of Trigonometry", "topics": ["Heights and distances", "Angles of elevation and depression"] },
+        { "name": "Circles", "topics": ["Tangent to a circle", "Number of tangents from a point", "Length of tangents"] },
+        { "name": "Areas Related to Circles", "topics": ["Area of sector", "Area of segment", "Combinations of figures"] },
+        { "name": "Surface Areas and Volumes", "topics": ["Surface area of combined solids", "Volume of combined solids"] },
+        { "name": "Statistics", "topics": ["Mean of grouped data", "Mode of grouped data", "Median of grouped data"] },
+        { "name": "Probability", "topics": ["Theoretical probability", "Complementary events", "Simple problems"] }
+      ]
+    },
+    {
+      "classLevel": 10,
+      "subject": "science",
+      "title": "Science (X) — NCERT rationalised",
+      "notes": "Rationalised NCERT (2023) chapter list, confirmed for 2026-27. Topics are drafts.",
+      "chapters": [
+        { "name": "Chemical Reactions and Equations", "topics": ["Chemical equations", "Balancing equations", "Types of chemical reactions", "Oxidation and reduction"] },
+        { "name": "Acids, Bases and Salts", "topics": ["Properties of acids and bases", "pH scale", "Salts and their uses"] },
+        { "name": "Metals and Non-metals", "topics": ["Physical and chemical properties", "Reactivity series", "Ionic compounds", "Extraction and corrosion"] },
+        { "name": "Carbon and its Compounds", "topics": ["Covalent bonding", "Versatile nature of carbon", "Functional groups", "Chemical properties"] },
+        { "name": "Life Processes", "topics": ["Nutrition", "Respiration", "Transportation", "Excretion"] },
+        { "name": "Control and Coordination", "topics": ["Nervous system", "Reflex action", "Coordination in plants", "Hormones in animals"] },
+        { "name": "How do Organisms Reproduce?", "topics": ["Asexual reproduction", "Sexual reproduction in plants", "Human reproduction", "Reproductive health"] },
+        { "name": "Heredity", "topics": ["Inherited traits", "Mendel's experiments", "Sex determination"] },
+        { "name": "Light: Reflection and Refraction", "topics": ["Spherical mirrors", "Mirror formula", "Refraction and refractive index", "Lenses and lens formula"] },
+        { "name": "The Human Eye and the Colourful World", "topics": ["The human eye", "Defects of vision", "Dispersion", "Scattering of light"] },
+        { "name": "Electricity", "topics": ["Current and potential difference", "Ohm's law", "Resistance in series and parallel", "Heating effect and power"] },
+        { "name": "Magnetic Effects of Electric Current", "topics": ["Magnetic field lines", "Field due to a current", "Force on a conductor", "Domestic circuits"] },
+        { "name": "Our Environment", "topics": ["Ecosystem", "Food chains and webs", "Ozone layer", "Waste management"] }
+      ]
+    },
+    {
+      "classLevel": 10,
+      "subject": "social-science",
+      "title": "Social Science (X) — NCERT rationalised",
+      "notes": "Rationalised NCERT (2023) chapters across History, Geography, Political Science and Economics, confirmed for 2026-27. Chapter names are prefixed with the book area. Topics are drafts.",
+      "chapters": [
+        { "name": "History: The Rise of Nationalism in Europe", "topics": ["French Revolution and the nation", "Nationalism in the 19th century", "Unification of Italy and Germany"] },
+        { "name": "History: Nationalism in India", "topics": ["First World War and Khilafat", "Non-Cooperation Movement", "Civil Disobedience Movement", "Sense of collective belonging"] },
+        { "name": "History: The Making of a Global World", "topics": ["Pre-modern world", "19th-century global economy", "Inter-war economy", "Post-war world"] },
+        { "name": "History: The Age of Industrialisation", "topics": ["Before the industrial revolution", "Factories", "Industrialisation in the colonies"] },
+        { "name": "History: Print Culture and the Modern World", "topics": ["First printed books", "Print revolution", "Print in India"] },
+        { "name": "Geography: Resources and Development", "topics": ["Types of resources", "Resource planning", "Land and soil resources"] },
+        { "name": "Geography: Forest and Wildlife Resources", "topics": ["Biodiversity", "Conservation", "Community and conservation"] },
+        { "name": "Geography: Water Resources", "topics": ["Water scarcity", "Multipurpose projects", "Rainwater harvesting"] },
+        { "name": "Geography: Agriculture", "topics": ["Types of farming", "Cropping seasons", "Major crops"] },
+        { "name": "Geography: Minerals and Energy Resources", "topics": ["Minerals", "Conventional energy", "Non-conventional energy"] },
+        { "name": "Geography: Manufacturing Industries", "topics": ["Importance of manufacturing", "Agro-based and mineral-based industries", "Industrial pollution"] },
+        { "name": "Geography: Lifelines of National Economy", "topics": ["Transport", "Communication", "International trade"] },
+        { "name": "Political Science: Power Sharing", "topics": ["Belgium and Sri Lanka", "Why power sharing", "Forms of power sharing"] },
+        { "name": "Political Science: Federalism", "topics": ["What is federalism", "Federalism in India", "Decentralisation"] },
+        { "name": "Political Science: Gender, Religion and Caste", "topics": ["Gender and politics", "Religion and communalism", "Caste and politics"] },
+        { "name": "Political Science: Political Parties", "topics": ["Why parties", "Party systems", "National and state parties", "Challenges and reforms"] },
+        { "name": "Political Science: Outcomes of Democracy", "topics": ["Accountable government", "Economic growth", "Dignity and freedom"] },
+        { "name": "Economics: Development", "topics": ["Development goals", "National income and per capita income", "Human Development Index", "Sustainability"] },
+        { "name": "Economics: Sectors of the Indian Economy", "topics": ["Primary, secondary and tertiary sectors", "Organised and unorganised sectors", "Public and private sectors"] },
+        { "name": "Economics: Money and Credit", "topics": ["Money as medium of exchange", "Formal and informal credit", "Self-help groups"] },
+        { "name": "Economics: Globalisation and the Indian Economy", "topics": ["MNCs", "Foreign trade", "Impact of globalisation"] },
+        { "name": "Economics: Consumer Rights", "topics": ["Consumer protection", "Rights and duties", "Consumer courts"] }
+      ]
+    },
+    {
+      "classLevel": 10,
+      "subject": "english",
+      "title": "First Flight & Footprints without Feet (X)",
+      "notes": "Rationalised NCERT (2023) lessons, confirmed for 2026-27 (prose lessons as listed; poems not included in the source list). Skill topics are a suggested template.",
+      "chapters": [
+        { "name": "First Flight: A Letter to God", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "First Flight: Nelson Mandela", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "First Flight: Two Stories about Flying", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "First Flight: From the Diary of Anne Frank", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "First Flight: Glimpses of India", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "First Flight: Mijbil the Otter", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "First Flight: Madam Rides the Bus", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "First Flight: The Sermon at Benares", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "First Flight: The Proposal", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "Footprints: A Triumph of Surgery", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Footprints: The Thief's Story", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Footprints: The Midnight Visitor", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Footprints: A Question of Trust", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Footprints: Footprints without Feet", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Footprints: The Making of a Scientist", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Footprints: The Necklace", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Footprints: Bholi", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Footprints: The Book That Saved the Earth", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] }
+      ]
+    }
+  ]
+}

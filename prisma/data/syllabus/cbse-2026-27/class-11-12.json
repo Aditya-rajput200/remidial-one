@@ -1,0 +1,220 @@
+{
+  "board": "CBSE",
+  "academicYear": "2026-27",
+  "source": "Rationalised NCERT (2023) textbooks for Classes 11–12; no replacement books reported for 2026-27 (kedovo.com, read 2026-12-03). Chapter counts match the source: Physics 14/14, Chemistry 9/10, Maths 14/13, Biology 19/13.",
+  "syllabi": [
+    {
+      "classLevel": 11,
+      "subject": "physics",
+      "title": "Physics (XI) Parts I & II",
+      "notes": "Rationalised NCERT chapter list. Topics are drafts from chapter content — verify before publishing.",
+      "chapters": [
+        { "name": "Units and Measurements", "topics": ["SI units", "Significant figures", "Dimensions and dimensional analysis", "Errors in measurement"] },
+        { "name": "Motion in a Straight Line", "topics": ["Position, path length and displacement", "Velocity and speed", "Acceleration", "Kinematic equations"] },
+        { "name": "Motion in a Plane", "topics": ["Vectors and their addition", "Resolution of vectors", "Projectile motion", "Uniform circular motion"] },
+        { "name": "Laws of Motion", "topics": ["Newton's laws", "Momentum and impulse", "Friction", "Circular motion dynamics"] },
+        { "name": "Work, Energy and Power", "topics": ["Work–energy theorem", "Kinetic and potential energy", "Conservation of energy", "Collisions", "Power"] },
+        { "name": "System of Particles and Rotational Motion", "topics": ["Centre of mass", "Torque and angular momentum", "Moment of inertia", "Rolling motion"] },
+        { "name": "Gravitation", "topics": ["Universal law of gravitation", "Acceleration due to gravity", "Gravitational potential energy", "Escape speed and satellites"] },
+        { "name": "Mechanical Properties of Solids", "topics": ["Stress and strain", "Hooke's law", "Elastic moduli"] },
+        { "name": "Mechanical Properties of Fluids", "topics": ["Pressure", "Bernoulli's principle", "Viscosity", "Surface tension"] },
+        { "name": "Thermal Properties of Matter", "topics": ["Temperature and heat", "Thermal expansion", "Specific heat and calorimetry", "Heat transfer"] },
+        { "name": "Thermodynamics", "topics": ["Zeroth and first laws", "Thermodynamic processes", "Second law", "Heat engines"] },
+        { "name": "Kinetic Theory", "topics": ["Ideal gas behaviour", "Kinetic interpretation of temperature", "Equipartition of energy", "Mean free path"] },
+        { "name": "Oscillations", "topics": ["Simple harmonic motion", "Energy in SHM", "Simple pendulum", "Spring oscillations"] },
+        { "name": "Waves", "topics": ["Transverse and longitudinal waves", "Speed of a wave", "Superposition and standing waves", "Beats"] }
+      ]
+    },
+    {
+      "classLevel": 11,
+      "subject": "chemistry",
+      "title": "Chemistry (XI) Parts I & II",
+      "notes": "Rationalised NCERT chapter list. Topics are drafts.",
+      "chapters": [
+        { "name": "Some Basic Concepts of Chemistry", "topics": ["Laws of chemical combination", "Mole concept", "Empirical and molecular formula", "Stoichiometry"] },
+        { "name": "Structure of Atom", "topics": ["Atomic models", "Bohr's model", "Quantum numbers", "Electronic configuration"] },
+        { "name": "Classification of Elements and Periodicity in Properties", "topics": ["Modern periodic law", "Periodic table", "Periodic trends"] },
+        { "name": "Chemical Bonding and Molecular Structure", "topics": ["Ionic and covalent bonds", "VSEPR theory", "Hybridisation", "Molecular orbital theory", "Hydrogen bonding"] },
+        { "name": "Thermodynamics", "topics": ["System and surroundings", "First law and enthalpy", "Hess's law", "Entropy and Gibbs energy"] },
+        { "name": "Equilibrium", "topics": ["Chemical equilibrium", "Le Chatelier's principle", "Ionic equilibrium", "pH and buffers"] },
+        { "name": "Redox Reactions", "topics": ["Oxidation number", "Balancing redox equations", "Redox reactions and electrode processes"] },
+        { "name": "Organic Chemistry – Some Basic Principles and Techniques", "topics": ["Classification and IUPAC nomenclature", "Isomerism", "Electronic effects", "Purification and analysis"] },
+        { "name": "Hydrocarbons", "topics": ["Alkanes", "Alkenes", "Alkynes", "Aromatic hydrocarbons"] }
+      ]
+    },
+    {
+      "classLevel": 11,
+      "subject": "mathematics",
+      "title": "Mathematics (XI)",
+      "notes": "Rationalised NCERT chapter list. Topics are drafts.",
+      "chapters": [
+        { "name": "Sets", "topics": ["Types of sets", "Subsets", "Venn diagrams", "Operations on sets"] },
+        { "name": "Relations and Functions", "topics": ["Cartesian product", "Relations", "Functions", "Graphs of functions"] },
+        { "name": "Trigonometric Functions", "topics": ["Angles and radian measure", "Trigonometric functions", "Sum and difference formulae"] },
+        { "name": "Complex Numbers and Quadratic Equations", "topics": ["Complex numbers", "Algebra of complex numbers", "Argand plane", "Quadratic equations"] },
+        { "name": "Linear Inequalities", "topics": ["Inequalities in one variable", "Graphical solution"] },
+        { "name": "Permutations and Combinations", "topics": ["Fundamental principle of counting", "Permutations", "Combinations"] },
+        { "name": "Binomial Theorem", "topics": ["Binomial theorem for positive integers", "General and middle terms"] },
+        { "name": "Sequences and Series", "topics": ["Arithmetic progression", "Geometric progression", "AM–GM relation"] },
+        { "name": "Straight Lines", "topics": ["Slope of a line", "Forms of the equation of a line", "Distance of a point from a line"] },
+        { "name": "Conic Sections", "topics": ["Circle", "Parabola", "Ellipse", "Hyperbola"] },
+        { "name": "Introduction to Three Dimensional Geometry", "topics": ["Coordinate axes in space", "Distance formula in 3D"] },
+        { "name": "Limits and Derivatives", "topics": ["Limits", "Algebra of limits", "Derivatives", "Derivatives of polynomials and trigonometric functions"] },
+        { "name": "Statistics", "topics": ["Measures of dispersion", "Variance and standard deviation"] },
+        { "name": "Probability", "topics": ["Events", "Axiomatic approach to probability"] }
+      ]
+    },
+    {
+      "classLevel": 11,
+      "subject": "biology",
+      "title": "Biology (XI)",
+      "notes": "Rationalised NCERT chapter list. Topics are drafts.",
+      "chapters": [
+        { "name": "The Living World", "topics": ["Characteristics of living organisms", "Diversity", "Taxonomic categories"] },
+        { "name": "Biological Classification", "topics": ["Five-kingdom classification", "Monera, Protista and Fungi", "Viruses and lichens"] },
+        { "name": "Plant Kingdom", "topics": ["Algae", "Bryophytes", "Pteridophytes", "Gymnosperms and angiosperms"] },
+        { "name": "Animal Kingdom", "topics": ["Basis of classification", "Non-chordates", "Chordates"] },
+        { "name": "Morphology of Flowering Plants", "topics": ["Root, stem and leaf", "Inflorescence and flower", "Fruit and seed"] },
+        { "name": "Anatomy of Flowering Plants", "topics": ["Tissues", "Tissue systems", "Anatomy of dicots and monocots"] },
+        { "name": "Structural Organisation in Animals", "topics": ["Animal tissues", "Frog: morphology and anatomy"] },
+        { "name": "Cell: The Unit of Life", "topics": ["Cell theory", "Prokaryotic cells", "Eukaryotic cells and organelles"] },
+        { "name": "Biomolecules", "topics": ["Carbohydrates, proteins and lipids", "Nucleic acids", "Enzymes"] },
+        { "name": "Cell Cycle and Cell Division", "topics": ["Cell cycle", "Mitosis", "Meiosis"] },
+        { "name": "Photosynthesis in Higher Plants", "topics": ["Light reactions", "Calvin cycle", "C4 pathway", "Photorespiration"] },
+        { "name": "Respiration in Plants", "topics": ["Glycolysis", "Krebs cycle", "Electron transport system", "Respiratory quotient"] },
+        { "name": "Plant Growth and Development", "topics": ["Growth", "Differentiation", "Plant growth regulators"] },
+        { "name": "Breathing and Exchange of Gases", "topics": ["Respiratory organs", "Mechanism of breathing", "Exchange and transport of gases"] },
+        { "name": "Body Fluids and Circulation", "topics": ["Blood and lymph", "Human heart", "Cardiac cycle", "Disorders"] },
+        { "name": "Excretory Products and their Elimination", "topics": ["Human excretory system", "Urine formation", "Regulation of kidney function"] },
+        { "name": "Locomotion and Movement", "topics": ["Types of movement", "Muscle contraction", "Skeletal system and joints"] },
+        { "name": "Neural Control and Coordination", "topics": ["Neuron and nerve impulse", "Central nervous system", "Reflex arc"] },
+        { "name": "Chemical Coordination and Integration", "topics": ["Endocrine glands", "Hormones", "Mechanism of hormone action"] }
+      ]
+    },
+    {
+      "classLevel": 11,
+      "subject": "english",
+      "title": "Hornbill & Snapshots (XI)",
+      "notes": "Rationalised NCERT prose and poems as commonly prescribed — the source used for other classes didn't list Class 11 English, so verify against the book. Skill topics are a suggested template.",
+      "chapters": [
+        { "name": "Hornbill: The Portrait of a Lady", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "Hornbill: We're Not Afraid to Die... if We Can All Be Together", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "Hornbill: Discovering Tut: The Saga Continues", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "Hornbill: The Ailing Planet: the Green Movement's Role", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "Hornbill: The Adventure", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "Hornbill: Silk Road", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "Hornbill (poems): A Photograph, The Laburnum Top, The Voice of the Rain, Childhood, Father to Son", "topics": ["Poetic devices", "Themes", "Reference to context"] },
+        { "name": "Snapshots: The Summer of the Beautiful White Horse", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Snapshots: The Address", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Snapshots: Mother's Day", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Snapshots: Birth", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Snapshots: The Tale of Melon City", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] }
+      ]
+    },
+    {
+      "classLevel": 12,
+      "subject": "physics",
+      "title": "Physics (XII) Parts I & II",
+      "notes": "Rationalised NCERT chapter list. Topics are drafts.",
+      "chapters": [
+        { "name": "Electric Charges and Fields", "topics": ["Coulomb's law", "Electric field and field lines", "Electric dipole", "Gauss's law"] },
+        { "name": "Electrostatic Potential and Capacitance", "topics": ["Electric potential", "Equipotential surfaces", "Capacitors and capacitance", "Dielectrics"] },
+        { "name": "Current Electricity", "topics": ["Ohm's law and drift velocity", "Resistivity", "Kirchhoff's rules", "Wheatstone bridge"] },
+        { "name": "Moving Charges and Magnetism", "topics": ["Magnetic force", "Biot–Savart law", "Ampere's circuital law", "Moving coil galvanometer"] },
+        { "name": "Magnetism and Matter", "topics": ["Bar magnet", "Magnetic properties of materials", "Earth's magnetism"] },
+        { "name": "Electromagnetic Induction", "topics": ["Faraday's law", "Lenz's law", "Motional EMF", "Inductance"] },
+        { "name": "Alternating Current", "topics": ["AC voltage and circuits", "LCR circuit and resonance", "Power in AC circuits", "Transformers"] },
+        { "name": "Electromagnetic Waves", "topics": ["Displacement current", "Electromagnetic spectrum"] },
+        { "name": "Ray Optics and Optical Instruments", "topics": ["Reflection and refraction", "Lenses and prisms", "Total internal reflection", "Optical instruments"] },
+        { "name": "Wave Optics", "topics": ["Huygens principle", "Interference", "Diffraction", "Polarisation"] },
+        { "name": "Dual Nature of Radiation and Matter", "topics": ["Photoelectric effect", "Einstein's equation", "de Broglie waves"] },
+        { "name": "Atoms", "topics": ["Rutherford model", "Bohr model", "Hydrogen spectrum"] },
+        { "name": "Nuclei", "topics": ["Nuclear size and mass", "Binding energy", "Nuclear fission and fusion"] },
+        { "name": "Semiconductor Electronics: Materials, Devices and Simple Circuits", "topics": ["Intrinsic and extrinsic semiconductors", "p–n junction", "Diode as rectifier"] }
+      ]
+    },
+    {
+      "classLevel": 12,
+      "subject": "chemistry",
+      "title": "Chemistry (XII) Parts I & II",
+      "notes": "Rationalised NCERT chapter list. Topics are drafts.",
+      "chapters": [
+        { "name": "Solutions", "topics": ["Concentration terms", "Raoult's law", "Colligative properties", "Van 't Hoff factor"] },
+        { "name": "Electrochemistry", "topics": ["Electrochemical cells", "Nernst equation", "Conductance", "Electrolysis and batteries"] },
+        { "name": "Chemical Kinetics", "topics": ["Rate of reaction", "Rate law and order", "Integrated rate equations", "Arrhenius equation"] },
+        { "name": "The d- and f-Block Elements", "topics": ["Transition elements", "Properties of transition metals", "Lanthanoids and actinoids"] },
+        { "name": "Coordination Compounds", "topics": ["Werner's theory", "Nomenclature", "Isomerism", "Bonding theories"] },
+        { "name": "Haloalkanes and Haloarenes", "topics": ["Preparation", "SN1 and SN2 reactions", "Properties and uses"] },
+        { "name": "Alcohols, Phenols and Ethers", "topics": ["Preparation", "Physical and chemical properties", "Uses"] },
+        { "name": "Aldehydes, Ketones and Carboxylic Acids", "topics": ["Preparation", "Nucleophilic addition", "Acidity of carboxylic acids"] },
+        { "name": "Amines", "topics": ["Classification and nomenclature", "Preparation", "Basicity and reactions", "Diazonium salts"] },
+        { "name": "Biomolecules", "topics": ["Carbohydrates", "Proteins", "Vitamins", "Nucleic acids"] }
+      ]
+    },
+    {
+      "classLevel": 12,
+      "subject": "mathematics",
+      "title": "Mathematics (XII) Parts I & II",
+      "notes": "Rationalised NCERT chapter list. Topics are drafts.",
+      "chapters": [
+        { "name": "Relations and Functions", "topics": ["Types of relations", "Types of functions", "Composition and invertible functions"] },
+        { "name": "Inverse Trigonometric Functions", "topics": ["Definitions and principal values", "Properties"] },
+        { "name": "Matrices", "topics": ["Types of matrices", "Operations on matrices", "Transpose", "Symmetric and skew-symmetric matrices"] },
+        { "name": "Determinants", "topics": ["Determinants", "Area of a triangle", "Adjoint and inverse", "Solving linear equations"] },
+        { "name": "Continuity and Differentiability", "topics": ["Continuity", "Differentiability", "Chain rule", "Logarithmic and implicit differentiation"] },
+        { "name": "Application of Derivatives", "topics": ["Rate of change", "Increasing and decreasing functions", "Maxima and minima"] },
+        { "name": "Integrals", "topics": ["Indefinite integrals", "Integration by substitution and parts", "Definite integrals", "Properties of definite integrals"] },
+        { "name": "Application of Integrals", "topics": ["Area under simple curves", "Area between curves"] },
+        { "name": "Differential Equations", "topics": ["Order and degree", "Variable separable", "Homogeneous equations", "Linear differential equations"] },
+        { "name": "Vector Algebra", "topics": ["Types of vectors", "Addition of vectors", "Dot product", "Cross product"] },
+        { "name": "Three Dimensional Geometry", "topics": ["Direction cosines", "Equation of a line", "Angle between lines", "Shortest distance"] },
+        { "name": "Linear Programming", "topics": ["Formulating LPP", "Graphical method"] },
+        { "name": "Probability", "topics": ["Conditional probability", "Multiplication theorem", "Bayes' theorem", "Random variables"] }
+      ]
+    },
+    {
+      "classLevel": 12,
+      "subject": "biology",
+      "title": "Biology (XII)",
+      "notes": "Rationalised NCERT chapter list. Topics are drafts.",
+      "chapters": [
+        { "name": "Sexual Reproduction in Flowering Plants", "topics": ["Flower structure", "Pollination", "Double fertilisation", "Seed and fruit development"] },
+        { "name": "Human Reproduction", "topics": ["Reproductive systems", "Gametogenesis", "Menstrual cycle", "Fertilisation and development"] },
+        { "name": "Reproductive Health", "topics": ["Population control", "Contraception", "STIs", "Infertility and ART"] },
+        { "name": "Principles of Inheritance and Variation", "topics": ["Mendel's laws", "Chromosomal theory", "Sex determination", "Genetic disorders"] },
+        { "name": "Molecular Basis of Inheritance", "topics": ["DNA structure", "Replication", "Transcription and translation", "Gene regulation", "Human Genome Project"] },
+        { "name": "Evolution", "topics": ["Origin of life", "Evidence of evolution", "Natural selection", "Human evolution"] },
+        { "name": "Human Health and Disease", "topics": ["Common diseases", "Immunity", "AIDS and cancer", "Drug and alcohol abuse"] },
+        { "name": "Microbes in Human Welfare", "topics": ["Microbes in household products", "Industrial products", "Sewage treatment", "Biofertilisers"] },
+        { "name": "Biotechnology: Principles and Processes", "topics": ["Recombinant DNA technology", "Tools of biotechnology", "Processes"] },
+        { "name": "Biotechnology and its Applications", "topics": ["Applications in agriculture", "Applications in medicine", "Ethical issues"] },
+        { "name": "Organisms and Populations", "topics": ["Population attributes", "Population growth", "Population interactions"] },
+        { "name": "Ecosystem", "topics": ["Structure and function", "Productivity and decomposition", "Energy flow", "Ecological pyramids"] },
+        { "name": "Biodiversity and Conservation", "topics": ["Biodiversity patterns", "Loss of biodiversity", "Conservation"] }
+      ]
+    },
+    {
+      "classLevel": 12,
+      "subject": "english",
+      "title": "Flamingo & Vistas (XII)",
+      "notes": "Rationalised NCERT prose and poems as commonly prescribed — not cross-checked against a source this time; verify against the book. Skill topics are a suggested template.",
+      "chapters": [
+        { "name": "Flamingo: The Last Lesson", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "Flamingo: Lost Spring", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "Flamingo: Deep Water", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "Flamingo: The Rattrap", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "Flamingo: Indigo", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "Flamingo: Poets and Pancakes", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "Flamingo: The Interview", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "Flamingo: Going Places", "topics": ["Reading and comprehension", "Vocabulary", "Themes and characters", "Writing"] },
+        { "name": "Flamingo (poems): My Mother at Sixty-six, Keeping Quiet, A Thing of Beauty, A Roadside Stand, Aunt Jennifer's Tigers", "topics": ["Poetic devices", "Themes", "Reference to context"] },
+        { "name": "Vistas: The Third Level", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Vistas: The Tiger King", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Vistas: Journey to the End of the Earth", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Vistas: The Enemy", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Vistas: On the Face of It", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] },
+        { "name": "Vistas: Memories of Childhood", "topics": ["Reading and comprehension", "Themes and characters", "Writing"] }
+      ]
+    }
+  ]
+}

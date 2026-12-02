@@ -1,0 +1,196 @@
+{
+  "board": "CBSE",
+  "academicYear": "2026-27",
+  "source": "NCERT Ganita Prakash, Curiosity, Exploring Society: India and Beyond (Classes 6–8) — chapter lists via learncbse.net / pw.live, 2026-12-03",
+  "syllabi": [
+    {
+      "classLevel": 6,
+      "subject": "mathematics",
+      "title": "Ganita Prakash (VI)",
+      "notes": "Chapters from a third-party listing of NCERT Ganita Prakash (VI). Topics are drafts written from chapter content — verify before publishing.",
+      "chapters": [
+        { "name": "Patterns in Mathematics", "topics": ["Number sequences", "Visualising number sequences", "Shape sequences", "Relations among sequences"] },
+        { "name": "Lines and Angles", "topics": ["Points, lines, line segments and rays", "Angles and their naming", "Measuring angles with a protractor", "Types of angles"] },
+        { "name": "Number Play", "topics": ["Numbers can tell us things", "Supercells and number patterns", "Palindromic numbers", "Estimation games"] },
+        { "name": "Data Handling and Presentation", "topics": ["Collecting and organising data", "Tally marks", "Pictographs", "Bar graphs"] },
+        { "name": "Prime Time", "topics": ["Factors and multiples", "Prime and composite numbers", "Co-prime numbers", "Prime factorisation", "Divisibility tests"] },
+        { "name": "Perimeter and Area", "topics": ["Perimeter of rectangles and squares", "Area by counting squares", "Area of rectangles and squares", "Area of irregular shapes"] },
+        { "name": "Fractions", "topics": ["Fractional units", "Fractions on the number line", "Equivalent fractions", "Comparing fractions", "Adding and subtracting fractions"] },
+        { "name": "Playing with Constructions", "topics": ["Using compass and ruler", "Constructing circles and arcs", "Constructing squares and rectangles", "Exploring diagonals"] },
+        { "name": "Symmetry", "topics": ["Line of symmetry", "Rotational symmetry", "Symmetry in nature and art"] },
+        { "name": "The Other Side of Zero", "topics": ["Negative numbers", "Integers on the number line", "Comparing integers", "Adding and subtracting integers"] }
+      ]
+    },
+    {
+      "classLevel": 6,
+      "subject": "science",
+      "title": "Curiosity (VI)",
+      "notes": "Chapters from a third-party listing of NCERT Curiosity (VI). Topics are drafts — verify before publishing.",
+      "chapters": [
+        { "name": "The Wonderful World of Science", "topics": ["What is science", "Asking questions and observing", "Scientific method in daily life"] },
+        { "name": "Diversity in the Living World", "topics": ["Diversity of plants", "Diversity of animals", "Grouping living things", "Adaptations to habitats"] },
+        { "name": "Mindful Eating: A Path to a Healthy Body", "topics": ["Components of food", "Balanced diet", "Deficiency diseases", "Testing for nutrients"] },
+        { "name": "Exploring Magnets", "topics": ["Magnetic and non-magnetic materials", "Poles of a magnet", "Attraction and repulsion", "Compass and directions"] },
+        { "name": "Measurement of Length and Motion", "topics": ["Standard units of length", "Measuring length correctly", "Types of motion"] },
+        { "name": "Materials Around Us", "topics": ["Properties of materials", "Grouping materials", "Transparent, translucent and opaque", "Soluble and insoluble"] },
+        { "name": "Temperature and its Measurement", "topics": ["Hot and cold", "Thermometers", "Celsius scale", "Reading a thermometer"] },
+        { "name": "A Journey through States of Water", "topics": ["Solid, liquid and gas", "Evaporation and condensation", "Melting and freezing", "Water cycle"] },
+        { "name": "Methods of Separation in Everyday Life", "topics": ["Hand-picking and sieving", "Winnowing and threshing", "Sedimentation, decantation and filtration", "Evaporation"] },
+        { "name": "Living Creatures: Exploring their Characteristics", "topics": ["Characteristics of living things", "Growth and reproduction", "Respiration and response", "Life cycles"] },
+        { "name": "Nature's Treasures", "topics": ["Natural resources", "Air, water and soil", "Renewable and non-renewable resources", "Conservation"] },
+        { "name": "Beyond Earth", "topics": ["Stars and constellations", "The solar system", "The Moon", "Observing the night sky"] }
+      ]
+    },
+    {
+      "classLevel": 6,
+      "subject": "social-science",
+      "title": "Exploring Society: India and Beyond (VI)",
+      "notes": "Chapters from a third-party listing of NCERT Exploring Society (VI). Sources disagreed on chapter 1 ('Locating Places on the Earth' vs 'Why Social Science?') and the full title of chapter 8 — check the book. Topics are drafts.",
+      "chapters": [
+        { "name": "Locating Places on the Earth", "topics": ["Maps and globes", "Latitudes and longitudes", "Directions and the compass", "Time zones"] },
+        { "name": "Oceans and Continents", "topics": ["Continents of the world", "Oceans", "Land and water distribution"] },
+        { "name": "Landforms and Life", "topics": ["Mountains", "Plateaus", "Plains", "How landforms shape human life"] },
+        { "name": "Timeline and Sources of History", "topics": ["Timelines: BCE and CE", "Sources of history", "How historians work"] },
+        { "name": "India, That Is Bharat", "topics": ["Names of India", "India's geography in ancient texts"] },
+        { "name": "The Beginnings of Indian Civilisation", "topics": ["The Harappan civilisation", "Cities and town planning", "Trade and crafts", "Decline"] },
+        { "name": "India's Cultural Roots", "topics": ["The Vedas", "Schools of thought", "Buddhism and Jainism", "Folk and tribal traditions"] },
+        { "name": "Unity in Diversity, or 'Many in the One'", "topics": ["Diversity of languages, food and dress", "Festivals", "Shared values"] },
+        { "name": "Family and Community", "topics": ["Family roles", "Community and cooperation", "Values"] },
+        { "name": "Grassroots Democracy – Part 1", "topics": ["Governance", "Levels of government", "Separation of powers"] },
+        { "name": "Grassroots Democracy – Part 2", "topics": ["Panchayati Raj", "Gram Sabha and Gram Panchayat", "Panchayat Samiti and Zila Parishad"] },
+        { "name": "Grassroots Democracy – Part 3", "topics": ["Urban local bodies", "Municipal corporations", "Ward committees"] },
+        { "name": "The Value of Work", "topics": ["Economic and non-economic activities", "Paid and unpaid work", "Dignity of labour"] },
+        { "name": "Economic Activities Around Us", "topics": ["Primary sector", "Secondary sector", "Tertiary sector", "Interdependence"] }
+      ]
+    },
+    {
+      "classLevel": 7,
+      "subject": "mathematics",
+      "title": "Ganita Prakash (VII) Parts 1 & 2",
+      "notes": "Chapters from third-party listings of NCERT Ganita Prakash (VII) Part 1 (1–8) and Part 2 (9–15). Some sites title chapter 14 'Construction and Tilings'. Topics are drafts.",
+      "chapters": [
+        { "name": "Large Numbers Around Us", "topics": ["Lakhs and crores", "Reading and writing large numbers", "Estimation and rounding", "Indian and international place value"] },
+        { "name": "Arithmetic Expressions", "topics": ["Writing expressions", "Order of operations", "Brackets", "Comparing expressions"] },
+        { "name": "A Peek Beyond the Point", "topics": ["Decimals as tenths and hundredths", "Decimals on the number line", "Comparing decimals", "Adding and subtracting decimals"] },
+        { "name": "Expressions using Letter-Numbers", "topics": ["Variables", "Forming algebraic expressions", "Simplifying expressions", "Evaluating expressions"] },
+        { "name": "Parallel and Intersecting Lines", "topics": ["Intersecting lines and angles", "Parallel lines", "Transversals", "Corresponding and alternate angles"] },
+        { "name": "Number Play", "topics": ["Number puzzles", "Parity", "Patterns in calendars", "Magic squares"] },
+        { "name": "A Tale of Three Intersecting Lines", "topics": ["Triangles", "Constructing triangles", "Angle sum property", "Triangle inequality"] },
+        { "name": "Working with Fractions", "topics": ["Multiplying fractions", "Dividing fractions", "Fractions of quantities", "Word problems"] },
+        { "name": "Geometric Twins", "topics": ["Congruent figures", "Congruence of triangles", "Criteria for congruence"] },
+        { "name": "Operations with Integers", "topics": ["Multiplying integers", "Dividing integers", "Properties of operations"] },
+        { "name": "Finding Common Ground", "topics": ["Common factors and HCF", "Common multiples and LCM", "Applications"] },
+        { "name": "Another Peek Beyond the Point", "topics": ["Multiplying decimals", "Dividing decimals", "Decimals in measurement"] },
+        { "name": "Connecting the Dots", "topics": ["Collecting data", "Averages", "Bar graphs and interpretation"] },
+        { "name": "Constructions and Tilings", "topics": ["Geometric constructions", "Regular polygons", "Tiling the plane"] },
+        { "name": "Finding the Unknown", "topics": ["Simple equations", "Solving equations", "Word problems with equations"] }
+      ]
+    },
+    {
+      "classLevel": 7,
+      "subject": "science",
+      "title": "Curiosity (VII)",
+      "notes": "Chapters from third-party listings of NCERT Curiosity (VII); chapter 1's title came from one source only. Topics are drafts.",
+      "chapters": [
+        { "name": "The Ever-Evolving World of Science", "topics": ["How science grows", "Experiments and evidence", "Science in daily life"] },
+        { "name": "Exploring Substances: Acidic, Basic, and Neutral", "topics": ["Acids and bases", "Natural indicators", "Neutralisation", "Neutralisation in daily life"] },
+        { "name": "Electricity: Circuits and their Components", "topics": ["Electric cells and batteries", "Circuits and switches", "Circuit diagrams", "Conductors and insulators"] },
+        { "name": "The World of Metals and Non-metals", "topics": ["Physical properties of metals", "Non-metals", "Reactions with oxygen and water", "Uses"] },
+        { "name": "Changes Around Us: Physical and Chemical", "topics": ["Physical changes", "Chemical changes", "Rusting", "Crystallisation"] },
+        { "name": "Adolescence: A Stage of Growth and Change", "topics": ["Changes during puberty", "Hormones", "Health and hygiene in adolescence"] },
+        { "name": "Heat Transfer in Nature", "topics": ["Conduction", "Convection", "Radiation", "Land and sea breezes"] },
+        { "name": "Measurement of Time and Motion", "topics": ["Measuring time", "Speed", "Uniform and non-uniform motion", "Distance–time graphs"] },
+        { "name": "Life Processes in Animals", "topics": ["Nutrition in animals", "Human digestive system", "Respiration in animals"] },
+        { "name": "Life Processes in Plants", "topics": ["Photosynthesis", "Transport of water and food", "Respiration in plants"] },
+        { "name": "Light: Shadows and Reflections", "topics": ["Light travels in straight lines", "Shadows", "Reflection", "Plane mirrors"] },
+        { "name": "Earth, Moon, and the Sun", "topics": ["Rotation and revolution", "Phases of the Moon", "Eclipses"] }
+      ]
+    },
+    {
+      "classLevel": 7,
+      "subject": "social-science",
+      "title": "Exploring Society: India and Beyond (VII) Parts I & II",
+      "notes": "Chapters from learncbse's Part I (1–12) and Part II (13–20) listing; pw.live gave a different flat list (e.g. 'From Pilgrimage to Trades, Beyond India', 'The Story of Indian Agriculture') — check the books. Topics are drafts.",
+      "chapters": [
+        { "name": "Geographical Diversity of India", "topics": ["Physical divisions of India", "Mountains, plains and plateaus", "Coasts and islands"] },
+        { "name": "Understanding the Weather", "topics": ["Weather and its elements", "Temperature, pressure and humidity", "Measuring weather"] },
+        { "name": "Climates of India", "topics": ["Climate vs weather", "Monsoon", "Seasons of India", "Regional climates"] },
+        { "name": "New Beginnings: Cities and States", "topics": ["Mahajanapadas", "Rise of cities", "Early states"] },
+        { "name": "The Rise of Empires", "topics": ["The Mauryan empire", "Ashoka", "Administration of empires"] },
+        { "name": "The Age of Reorganisation", "topics": ["Post-Mauryan kingdoms", "Trade networks", "Cultural exchange"] },
+        { "name": "The Gupta Era: An Age of Tireless Creativity", "topics": ["The Gupta rulers", "Science and mathematics", "Art and literature"] },
+        { "name": "How the Land Becomes Sacred", "topics": ["Sacred places and pilgrimage", "Sacred geography of India"] },
+        { "name": "From the Rulers to the Ruled: Types of Governments", "topics": ["Monarchy", "Democracy", "Other forms of government"] },
+        { "name": "The Constitution of India — An Introduction", "topics": ["Making of the Constitution", "Preamble", "Fundamental rights and duties"] },
+        { "name": "From Barter to Money", "topics": ["Barter system", "Evolution of money", "Functions of money"] },
+        { "name": "Understanding Markets", "topics": ["Types of markets", "Buyers and sellers", "Demand and supply basics"] },
+        { "name": "The Story of Indian Farming", "topics": ["History of agriculture", "Farming practices", "Crops and seasons"] },
+        { "name": "India and Her Neighbours", "topics": ["Neighbouring countries", "Shared history and culture", "Regional cooperation"] },
+        { "name": "Empires and Kingdoms: 6th to 10th Centuries", "topics": ["Regional kingdoms", "Temples and culture", "Trade"] },
+        { "name": "Turning Tides: 11th and 12th Centuries", "topics": ["Political changes", "New kingdoms", "Society and economy"] },
+        { "name": "India, a Home to Many", "topics": ["Diversity of communities", "Migration", "Living together"] },
+        { "name": "The State, the Government, and You", "topics": ["State and government", "Citizens and the government", "Rights and responsibilities"] },
+        { "name": "Infrastructure: Engine of India's Development", "topics": ["Transport", "Energy", "Communication", "Infrastructure and development"] },
+        { "name": "Banks and the Magic of Finance", "topics": ["What banks do", "Savings and loans", "Interest", "Digital payments"] }
+      ]
+    },
+    {
+      "classLevel": 8,
+      "subject": "mathematics",
+      "title": "Ganita Prakash (VIII) Parts 1 & 2",
+      "notes": "Chapters from a third-party listing of NCERT Ganita Prakash (VIII) Part 1 (1–7) and Part 2 (8–14). Chapter 4 is listed as 'Quadrilaterals' on one page and 'A Carpenter's Problem' on another — check the book. Topics are drafts.",
+      "chapters": [
+        { "name": "A Square and a Cube", "topics": ["Square numbers", "Square roots", "Cube numbers", "Cube roots"] },
+        { "name": "Power Play", "topics": ["Exponents", "Laws of exponents", "Large numbers in standard form"] },
+        { "name": "A Story of Numbers", "topics": ["History of number systems", "Place value", "Different bases"] },
+        { "name": "Quadrilaterals", "topics": ["Types of quadrilaterals", "Properties of parallelograms", "Rectangles, rhombuses and squares"] },
+        { "name": "Number Play", "topics": ["Divisibility", "Number puzzles", "Patterns and reasoning"] },
+        { "name": "We Distribute, Yet Things Multiply", "topics": ["Distributive property", "Multiplying algebraic expressions", "Identities"] },
+        { "name": "Proportional Reasoning-1", "topics": ["Ratios", "Proportion", "Unitary method"] },
+        { "name": "Fractions in Disguise", "topics": ["Percentages", "Percentage increase and decrease", "Profit, loss and discount"] },
+        { "name": "The Baudhāyana-Pythagoras Theorem", "topics": ["Right triangles", "The theorem and its proofs", "Pythagorean triples", "Applications"] },
+        { "name": "Proportional Reasoning-2", "topics": ["Direct proportion", "Inverse proportion", "Applications"] },
+        { "name": "Exploring Some Geometric Themes", "topics": ["Polygons", "Solid shapes", "Visualising 3D shapes"] },
+        { "name": "Tales by Dots and Lines", "topics": ["Data handling", "Graphs", "Interpreting graphs"] },
+        { "name": "Algebra Play", "topics": ["Algebraic expressions", "Linear equations", "Solving puzzles with algebra"] },
+        { "name": "Area", "topics": ["Area of trapezium", "Area of polygons", "Area of composite shapes"] }
+      ]
+    },
+    {
+      "classLevel": 8,
+      "subject": "science",
+      "title": "Curiosity (VIII)",
+      "notes": "Chapters from a third-party listing of NCERT Curiosity (VIII). Topics are drafts.",
+      "chapters": [
+        { "name": "Exploring the Investigative World of Science", "topics": ["Scientific inquiry", "Designing investigations", "Recording and analysing observations"] },
+        { "name": "The Invisible Living World: Beyond Our Naked Eye", "topics": ["Microorganisms", "Cells and the microscope", "Useful and harmful microbes"] },
+        { "name": "Health: The Ultimate Treasure", "topics": ["Health and disease", "Communicable diseases", "Prevention and vaccination"] },
+        { "name": "Electricity: Magnetic and Heating Effects", "topics": ["Heating effect of current", "Magnetic effect of current", "Electromagnets"] },
+        { "name": "Exploring Forces", "topics": ["Types of forces", "Contact and non-contact forces", "Friction", "Effects of force"] },
+        { "name": "Pressure, Winds, Storms, and Cyclones", "topics": ["Pressure", "Air pressure", "Winds", "Storms and cyclones"] },
+        { "name": "Particulate Nature of Matter", "topics": ["Particles of matter", "States of matter", "Diffusion"] },
+        { "name": "Nature of Matter: Elements, Compounds, and Mixtures", "topics": ["Elements", "Compounds", "Mixtures", "Pure substances"] },
+        { "name": "The Amazing World of Solutes, Solvents, and Solutions", "topics": ["Solutions", "Solubility", "Concentration"] },
+        { "name": "Light: Mirrors and Lenses", "topics": ["Reflection", "Spherical mirrors", "Lenses", "Image formation"] },
+        { "name": "Keeping Time with the Skies", "topics": ["Day, month and year", "Calendars", "Motion of celestial bodies"] },
+        { "name": "How Nature Works in Harmony", "topics": ["Ecosystems", "Food chains and webs", "Balance in nature"] },
+        { "name": "Our Home: Earth, a Unique Life Sustaining Planet", "topics": ["Conditions for life", "Atmosphere and water", "Protecting the Earth"] }
+      ]
+    },
+    {
+      "classLevel": 8,
+      "subject": "social-science",
+      "title": "Exploring Society: India and Beyond (VIII) Part 1",
+      "notes": "Chapters from a third-party listing of NCERT Exploring Society (VIII) Part 1; no Part 2 was listed. Topics are drafts.",
+      "chapters": [
+        { "name": "Natural Resources and Their Use", "topics": ["Types of natural resources", "Distribution", "Sustainable use"] },
+        { "name": "Reshaping India's Political Map", "topics": ["Political changes in medieval India", "Kingdoms and empires", "Changing boundaries"] },
+        { "name": "The Rise of the Marathas", "topics": ["Shivaji", "Maratha administration", "Expansion of Maratha power"] },
+        { "name": "The Colonial Era in India", "topics": ["Arrival of European companies", "British rule", "Impact of colonialism"] },
+        { "name": "Universal Franchise and India's Electoral System", "topics": ["Universal adult franchise", "Elections in India", "Election Commission"] },
+        { "name": "The Parliamentary System: Legislature and Executive", "topics": ["Parliament", "Lok Sabha and Rajya Sabha", "The executive", "Law-making"] },
+        { "name": "Factors of Production", "topics": ["Land", "Labour", "Capital", "Entrepreneurship"] }
+      ]
+    }
+  ]
+}

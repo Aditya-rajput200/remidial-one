@@ -860,3 +860,33 @@ Apply: `npx prisma migrate deploy` (`20261203090000_mastery_and_learning`, addit
 - Nothing from 3a–8 has been exercised signed in yet.
 
 **Deployment note (2026-12-03):** `20261203090000_mastery_and_learning` applied with a plain `migrate deploy` over the direct endpoint. Verified: 7 tables, 4 CHECKs and the new columns are present, `migrate status` is up to date, and no advisory lock is left. `scripts/rebuild-mastery.ts` ran with 0 students, since no published results exist yet. It must be run with `--conditions=react-server` (the usage line in the script says so).
+
+
+### Syllabus library: bulk import/export + CBSE 2026-27 starter data — 2026-12-03
+
+- **Format** (`lib/curriculum/syllabusFile.ts`, pure and tested): JSON `{ board, academicYear, syllabi: [{ classLevel, subject, title, notes, chapters: [{ name, topics: [name | { name, conceptKey, objectives, subtopics }] }] }] }`, or a flat CSV (`board,class,subject,academicYear,chapter,topic,subtopic,objective,conceptKey`). Subject aliases (maths, SST, EVS…) are accepted, and duplicate names inside a chapter are renamed with a warning.
+- **Import** (`lib/curriculum/syllabusImport.ts`, `POST /api/admin/curriculum/import`, `scripts/import-syllabus.ts`):
+  - Dry run first, showing per board/class/subject whether it will create, replace a draft, add a new draft version, or fail.
+  - Always writes DRAFTs. It never touches a published or archived syllabus, and refuses to replace a draft that questions, classes or mastery already use.
+  - Can create missing core subjects (Science, Hindi, EVS, Economics, Accountancy, Business Studies) as DB-only subjects.
+  - Uses one transaction per syllabus with batched inserts.
+- **Export** (`GET /api/curriculum/export?format=json|csv`): board → class → subject → chapter → topic → subtopic (+ objectives), in the same format the importer reads. Published only, unless a curriculum manager asks for drafts.
+- **UI** (`/admin/curriculum/library`, linked from Curriculum):
+  - browse grouped by board → class, each subject expandable to chapters and topics,
+  - filters, and CSV/JSON download,
+  - an import panel with a dry-run table and a CSV template.
+- **Starter data** (`prisma/data/syllabus/cbse-2026-27/`, see its README for sources and gaps): imported 2026-12-03 as **31 DRAFT syllabi, 418 chapters, 1,426 topics**. Science and Hindi were created as subjects.
+  - Chapter lists come from third-party listings of the current NCERT books: new books for Classes 3–9, rationalised (2023) books for 10–12.
+  - **Topics are drafts written from chapter content** and need checking against the textbooks before publishing.
+  - Language books use a suggested skill-topic template.
+  - **Not included, because no reliable list was found:** EVS 3–5, English/Hindi 3–4, English 6–9, Hindi 6–10, Social Science Class 9 Part 2. Class 9 Maths chapters 9–14 have descriptive names.
+- Tests: 5 new (format, CSV round-trip, every bundled file valid and covering Classes 3–12). The suite is at 336, all passing. `tsc` and eslint are clean. The new routes return 401 without a session.
+
+
+### Content database copy (DATABASE_URL_Questions) — 2026-12-03
+
+- `scripts/sync-content-db.ts` (`npm run content:sync`, `-- --dry-run` to preview) mirrors the curriculum (boards, academic years, subjects, syllabi, chapters, topics, learning objectives, prerequisites) and the question bank (questions + every version) **one way**, main DB → the database in `DATABASE_URL_Questions`, schema `content` (its own tables, with FKs and indexes).
+- The main DB stays the source of truth and the app never reads the copy. One transaction per run; upserts by main-DB id and deletes rows removed upstream; idempotent (re-run verified: no duplicates). Each run is recorded in `content.sync_runs`.
+- No users, students, attempts, results, mastery or personal data are copied; question authors aren't identified. The script refuses to run if the two URLs are the same.
+- First sync on 2026-12-03 to the Singapore Neon database: 2 boards, 2 years, 10 subjects, 31 syllabi, 425 chapters (incl. 7 legacy), 1,445 topics; 0 questions (bank empty).
+- It is a manual sync. Re-run it after publishing syllabi or approving questions, or schedule it as a cron job.
