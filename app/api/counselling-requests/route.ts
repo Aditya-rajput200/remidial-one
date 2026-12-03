@@ -47,6 +47,7 @@ export async function POST(request: NextRequest) {
       message: body.message,
       source: "book-counselling",
       sourceDetail: body.attribution ? describeAttribution(body.attribution) : null,
+      attribution: body.attribution,
     });
     const submittedAt = new Date();
 

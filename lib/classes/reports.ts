@@ -10,6 +10,9 @@ import { appUrl } from "@/lib/email/app-url";
 import { classReportEmail } from "@/lib/email/templates";
 import { SchedulingValidationError } from "@/lib/classes/errors";
 import { refreshPackageStatus } from "@/lib/payments/balance";
+import { syncBookingConsumption, type SyncOutcome } from "@/lib/billing/ledger";
+import { billingStorageReady, getBillingPolicy } from "@/lib/billing/settings";
+import { reportCreditShortfall } from "@/lib/billing/completion";
 import { PLATFORM_TIMEZONE, formatClassTime } from "@/lib/time/platform";
 import type { ClassReportInput, HomeworkAction } from "@/lib/validation/reports";
 import type { User } from "@/lib/generated/prisma/client";
@@ -178,6 +181,11 @@ export async function submitClassReport(viewer: Viewer, bookingId: string, input
   const isFirstFiling = !record.report;
   const now = new Date();
   const finalStatus = input.attendance === "ABSENT" ? "NO_SHOW" : "COMPLETED";
+  // Read outside the transaction: a missing billing table must never abort a
+  // teacher's report (see billingStorageReady).
+  const ledgerReady = await billingStorageReady();
+  const billingPolicy = ledgerReady ? await getBillingPolicy() : null;
+  let creditOutcome: SyncOutcome | null = null;
 
   const createdHomework = await prisma.$transaction(async (tx) => {
     const reportData = {
@@ -208,6 +216,11 @@ export async function submitClassReport(viewer: Viewer, bookingId: string, input
       },
     });
 
+    // Credit deduction + teacher earning, in THIS transaction: the class can't
+    // be recorded complete without its ledger rows, or vice versa. Idempotent,
+    // so re-filing or editing the report never deducts twice.
+    if (billingPolicy) creditOutcome = await syncBookingConsumption(tx, bookingId, billingPolicy, viewer.id);
+
     if (input.homework.length === 0) return [];
     return tx.homework.createManyAndReturn({
       data: input.homework.map((item) => ({
@@ -219,7 +232,7 @@ export async function submitClassReport(viewer: Viewer, bookingId: string, input
       })),
       select: { id: true, title: true, dueAt: true },
     });
-  });
+  }, { timeout: 20_000 });
 
   await recordAuditLog({
     actorId: viewer.id,
@@ -243,6 +256,8 @@ export async function submitClassReport(viewer: Viewer, bookingId: string, input
       metadata: { homeworkIds: createdHomework.map((item) => item.id) },
     });
   }
+
+  if (creditOutcome) await reportCreditShortfall(bookingId, creditOutcome);
 
   // NO_SHOW and COMPLETED both consume the class, but recompute anyway so the
   // package status never goes stale.

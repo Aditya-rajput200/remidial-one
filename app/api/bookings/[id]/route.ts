@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { completeBookingWithLedger } from "@/lib/billing/completion";
 import { z } from "zod";
 import { prisma } from "@/lib/db/prisma";
 import { requireUser } from "@/lib/auth/rbac";
@@ -115,7 +116,8 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (booking.mentor.userId !== user.id) {
       throw new ForbiddenError("Only the assigned teacher can mark a class complete");
     }
-    const updated = await prisma.booking.update({ where: { id }, data: { status: "COMPLETED" } });
+    // Deducts the class credit and records the teacher earning atomically.
+    const updated = await completeBookingWithLedger(id, user.id);
     await recordAuditLog({
       actorId: user.id,
       action: "BOOKING_COMPLETED",

@@ -48,6 +48,7 @@ export async function POST(request: NextRequest) {
         focusArea: body.need ?? null,
         source: `inline:${family}`,
         sourceDetail: describeAttribution(body.attribution),
+        attribution: body.attribution,
       });
       savedLocally = true;
     } catch (error) {

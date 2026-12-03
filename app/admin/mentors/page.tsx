@@ -3,7 +3,7 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { GraduationCap, Search, Trash2, Star, BarChart3, ChevronLeft, ChevronRight } from "lucide-react";
+import { GraduationCap, Search, Trash2, Star, BarChart3, ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import { useApi, useDebouncedValue, invalidateApi } from "@/lib/client/apiCache";
 import { useUrlState } from "@/lib/client/useUrlState";
 import { PageHeader } from "@/components/dashboard/PageHeader";
@@ -247,7 +247,15 @@ function TeachersView() {
                     <td className="px-3 py-3">
                       <Badge tone={STATUS_TONE[t.status] ?? "outline"}>{t.status}</Badge>
                     </td>
-                    <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                    <td className="whitespace-nowrap px-3 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                      <Link
+                        href={`/admin/mentors/${t.id}?tab=application`}
+                        title="Application, documents & onboarding record"
+                        aria-label={`View application and documents for ${t.user.name}`}
+                        className="inline-flex rounded-md p-2 text-muted hover:bg-surface hover:text-ink"
+                      >
+                        <FileText className="h-4 w-4" aria-hidden />
+                      </Link>
                       <button
                         type="button"
                         title="Delete teacher"

@@ -68,6 +68,10 @@ export const PERMISSIONS = {
   "payments.read": "View transactions, invoices, and refunds",
   "payments.request": "Send a payment request to a parent for an assigned package",
   "payments.refund": "Issue a refund",
+  // Fee & class-credit system (docs/fee-payment-system.md)
+  "fees.manage": "Create and edit fee plans, discounts, promo codes, revenue-share rates and billing policy",
+  "wallet.adjust": "Manually credit or debit a student's class credits, or extend a package's validity",
+  "billing.reconcile": "View and run financial reconciliation, the billing ledger and teacher earnings",
 
   "notifications.send": "Send platform notifications to users",
 
@@ -81,6 +85,17 @@ export const PERMISSIONS = {
   "audit.read": "View audit logs",
 
   "analytics.read": "View website visitor analytics (traffic, sources, pages, devices, UX metrics)",
+
+  // Business analytics, finance & profitability (docs/business-finance-analytics.md)
+  "finance.read": "View business analytics, revenue, expenses, profitability and finance reports (no salary detail)",
+  "finance.manage": "Record and edit expenses, budgets, departments and finance settings (profit target, policies)",
+  "finance.close": "Close and reopen a financial month (period lock)",
+  "payroll.read": "View employee salary records and payroll",
+  "payroll.manage": "Add employees, generate payroll and record salary payments",
+  "payouts.manage": "Create, approve and mark teacher payouts as paid",
+  "marketing.read": "View marketing campaigns, spend, attribution, CAC and ROI",
+  "marketing.manage": "Create campaigns, enter campaign metrics and attribute leads to campaigns",
+  "reports.export": "Download finance reports (CSV, Excel, PDF)",
 
   "settings.manage": "Change platform settings and feature flags",
 } as const;
@@ -116,6 +131,8 @@ const ADMIN_BASELINE: PermissionKey[] = [
   "packages.manage",
   "payments.read",
   "payments.request",
+  "fees.manage",
+  "billing.reconcile",
   "notifications.send",
   "support.read",
   "support.manage",
@@ -149,7 +166,24 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, PermissionKey[]> = {
   // per user if an admin needs it; SUPER_ADMIN has it via ALL_PERMISSION_KEYS.
   CONTENT_MANAGER: ["cms.read", "cms.update", "cms.publish", "resources.manage", "analytics.read", "curriculum.manage", "questions.review"],
   SUPPORT_AGENT: ["users.read", "students.read", "mentors.read", "support.read", "support.manage", "leads.read"],
-  FINANCE_MANAGER: ["payments.read", "students.read", "bookings.read"],
+  // billing.reconcile: read the ledger/earnings and run reconciliation. Not
+  // fees.manage (pricing) or wallet.adjust — finance views, it doesn't reprice.
+  FINANCE_MANAGER: [
+    "payments.read",
+    "students.read",
+    "bookings.read",
+    "billing.reconcile",
+    // Business & Finance (2026-12-03). finance.close stays SUPER_ADMIN-only by
+    // default: closing/reopening a month is grant-per-user.
+    "finance.read",
+    "finance.manage",
+    "payroll.read",
+    "payroll.manage",
+    "payouts.manage",
+    "marketing.read",
+    "marketing.manage",
+    "reports.export",
+  ],
   MODERATOR: ["meetings.read", "meetings.join_any", "meetings.moderate", "recordings.read", "whiteboard.moderate_any"],
   // Early lead funnel + student-side counseling only. No teacher_onboarding.*
   // (documents/evaluations/assignment stay hidden from counselors until an

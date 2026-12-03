@@ -11,6 +11,9 @@ import { ownerAlertEmail, paymentFailedEmail, paymentReceivedEmail } from "@/lib
 import { sendOwnerAlert } from "@/lib/notifications/ownerAlerts";
 import { fetchPayment, formatMinor, verifyWebhookSignature } from "@/lib/payments/razorpay";
 import { markDemoPaymentFailed, markDemoPaymentPaid } from "@/lib/demo-bookings/service";
+import { capturePayment } from "@/lib/payments/razorpay";
+import { activateVerifiedPackagePayment, recordPaymentStatus } from "@/lib/billing/activation";
+import { applyProviderRefund } from "@/lib/billing/refunds";
 import type { Prisma } from "@/lib/generated/prisma/client";
 
 /**
@@ -41,9 +44,10 @@ export type WebhookResult = { status: number; body: Record<string, unknown> };
 type RazorpayEnvelope = {
   event?: string;
   payload?: {
-    payment?: { entity?: { id?: string; status?: string; amount?: number; currency?: string; error_description?: string; order_id?: string } };
+    payment?: { entity?: { id?: string; status?: string; amount?: number; currency?: string; error_description?: string; order_id?: string; method?: string } };
     payment_link?: { entity?: { id?: string; reference_id?: string; status?: string } };
-    refund?: { entity?: { id?: string; payment_id?: string; amount?: number; currency?: string; status?: string } };
+    refund?: { entity?: { id?: string; payment_id?: string; amount?: number; currency?: string; status?: string; notes?: Record<string, string> } };
+    order?: { entity?: { id?: string; receipt?: string; status?: string } };
   };
 };
 
@@ -108,7 +112,7 @@ export async function handleRazorpayWebhook(args: {
   }
 
   try {
-    const result = await dispatch(eventType, envelope);
+    const result = await dispatch(eventType, envelope, providerEventId);
     await prisma.paymentWebhookEvent.update({
       where: { id: eventRowId },
       data: { handled: true, handlerError: result.note ?? null },
@@ -126,17 +130,41 @@ export async function handleRazorpayWebhook(args: {
   }
 }
 
-async function dispatch(eventType: string, envelope: RazorpayEnvelope): Promise<{ note?: string }> {
+/**
+ * Re-runs a stored, signature-verified event that failed mid-handling (the
+ * billing cron calls this for events Razorpay may have stopped retrying).
+ * Handlers are idempotent, so a reprocess can never double-apply.
+ */
+export async function reprocessStoredWebhookEvent(eventRowId: string): Promise<{ ok: boolean; note?: string }> {
+  const row = await prisma.paymentWebhookEvent.findUnique({ where: { id: eventRowId } });
+  if (!row || row.handled || !row.signatureValid) return { ok: false, note: "Not reprocessable" };
+  try {
+    const result = await dispatch(row.eventType, row.payload as RazorpayEnvelope, row.providerEventId);
+    await prisma.paymentWebhookEvent.update({ where: { id: row.id }, data: { handled: true, handlerError: result.note ?? null } });
+    return { ok: true, note: result.note };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown handler failure";
+    await prisma.paymentWebhookEvent.update({ where: { id: row.id }, data: { handlerError: `retry: ${message}`.slice(0, 2000) } });
+    return { ok: false, note: message };
+  }
+}
+
+async function dispatch(eventType: string, envelope: RazorpayEnvelope, providerEventId: string): Promise<{ note?: string }> {
   switch (eventType) {
     case "payment_link.paid":
     case "payment.captured":
-      return applyPaid(envelope);
+    // Standard Checkout (parent self-serve): order.paid fires once the order
+    // is fully paid; payment.authorized covers accounts without auto-capture.
+    case "order.paid":
+    case "payment.authorized":
+      return applyPaid(envelope, providerEventId);
     case "payment.failed":
     case "payment_link.cancelled":
     case "payment_link.expired":
-      return applyFailed(eventType, envelope);
+      return applyFailed(eventType, envelope, providerEventId);
     case "refund.processed":
-      return applyRefund(envelope);
+    case "refund.failed":
+      return applyRefund(envelope, eventType);
     default:
       // Not an error: Razorpay sends plenty we don't subscribe to logically.
       return { note: `Ignored event type ${eventType}` };
@@ -152,6 +180,8 @@ async function locatePayment(envelope: RazorpayEnvelope) {
   if (linkEntity?.reference_id) or.push({ id: linkEntity.reference_id });
   if (linkEntity?.id) or.push({ providerLinkId: linkEntity.id });
   if (paymentEntity?.id) or.push({ providerPaymentId: paymentEntity.id });
+  const orderId = paymentEntity?.order_id ?? envelope.payload?.order?.entity?.id;
+  if (orderId) or.push({ providerOrderId: orderId, provider: "RAZORPAY" });
   if (or.length === 0) return null;
 
   return prisma.payment.findFirst({
@@ -186,7 +216,7 @@ async function locatePayment(envelope: RazorpayEnvelope) {
   });
 }
 
-async function applyPaid(envelope: RazorpayEnvelope): Promise<{ note?: string }> {
+async function applyPaid(envelope: RazorpayEnvelope, providerEventId: string): Promise<{ note?: string }> {
   const payment = await locatePayment(envelope);
   if (!payment) return { note: "No matching payment record" };
 
@@ -198,8 +228,22 @@ async function applyPaid(envelope: RazorpayEnvelope): Promise<{ note?: string }>
   if (!providerPaymentId) return { note: "Event carried no payment id" };
 
   // Guard 3: ask the provider, don't trust the body.
-  const confirmed = await fetchPayment(providerPaymentId);
-  if (confirmed.status !== "captured" && confirmed.status !== "authorized") {
+  let confirmed = await fetchPayment(providerPaymentId);
+  // Only a CAPTURED payment is money received. An authorised one (account
+  // without auto-capture) is captured here first — for exactly the amount we
+  // asked for — and re-checked; until then it is recorded as AUTHORIZED.
+  if (confirmed.status === "authorized" && confirmed.amount === payment.amountMinor && confirmed.currency === payment.currency) {
+    if (!payment.demoBookingId) {
+      await recordPaymentStatus({ paymentId: payment.id, to: "AUTHORIZED", source: "WEBHOOK", providerPaymentId, providerEventId });
+    }
+    try {
+      confirmed = await capturePayment(providerPaymentId, payment.amountMinor, payment.currency);
+    } catch (error) {
+      // Retry later (500) — Razorpay will redeliver, and reconciliation also re-checks.
+      throw new Error(`Capture of authorised payment failed: ${error instanceof Error ? error.message : "unknown"}`);
+    }
+  }
+  if (confirmed.status !== "captured") {
     return { note: `Provider reports status ${confirmed.status}; not treating as paid` };
   }
 
@@ -248,58 +292,19 @@ async function applyPaid(envelope: RazorpayEnvelope): Promise<{ note?: string }>
 
   const pkg = payment.studentPackage;
   if (!pkg) return { note: "Payment is linked to neither a package nor a demo booking" };
-  const now = new Date();
-  const validUntil = new Date(now.getTime() + pkg.validityDays * 86_400_000);
 
-  const invoice = await prisma.$transaction(async (tx) => {
-    await tx.payment.update({
-      where: { id: payment.id },
-      data: {
-        status: "PAID",
-        providerPaymentId,
-        providerOrderId: confirmed.order_id,
-        verifiedAt: now,
-        rawPayload: envelope as unknown as Prisma.InputJsonValue,
-      },
-    });
-
-    // Activation happens here and nowhere else.
-    await tx.studentPackage.update({
-      where: { id: pkg.id },
-      data: {
-        status: "ACTIVE",
-        activatedAt: now,
-        validFrom: now,
-        validUntil,
-      },
-    });
-
-    // nextval is atomic, so two concurrent webhooks can't mint one number.
-    const [seq] = await tx.$queryRaw<{ nextval: bigint }[]>`SELECT nextval('invoice_number_seq')`;
-    const sequence = Number(seq.nextval);
-
-    return tx.invoice.create({
-      data: {
-        number: `RO-${String(sequence).padStart(6, "0")}`,
-        sequence,
-        studentPackageId: pkg.id,
-        paymentId: payment.id,
-        lineItems: [
-          {
-            description: `${pkg.name} — ${pkg.classesPurchased} classes for ${pkg.student.user.name}`,
-            quantity: 1,
-            unitAmountMinor: payment.amountMinor,
-            amountMinor: payment.amountMinor,
-          },
-        ] as unknown as Prisma.InputJsonValue,
-        totalMinor: payment.amountMinor,
-        currency: payment.currency,
-        billedToName: payment.payer?.name ?? pkg.student.user.name,
-        billedToEmail: payment.payer?.email ?? "",
-      },
-      select: { id: true, number: true },
-    });
+  // Shared with /api/payments/verify — whichever arrives first activates.
+  const activation = await activateVerifiedPackagePayment({
+    paymentId: payment.id,
+    providerPaymentId,
+    providerOrderId: confirmed.order_id,
+    method: confirmed.method,
+    source: "WEBHOOK",
+    providerEventId,
+    rawPayload: envelope,
   });
+  if (!activation.applied) return { note: "Already paid" };
+  const { invoice, validUntil } = activation;
 
   await recordAuditLog({
     actorId: null,
@@ -313,6 +318,7 @@ async function applyPaid(envelope: RazorpayEnvelope): Promise<{ note?: string }>
       currency: payment.currency,
       invoiceNumber: invoice.number,
       activatedPackage: true,
+      via: "webhook",
     },
   });
   await recordAuditLog({
@@ -323,6 +329,34 @@ async function applyPaid(envelope: RazorpayEnvelope): Promise<{ note?: string }>
     metadata: { number: invoice.number, studentPackageId: pkg.id, totalMinor: payment.amountMinor },
   });
 
+  await announcePackagePaid({
+    paymentId: payment.id,
+    amountMinor: payment.amountMinor,
+    currency: payment.currency,
+    payer: payment.payer,
+    pkg,
+    invoice,
+    validUntil,
+  });
+  return {};
+}
+
+/**
+ * Emails, notifications and the owner alert for a newly activated package.
+ * Exported so the checkout verify route (which may activate first) sends the
+ * same messages — exactly once, because only the activating caller calls it.
+ */
+export async function announcePackagePaid(args: {
+  paymentId: string;
+  amountMinor: number;
+  currency: string;
+  payer: { id: string; name: string; email: string } | null;
+  pkg: { id: string; name: string; classesPurchased: number; student: { id: string; assignedCounsellorId: string | null; user: { id: string; name: string } } };
+  invoice: { id: string; number: string };
+  validUntil: Date;
+}) {
+  const { payer, pkg, invoice, validUntil } = args;
+  const payment = { amountMinor: args.amountMinor, currency: args.currency, payer };
   // --- Tell everyone, outside the transaction -----------------------------
   const receiptUrl = appUrl(`/payments/receipt/${invoice.id}`);
   if (payment.payer) {
@@ -342,7 +376,7 @@ async function applyPaid(envelope: RazorpayEnvelope): Promise<{ note?: string }>
       type: "PAYMENT_RECEIVED",
       title: `Payment received — ${pkg.name} is active`,
       body: formatMinor(payment.amountMinor, payment.currency),
-      linkUrl: "/",
+      linkUrl: "/parent/payments",
     });
   }
 
@@ -388,11 +422,9 @@ async function applyPaid(envelope: RazorpayEnvelope): Promise<{ note?: string }>
       linkUrl: `/admin/students/${pkg.student.id}`,
     });
   }
-
-  return {};
 }
 
-async function applyFailed(eventType: string, envelope: RazorpayEnvelope): Promise<{ note?: string }> {
+async function applyFailed(eventType: string, envelope: RazorpayEnvelope, providerEventId: string): Promise<{ note?: string }> {
   const payment = await locatePayment(envelope);
   if (!payment) return { note: "No matching payment record" };
   if (payment.status === "PAID") {
@@ -411,15 +443,16 @@ async function applyFailed(eventType: string, envelope: RazorpayEnvelope): Promi
   const studentPackage = payment.studentPackage;
   if (!studentPackage) return { note: "Payment is linked to neither a package nor a demo booking" };
 
-  await prisma.payment.update({
-    where: { id: payment.id },
-    data: {
-      status: "FAILED",
-      failureReason: reason,
-      rawPayload: envelope as unknown as Prisma.InputJsonValue,
-      ...(envelope.payload?.payment?.entity?.id ? { providerPaymentId: envelope.payload.payment.entity.id } : {}),
-    },
+  const changed = await recordPaymentStatus({
+    paymentId: payment.id,
+    to: eventType === "payment_link.expired" ? "EXPIRED" : eventType === "payment_link.cancelled" ? "CANCELLED" : "FAILED",
+    source: "WEBHOOK",
+    reason,
+    providerPaymentId: envelope.payload?.payment?.entity?.id ?? null,
+    providerEventId,
+    rawPayload: envelope,
   });
+  if (!changed) return { note: `Status not changed (already ${payment.status})` };
 
   // The package stays AWAITING_PAYMENT, not CANCELLED: a failed attempt is not
   // a withdrawn package, and the parent can be sent a fresh link.
@@ -472,42 +505,16 @@ async function applyFailed(eventType: string, envelope: RazorpayEnvelope): Promi
  * refunded, which closes that family's included-demo allowance (see
  * lib/demo-bookings/pricing.ts). Package status is left to a human.
  */
-async function applyRefund(envelope: RazorpayEnvelope): Promise<{ note?: string }> {
+async function applyRefund(envelope: RazorpayEnvelope, eventType: string): Promise<{ note?: string }> {
   const refund = envelope.payload?.refund?.entity;
   const providerPaymentId = refund?.payment_id ?? envelope.payload?.payment?.entity?.id;
-  if (!refund?.amount || !providerPaymentId) return { note: "Refund event without payment id or amount" };
-
-  const payment = await prisma.payment.findUnique({
-    where: { providerPaymentId },
-    select: { id: true, amountMinor: true, currency: true, refundedMinor: true, demoBookingId: true, studentPackageId: true },
+  if (!refund?.id || !refund.amount || !providerPaymentId) return { note: "Refund event without refund id, payment id or amount" };
+  return applyProviderRefund({
+    providerRefundId: refund.id,
+    providerPaymentId,
+    amountMinor: refund.amount,
+    status: eventType === "refund.failed" ? "failed" : "processed",
+    notes: refund.notes,
+    rawPayload: envelope,
   });
-  if (!payment) return { note: "No matching payment record" };
-
-  const refundedMinor = Math.min(payment.amountMinor, (payment.refundedMinor ?? 0) + refund.amount);
-  const full = refundedMinor >= payment.amountMinor;
-  const now = new Date();
-  await prisma.$transaction(async (tx) => {
-    await tx.payment.update({
-      where: { id: payment.id },
-      data: { refundedMinor, refundedAt: now, ...(full ? { status: "REFUNDED" } : {}) },
-    });
-    if (full && payment.demoBookingId) {
-      await tx.demoBooking.update({ where: { id: payment.demoBookingId }, data: { refundedAt: now } });
-    }
-  });
-
-  await recordAuditLog({
-    actorId: null,
-    action: AUDIT_ACTIONS.PAYMENT_REFUNDED,
-    resourceType: "Payment",
-    resourceId: payment.id,
-    metadata: { refundId: refund.id, amountMinor: refund.amount, totalRefundedMinor: refundedMinor, full, demoBookingId: payment.demoBookingId, studentPackageId: payment.studentPackageId },
-  });
-  await notifyPermissionHolders("payments.read", {
-    type: "GENERAL",
-    title: `Refund recorded: ${formatMinor(refund.amount, payment.currency)}${full ? " (full)" : " (partial)"}`,
-    body: payment.demoBookingId ? "Demo booking fee" : "Package payment",
-    linkUrl: payment.demoBookingId ? `/admin/demo-bookings?open=${payment.demoBookingId}` : "/admin/payments",
-  });
-  return {};
 }

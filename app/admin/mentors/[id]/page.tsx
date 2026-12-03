@@ -13,6 +13,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonDetailHeader, SkeletonTable } from "@/components/dashboard/DashboardSkeletons";
 import { DetailSection, Facts, Segmented, formatDate } from "@/components/admin/leads/LeadUi";
 import { AvailabilityEditor } from "@/components/admin/teachers/AvailabilityEditor";
+import { TeacherApplicationRecord } from "@/components/admin/teachers/TeacherApplicationRecord";
 import { classLabel } from "@/lib/matching/classes";
 import { formatSlot } from "@/lib/matching/slots";
 import { confirmToast, toast } from "@/lib/toast";
@@ -94,6 +95,7 @@ type Overview = {
 
 const TABS = [
   { key: "overview", label: "Overview" },
+  { key: "application", label: "Application & documents" },
   { key: "availability", label: "Availability" },
   { key: "students", label: "Assigned students" },
   { key: "performance", label: "Class performance" },
@@ -124,9 +126,12 @@ function Stars({ value }: { value: number | null | undefined }) {
 
 export default function AdminTeacherDetailPage(props: PageProps<"/admin/mentors/[id]">) {
   const { id } = use(props.params);
+  // ?tab=application deep-links straight to the application & documents (Teachers table button).
+  const search = use(props.searchParams);
+  const requestedTab = Array.isArray(search.tab) ? search.tab[0] : search.tab;
   const router = useRouter();
   const { data, error, refresh } = useApi<Overview>(`/api/admin/mentors/${id}/overview`);
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>(() => (TABS.some((t) => t.key === requestedTab) ? (requestedTab as Tab) : "overview"));
   const [suspending, setSuspending] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -231,6 +236,8 @@ export default function AdminTeacherDetailPage(props: PageProps<"/admin/mentors/
       </header>
 
       <Segmented value={tab} onChange={setTab} options={TABS.map((t) => ({ ...t }))} />
+
+      {tab === "application" ? <TeacherApplicationRecord mentorProfileId={mentor.id} /> : null}
 
       {tab === "overview" ? (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

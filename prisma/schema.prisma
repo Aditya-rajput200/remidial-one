@@ -377,6 +377,7 @@ model StudentProfile {
   ownGeneratedAssessments Assessment[]            @relation("AssessmentOwnerStudent")
 
   convertedFromLead CounsellingRequest? @relation("LeadConvertedStudent")
+  classWallet       ClassWallet?
   queries           StudentQuery[]
   classFeedback     ClassFeedback[]
 
@@ -473,6 +474,9 @@ model MentorProfile {
   demoClasses      DemoClass[]
   unavailability   MentorUnavailability[]
   classFeedback    ClassFeedback[]
+  revenueShareConfigs RevenueShareConfig[]
+  teacherEarnings     TeacherEarning[]
+  payouts          TeacherPayout[]
 
   @@index([status])
 }
@@ -897,13 +901,31 @@ enum PaymentStatus {
    * The provider told us a payment attempt is in flight.
    */
   PENDING
+  /// Captured — money received and confirmed with Razorpay. (The brief's
+  /// "CAPTURED"; kept as PAID because every existing query uses it.)
   PAID
   FAILED
   REFUNDED
+  /// Authorised at the bank but not yet captured. Never activates anything.
+  AUTHORIZED
+  PARTIALLY_REFUNDED
+  /// Withdrawn by us before the payer paid (package cancelled, order replaced).
+  CANCELLED
+  /// The order / link lapsed unpaid.
+  EXPIRED
 }
 
 enum PaymentProvider {
   RAZORPAY
+}
+
+/// How a fee plan bills. All four are sold as a StudentPackage (credit lot);
+/// the cycle decides the default discount, renewal reminders and validity.
+enum FeeBillingCycle {
+  SINGLE_CLASS
+  WEEKLY
+  MONTHLY
+  PREPAID
 }
 
 /// Catalog of sellable packages. Editing one never rewrites history: an
@@ -926,9 +948,80 @@ model Package {
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
+  // --- Fee plan fields (2026-12-03, docs/fee-payment-system.md) ----------
+  billingCycle         FeeBillingCycle @default(PREPAID)
+  /// Discount in basis points (500 = 5%). Null = the cycle's default from
+  /// AppSetting "billing_policy" (single 0%, weekly 2%, monthly 5%).
+  discountBps          Int?
+  /// Class range this plan is sold to (inclusive). Null = any class.
+  gradeFrom            Int?
+  gradeTo              Int?
+  classDurationMinutes Int             @default(60)
+  /// Parents may buy it themselves from their dashboard. Off = counsellor-only.
+  selfServe            Boolean         @default(false)
+  sortOrder            Int             @default(0)
+
   studentPackages StudentPackage[]
+  revisions       PackageRevision[]
   leadsInterested CounsellingRequest[] @relation("LeadInterestedPackage")
   leadsSelected   CounsellingRequest[] @relation("LeadSelectedPackage")
+
+  @@index([isActive])
+  @@index([selfServe, isActive])
+}
+
+/// Immutable price history of a fee plan (the brief's FeePlanVersion). A new
+/// row is written on create and on every pricing change; a StudentPackage
+/// points at the revision it was sold under, so a later price change can
+/// never silently alter what an existing family pays.
+model PackageRevision {
+  id            String   @id @default(cuid())
+  packageId     String
+  package       Package  @relation(fields: [packageId], references: [id], onDelete: Cascade)
+  version       Int
+  /// { name, billingCycle, classCount, priceMinor, discountBps, validityDays, gradeFrom, gradeTo, ... }
+  snapshot      Json
+  effectiveFrom DateTime @default(now())
+  changedById   String?
+  reason        String?
+  createdAt     DateTime @default(now())
+
+  studentPackages StudentPackage[]
+
+  @@unique([packageId, version])
+  @@index([packageId, effectiveFrom])
+}
+
+/// Promotional / special-pricing discounts (the brief's DiscountConfiguration).
+/// Cycle defaults (2% weekly, 5% monthly) are NOT rows here — they're policy
+/// in AppSetting "billing_policy". A rule with a code is a promo code; one
+/// without is applied only when an admin attaches it.
+model DiscountRule {
+  id               String            @id @default(cuid())
+  /// Upper-cased promo code. Null = not redeemable by code.
+  code             String?           @unique
+  name             String
+  description      String?
+  percentBps       Int?
+  flatMinor        Int?
+  maxDiscountMinor Int?
+  minOrderMinor    Int?
+  /// Empty = any cycle.
+  cycles           FeeBillingCycle[] @default([])
+  /// Empty = any plan.
+  packageIds       String[]          @default([])
+  validFrom        DateTime?
+  validUntil       DateTime?
+  maxRedemptions   Int?
+  redemptionCount  Int               @default(0)
+  /// May be combined with the cycle discount. Off = the larger one wins.
+  stackable        Boolean           @default(false)
+  isActive         Boolean           @default(true)
+  createdById      String?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  studentPackages StudentPackage[]
 
   @@index([isActive])
 }
@@ -978,6 +1071,32 @@ model StudentPackage {
   invoices Invoice[]
   bookings Booking[]
 
+  // --- Pricing snapshot (2026-12-03, docs/fee-payment-system.md).
+  // priceMinor above stays the final amount payable; these explain how it was
+  // reached. Null / 0 on legacy rows.
+  billingCycle       FeeBillingCycle?
+  basePriceMinor     Int?
+  cycleDiscountMinor Int              @default(0)
+  promoDiscountMinor Int              @default(0)
+  discountRuleId     String?
+  discountRule       DiscountRule?    @relation(fields: [discountRuleId], references: [id], onDelete: SetNull)
+  promoCode          String?
+  /// Tax included in priceMinor (0 unless an admin configured tax). Excluded
+  /// from teaching revenue.
+  taxMinor           Int              @default(0)
+  packageRevisionId  String?
+  packageRevision    PackageRevision? @relation(fields: [packageRevisionId], references: [id], onDelete: SetNull)
+  /// The lot this one renews (weekly/monthly chains). Unique: one renewal each.
+  renewalOfId        String?          @unique
+  renewalOf          StudentPackage?  @relation("PackageRenewal", fields: [renewalOfId], references: [id], onDelete: SetNull)
+  renewedBy          StudentPackage?  @relation("PackageRenewal")
+  /// Set when a parent bought it from their dashboard (self-serve checkout).
+  purchasedById      String?
+
+  walletTransactions WalletTransaction[]
+  teacherEarnings    TeacherEarning[]
+  feeReminders       FeeReminder[]
+
   @@index([studentId, status])
   @@index([status, paymentDueDate])
   @@index([validUntil])
@@ -1000,7 +1119,7 @@ model Payment {
   refundedAt       DateTime?
   /// Who was asked to pay — normally the linked parent.
   payerUserId      String?
-  payer            User?          @relation("PaymentPayer", fields: [payerUserId], references: [id], onDelete: SetNull)
+  payer            User?           @relation("PaymentPayer", fields: [payerUserId], references: [id], onDelete: SetNull)
 
   amountMinor Int
   currency    String          @default("INR")
@@ -1028,11 +1147,305 @@ model Payment {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
+  /// "PAYMENT_LINK" (counsellor-sent) or "STANDARD_CHECKOUT" (parent self-serve).
+  checkout     String?
+  /// upi / card / netbanking / wallet … as Razorpay reports it.
+  method       String?
+  authorizedAt DateTime?
+  capturedAt   DateTime?
+
   invoice Invoice?
+  events  PaymentEvent[]
+  refunds PaymentRefund[]
 
   @@index([studentPackageId, status])
   @@index([demoBookingId, status])
   @@index([status, createdAt])
+  @@index([providerOrderId])
+}
+
+/// Append-only status history of a Payment. The Payment row carries the
+/// current status; this carries how it got there and who/what said so.
+model PaymentEvent {
+  id              String         @id @default(cuid())
+  paymentId       String
+  payment         Payment        @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  fromStatus      PaymentStatus?
+  toStatus        PaymentStatus
+  /// WEBHOOK | CHECKOUT_VERIFY | RECONCILE | ADMIN | SYSTEM
+  source          String
+  providerEventId String?
+  note            String?
+  data            Json?
+  actorId         String?
+  createdAt       DateTime       @default(now())
+
+  @@index([paymentId, createdAt])
+}
+
+enum PaymentRefundStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+model PaymentRefund {
+  id               String              @id @default(cuid())
+  paymentId        String
+  payment          Payment             @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  providerRefundId String?             @unique
+  amountMinor      Int
+  status           PaymentRefundStatus @default(PENDING)
+  reason           String?
+  /// Class credits taken back from the lot because of this refund.
+  creditsReversed  Int                 @default(0)
+  /// False when Razorpay reported a refund made outside the app — the wallet
+  /// was not adjusted and reconciliation flags it for a human.
+  initiatedInApp   Boolean             @default(true)
+  requestedById    String?
+  processedAt      DateTime?
+  failureReason    String?
+  rawPayload       Json?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@index([paymentId])
+  @@index([status, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Class-credit wallet (2026-12-03, docs/fee-payment-system.md). The ledger
+// (WalletTransaction) is the financial record and is append-only; ClassWallet
+// is a cache kept under a row lock, which reconciliation checks against it.
+// Every credit belongs to a lot (StudentPackage) so expiry and revenue
+// allocation always know where a credit came from.
+// ---------------------------------------------------------------------------
+
+enum WalletTransactionType {
+  PACKAGE_PURCHASE
+  CLASS_COMPLETED
+  CLASS_NO_SHOW
+  ADMIN_CREDIT
+  ADMIN_DEBIT
+  REFUND_ADJUSTMENT
+  CREDIT_EXPIRY
+  CREDIT_REVERSAL
+  PACKAGE_TRANSFER
+}
+
+model ClassWallet {
+  id                String    @id @default(cuid())
+  studentId         String    @unique
+  student           StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  creditsPurchased  Int       @default(0)
+  creditsConsumed   Int       @default(0)
+  creditsExpired    Int       @default(0)
+  /// Net of admin credits/debits, refunds, reversals and transfers.
+  creditsAdjusted   Int       @default(0)
+  available         Int       @default(0)
+  /// ACTIVE | FROZEN
+  status            String    @default("ACTIVE")
+  lastTransactionAt DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  transactions WalletTransaction[]
+}
+
+model WalletTransaction {
+  id               String                @id @default(cuid())
+  walletId         String
+  wallet           ClassWallet           @relation(fields: [walletId], references: [id], onDelete: Cascade)
+  studentId        String
+  studentPackageId String?
+  studentPackage   StudentPackage?       @relation(fields: [studentPackageId], references: [id], onDelete: SetNull)
+  type             WalletTransactionType
+  /// Signed credit change (+ adds, − removes).
+  credits          Int
+  /// Wallet-level available balance around this row.
+  balanceBefore    Int
+  balanceAfter     Int
+  /// The lot's balance after this row.
+  lotBalanceAfter  Int
+  /// Booking | Payment | PaymentRefund | Admin | …
+  referenceType    String?
+  referenceId      String?
+  /// Unique per effect — retries and double clicks can't apply twice.
+  idempotencyKey   String                @unique
+  reason           String?
+  createdById      String?
+  createdAt        DateTime              @default(now())
+
+  teacherEarnings TeacherEarning[]
+
+  @@index([studentId, createdAt])
+  @@index([studentPackageId, createdAt])
+  @@index([referenceType, referenceId])
+  @@index([type, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Teacher earnings & payouts. Revenue is recognised per delivered class, never
+// at purchase; each earning snapshots the share it was computed with.
+// ---------------------------------------------------------------------------
+
+/// Effective-dated, immutable revenue-share settings. mentorId null = the
+/// platform default. To change a share, add a row; never edit one.
+model RevenueShareConfig {
+  id              String         @id @default(cuid())
+  mentorId        String?
+  mentor          MentorProfile? @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+  /// 7000 = teacher gets 70%.
+  teacherShareBps Int
+  effectiveFrom   DateTime
+  reason          String
+  createdById     String?
+  createdAt       DateTime       @default(now())
+
+  earnings TeacherEarning[]
+
+  @@index([mentorId, effectiveFrom])
+}
+
+enum TeacherEarningKind {
+  CLASS_EARNING
+  REVERSAL
+  ADJUSTMENT
+}
+
+model TeacherEarning {
+  id                   String              @id @default(cuid())
+  mentorId             String
+  mentor               MentorProfile       @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+  bookingId            String?
+  studentPackageId     String?
+  studentPackage       StudentPackage?     @relation(fields: [studentPackageId], references: [id], onDelete: SetNull)
+  walletTransactionId  String?
+  walletTransaction    WalletTransaction?  @relation(fields: [walletTransactionId], references: [id], onDelete: SetNull)
+  kind                 TeacherEarningKind
+  /// Signed. Allocated teaching revenue recognised by this row.
+  revenueMinor         Int
+  teacherShareBps      Int
+  teacherAmountMinor   Int
+  platformAmountMinor  Int
+  revenueShareConfigId String?
+  revenueShareConfig   RevenueShareConfig? @relation(fields: [revenueShareConfigId], references: [id], onDelete: SetNull)
+  /// TeacherPayout.id once settled (the payout model is owned by the
+  /// business-finance module, docs/business-finance-analytics.md).
+  payoutId             String?
+  idempotencyKey       String              @unique
+  note                 String?
+  createdById          String?
+  earnedAt             DateTime            @default(now())
+  createdAt            DateTime            @default(now())
+
+  @@index([mentorId, earnedAt])
+  @@index([mentorId, payoutId])
+  @@index([bookingId])
+}
+
+// ---------------------------------------------------------------------------
+// Automation: fee reminders, reconciliation, persistent job state.
+// ---------------------------------------------------------------------------
+
+enum FeeReminderStatus {
+  PENDING
+  SENT
+  FAILED
+  SKIPPED
+}
+
+model FeeReminder {
+  id               String            @id @default(cuid())
+  /// e.g. "low:<student>:<lot>:2", "renew:<lot>:d5". One send per key, ever.
+  dedupeKey        String            @unique
+  kind             String
+  /// EMAIL | IN_APP
+  channel          String
+  studentId        String
+  studentPackageId String?
+  studentPackage   StudentPackage?   @relation(fields: [studentPackageId], references: [id], onDelete: SetNull)
+  recipientUserId  String
+  status           FeeReminderStatus @default(PENDING)
+  attempts         Int               @default(0)
+  lastError        String?
+  subject          String?
+  sentAt           DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@index([status, updatedAt])
+  @@index([studentId, createdAt])
+}
+
+enum ReconciliationSeverity {
+  INFO
+  WARNING
+  CRITICAL
+}
+
+enum ReconciliationIssueStatus {
+  OPEN
+  RESOLVED
+  IGNORED
+}
+
+model ReconciliationRun {
+  id         String    @id @default(cuid())
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  /// { checkName: issuesFound }
+  summary    Json?
+  error      String?
+  actorId    String?
+
+  issues ReconciliationIssue[] @relation("ReconciliationRunIssues")
+}
+
+/// One finding. Fingerprinted so re-runs update the same row rather than
+/// piling up duplicates; never edits the financial rows it points at.
+model ReconciliationIssue {
+  id             String                    @id @default(cuid())
+  fingerprint    String                    @unique
+  check          String
+  severity       ReconciliationSeverity
+  message        String
+  resourceType   String?
+  resourceId     String?
+  details        Json?
+  status         ReconciliationIssueStatus @default(OPEN)
+  lastRunId      String?
+  lastRun        ReconciliationRun?        @relation("ReconciliationRunIssues", fields: [lastRunId], references: [id], onDelete: SetNull)
+  firstSeenAt    DateTime                  @default(now())
+  lastSeenAt     DateTime                  @default(now())
+  resolvedAt     DateTime?
+  resolvedById   String?
+  resolutionNote String?
+
+  @@index([status, severity])
+}
+
+enum JobRunStatus {
+  RUNNING
+  SUCCEEDED
+  FAILED
+}
+
+/// Persistent execution state for scheduled jobs. (job, windowKey) is unique,
+/// so two cron invocations for the same window can't both run.
+model JobRun {
+  id         String       @id @default(cuid())
+  job        String
+  windowKey  String
+  status     JobRunStatus @default(RUNNING)
+  attempts   Int          @default(1)
+  startedAt  DateTime     @default(now())
+  finishedAt DateTime?
+  summary    Json?
+  error      String?
+
+  @@unique([job, windowKey])
+  @@index([job, startedAt])
 }
 
 // ---------------------------------------------------------------------------
@@ -1146,6 +1559,16 @@ model Invoice {
   billedToName  String
   billedToEmail String
   issuedAt      DateTime @default(now())
+
+  // --- 2026-12-03: breakdown + seller details at time of issue ----------
+  subtotalMinor  Int?
+  discountMinor  Int     @default(0)
+  taxMinor       Int     @default(0)
+  /// [{ label, rateBps, amountMinor }] — only when an admin configured tax.
+  taxBreakdown   Json?
+  /// AppSetting "billing_profile" as it stood when the invoice was issued.
+  sellerSnapshot Json?
+  paymentMethod  String?
 
   @@index([studentPackageId])
 }
@@ -2899,24 +3322,25 @@ model CounsellingRequest {
   // --- Public enrollment (/enroll, QR brochures) — 2026-12-03 ----------
   // Written by lib/enrollment/service.ts. A repeat submission only fills
   // blanks; the full submission is always logged as an activity.
-  state                   String?
-  studentDob              DateTime?
+  state                 String?
+  studentDob            DateTime?
   /// Key of the class group picked on step 1, e.g. "6-8".
-  classGroup              String?
-  academicPerformance     String?
-  learningChallenges      String?
-  classesPerWeek          Int?
-  preferredDays           String[]        @default([])
+  classGroup            String?
+  academicPerformance   String?
+  learningChallenges    String?
+  classesPerWeek        Int?
+  preferredDays         String[]  @default([])
   /// MORNING | AFTERNOON | EVENING
-  preferredTimeBands      String[]        @default([])
+  preferredTimeBands    String[]  @default([])
   /// Snapshot of the learning plan chosen at enrollment:
   /// { planId, code, name, classGroupLabel, rateMinor, rateMaxMinor, currency }.
   /// A snapshot rather than a foreign key, so later price edits at
   /// /admin/plans never rewrite what the family was shown.
-  selectedPlan            Json?
-  enrollmentSubmittedAt   DateTime?
+  selectedPlan          Json?
+  enrollmentSubmittedAt DateTime?
 
   stageEvents  LeadStageEvent[]
+  attribution  LeadAttribution?
   demos        DemoClass[]
   demoBookings DemoBooking[]
   teacherLead  TeacherLead?     @relation("TeacherLeadFromCounselling")
@@ -3847,26 +4271,26 @@ model StudentBadge {
 // ---------------------------------------------------------------------------
 
 model LearningPlan {
-  id          String   @id @default(cuid())
+  id          String         @id @default(cuid())
   /// Stable handle, e.g. "plan-a", "plan-a-plus".
-  code        String   @unique
+  code        String         @unique
   name        String
   tagline     String
   description String
   bestFor     String?
   /// What this plan adds. A plan with a basePlan also includes all of the
   /// base plan's features ("Everything in Plan A, plus …").
-  features    String[] @default([])
+  features    String[]       @default([])
   basePlanId  String?
   basePlan    LearningPlan?  @relation("LearningPlanBase", fields: [basePlanId], references: [id], onDelete: SetNull)
   extendedBy  LearningPlan[] @relation("LearningPlanBase")
   /// Highlighted as the recommended plan in the student view.
-  isFeatured  Boolean  @default(false)
-  isActive    Boolean  @default(true)
-  sortOrder   Int      @default(0)
+  isFeatured  Boolean        @default(false)
+  isActive    Boolean        @default(true)
+  sortOrder   Int            @default(0)
   updatedById String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
 
   fees LearningPlanFee[]
 
@@ -3891,3 +4315,413 @@ model LearningPlanFee {
   @@unique([planId, gradeFrom, gradeTo])
   @@index([gradeFrom, gradeTo])
 }
+
+// ---------------------------------------------------------------------------
+// Business analytics, finance & profitability (2026-12-03) — see
+// docs/business-finance-analytics.md. Every table here is NEW: no column was
+// added to an existing table, so the app keeps working against a database
+// that hasn't had migration 20261203230000_business_analytics applied yet (the
+// finance screens report "migration pending" instead).
+//
+// Money is integer paise everywhere (Int, as Payment/StudentPackage). Nothing
+// here is hard-deleted once posted: expenses are VOIDed, salary records and
+// payouts change status, and every change is written to AuditLog.
+// Revenue, collections and teacher earnings are NOT stored here — they are
+// derived from Payment / StudentPackage / Booking on every read
+// (lib/finance/engine.ts), so they can never drift from the source records.
+// ---------------------------------------------------------------------------
+
+enum FinanceEmployeeStatus {
+  ACTIVE
+  ON_LEAVE
+  EXITED
+}
+
+enum FinanceSalaryType {
+  MONTHLY_FIXED
+  HOURLY
+  CONTRACT
+  COMMISSION_ONLY
+}
+
+enum FinanceSalaryStatus {
+  DUE
+  PARTIALLY_PAID
+  PAID
+  VOID
+}
+
+enum FinanceExpensePaymentStatus {
+  UNPAID
+  PARTIALLY_PAID
+  PAID
+}
+
+enum FinanceCostBehaviour {
+  FIXED
+  VARIABLE
+}
+
+enum FinanceRecurrence {
+  NONE
+  MONTHLY
+  ANNUAL
+}
+
+enum FinanceExpenseStatus {
+  POSTED
+  VOID
+}
+
+/// Budget lines the founder plans against. Expense categories map onto one.
+enum FinanceBudgetGroup {
+  MARKETING
+  SALARIES
+  HOSTING_SOFTWARE
+  OPERATIONS
+  SALES
+  COUNSELLING
+  OTHER
+}
+
+enum MarketingChannel {
+  META_ADS
+  GOOGLE_ADS
+  INSTAGRAM_ORGANIC
+  FACEBOOK_ORGANIC
+  SEO
+  WEBSITE
+  YOUTUBE
+  INFLUENCER
+  REFERRAL
+  WHATSAPP
+  OFFLINE
+  OTHER
+}
+
+enum MarketingCampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  COMPLETED
+}
+
+enum MarketingDataSource {
+  MANUAL
+  IMPORT
+  API
+}
+
+enum TeacherPayoutStatus {
+  PENDING
+  APPROVED
+  PROCESSING
+  PAID
+  FAILED
+  ON_HOLD
+}
+
+enum FinancialPeriodStatus {
+  OPEN
+  CLOSED
+}
+
+model FinanceDepartment {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  employees Employee[]
+  expenses  BusinessExpense[]
+}
+
+model Employee {
+  id                  String                @id @default(cuid())
+  /// Human-facing "EMP-0001", formatted from this serial.
+  employeeNumber      Int                   @unique @default(autoincrement())
+  name                String
+  departmentId        String?
+  department          FinanceDepartment?    @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  designation         String?
+  email               String?
+  phone               String?
+  joiningDate         DateTime              @db.Date
+  exitDate            DateTime?             @db.Date
+  status              FinanceEmployeeStatus @default(ACTIVE)
+  salaryType          FinanceSalaryType     @default(MONTHLY_FIXED)
+  /// Monthly fixed salary (paise). Null for commission-only / hourly staff.
+  baseSalaryMinor     Int?
+  /// Typical monthly variable pay (paise) — a planning figure only; what is
+  /// actually owed each month is the SalaryRecord.
+  variableSalaryMinor Int?
+  incentiveNote       String?
+  payrollFrequency    String                @default("MONTHLY")
+  notes               String?
+  /// The staff login this person uses, if any (plain id — no FK, so deleting
+  /// a login never touches payroll history).
+  userId              String?
+  createdById         String?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+
+  salaryRecords SalaryRecord[]
+
+  @@index([status])
+  @@index([departmentId])
+}
+
+/// One employee's payroll for one month. @@unique(employeeId, payrollMonth)
+/// is what makes a duplicate payroll entry unrecordable.
+model SalaryRecord {
+  id               String              @id @default(cuid())
+  employeeId       String
+  employee         Employee            @relation(fields: [employeeId], references: [id], onDelete: Restrict)
+  /// "YYYY-MM" in Asia/Kolkata.
+  payrollMonth     String
+  /// Base salary owed for the month after proration (paise).
+  baseMinor        Int
+  /// Days worked / days in month when prorated, for the record.
+  proratedDays     Int?
+  daysInMonth      Int?
+  incentiveMinor   Int                 @default(0)
+  deductionMinor   Int                 @default(0)
+  /// base + incentive − deduction. Stored (not derived) so a later edit to the
+  /// employee's salary never rewrites a closed month.
+  payableMinor     Int
+  paidMinor        Int                 @default(0)
+  status           FinanceSalaryStatus @default(DUE)
+  paymentDate      DateTime?
+  paymentMethod    String?
+  paymentReference String?
+  notes            String?
+  createdById      String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@unique([employeeId, payrollMonth])
+  @@index([payrollMonth, status])
+}
+
+model ExpenseCategory {
+  id          String             @id @default(cuid())
+  name        String             @unique
+  /// Set on the built-in categories the engine treats specially:
+  /// SALARIES (payroll only — expenses may not use it), GATEWAY, MARKETING.
+  systemKey   String?            @unique
+  budgetGroup FinanceBudgetGroup @default(OTHER)
+  isActive    Boolean            @default(true)
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  expenses BusinessExpense[]
+}
+
+model BusinessExpense {
+  id                  String                      @id @default(cuid())
+  /// Human-facing "EXP-00042".
+  expenseNumber       Int                         @unique @default(autoincrement())
+  title               String
+  categoryId          String
+  category            ExpenseCategory             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  departmentId        String?
+  department          FinanceDepartment?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  /// Marketing spend is recorded here and linked to its campaign, so campaign
+  /// spend and the marketing expense line are the same rupees, never two.
+  campaignId          String?
+  campaign            MarketingCampaign?          @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  vendor              String?
+  /// Expense amount excluding tax (paise).
+  amountMinor         Int
+  taxMinor            Int                         @default(0)
+  /// The accrual date: the expense counts in this date's month.
+  expenseDate         DateTime                    @db.Date
+  dueDate             DateTime?                   @db.Date
+  paidDate            DateTime?                   @db.Date
+  paidMinor           Int                         @default(0)
+  paymentMethod       String?
+  paymentStatus       FinanceExpensePaymentStatus @default(UNPAID)
+  costBehaviour       FinanceCostBehaviour        @default(VARIABLE)
+  /// MONTHLY / ANNUAL on a template row; generated occurrences point back at
+  /// it through recurringTemplateId.
+  recurrence          FinanceRecurrence           @default(NONE)
+  recurrenceEndsAt    DateTime?                   @db.Date
+  recurringTemplateId String?
+  recurringTemplate   BusinessExpense?            @relation("ExpenseRecurrence", fields: [recurringTemplateId], references: [id], onDelete: SetNull)
+  occurrences         BusinessExpense[]           @relation("ExpenseRecurrence")
+  /// "YYYY-MM" of a generated occurrence. With recurringTemplateId it is
+  /// unique, which is what makes the recurring job idempotent.
+  recurrencePeriod    String?
+  /// Planned (budgeted, not yet incurred) vs actual. Planned rows never count
+  /// as actual expenses.
+  isPlanned           Boolean                     @default(false)
+  status              FinanceExpenseStatus        @default(POSTED)
+  voidReason          String?
+  voidedAt            DateTime?
+  voidedById          String?
+  attachmentUrl       String?
+  description         String?
+  createdById         String?
+  approvedById        String?
+  approvedAt          DateTime?
+  createdAt           DateTime                    @default(now())
+  updatedAt           DateTime                    @updatedAt
+
+  @@unique([recurringTemplateId, recurrencePeriod])
+  @@index([expenseDate, status])
+  @@index([categoryId])
+  @@index([campaignId])
+  @@index([recurrence, status])
+}
+
+model MarketingCampaign {
+  id                    String                  @id @default(cuid())
+  name                  String
+  channel               MarketingChannel
+  objective             String?
+  /// The utm_campaign value this campaign's links carry. Leads arriving with
+  /// it are attributed automatically (LeadAttribution.campaignId).
+  utmCampaign           String?                 @unique
+  startDate             DateTime                @db.Date
+  endDate               DateTime?               @db.Date
+  budgetMinor           Int?
+  status                MarketingCampaignStatus @default(ACTIVE)
+  /// Days after a lead's first touch within which a payment still counts as
+  /// acquired by this campaign.
+  attributionWindowDays Int                     @default(90)
+  notes                 String?
+  createdById           String?
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime                @updatedAt
+
+  metrics  MarketingCampaignMetric[]
+  expenses BusinessExpense[]
+  leads    LeadAttribution[]
+
+  @@index([channel])
+  @@index([status, startDate])
+}
+
+/// Platform-reported numbers (impressions, clicks, platform-counted leads).
+/// Kept apart from what our own records prove (LeadAttribution → payments),
+/// and every row says where it came from.
+model MarketingCampaignMetric {
+  id                     String              @id @default(cuid())
+  campaignId             String
+  campaign               MarketingCampaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  metricDate             DateTime            @db.Date
+  impressions            Int?
+  clicks                 Int?
+  leads                  Int?
+  qualifiedLeads         Int?
+  demosBooked            Int?
+  demosCompleted         Int?
+  payingCustomers        Int?
+  attributedRevenueMinor Int?
+  dataSource             MarketingDataSource @default(MANUAL)
+  notes                  String?
+  createdById            String?
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+
+  @@unique([campaignId, metricDate, dataSource])
+  @@index([metricDate])
+}
+
+/// First/last-touch attribution for a lead, one row per lead. A separate table
+/// (not columns on CounsellingRequest) so existing lead queries are untouched.
+model LeadAttribution {
+  id               String             @id @default(cuid())
+  leadId           String             @unique
+  lead             CounsellingRequest @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  campaignId       String?
+  campaign         MarketingCampaign? @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  firstTouchSource String?
+  firstLandingPage String?
+  lastTouchSource  String?
+  conversionPage   String?
+  utmSource        String?
+  utmMedium        String?
+  utmCampaign      String?
+  utmContent       String?
+  utmTerm          String?
+  /// "auto" (matched utm_campaign) or the staff user id who set it by hand.
+  attributedBy     String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+
+  @@index([campaignId])
+  @@index([utmCampaign])
+}
+
+/// A cash payout to a teacher for one month. The teacher's 70% is accrued by
+/// the engine from completed classes; a payout is the cash settlement of that
+/// liability — it is never an expense (the share was never platform revenue).
+model TeacherPayout {
+  id              String              @id @default(cuid())
+  /// Human-facing "PO-00042".
+  payoutNumber    Int                 @unique @default(autoincrement())
+  mentorId        String
+  mentor          MentorProfile       @relation(fields: [mentorId], references: [id], onDelete: Restrict)
+  /// "YYYY-MM" the payout settles.
+  periodMonth     String
+  /// Earnings the engine accrued for the month when the payout was raised.
+  accruedMinor    Int
+  /// Signed manual correction (needs a note).
+  adjustmentMinor Int                 @default(0)
+  amountMinor     Int
+  status          TeacherPayoutStatus @default(PENDING)
+  method          String?
+  reference       String?
+  scheduledFor    DateTime?           @db.Date
+  paidAt          DateTime?
+  failureReason   String?
+  notes           String?
+  createdById     String?
+  approvedById    String?
+  approvedAt      DateTime?
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  @@unique([mentorId, periodMonth])
+  @@index([status])
+  @@index([periodMonth])
+}
+
+model FinanceBudget {
+  id           String             @id @default(cuid())
+  /// "YYYY-MM".
+  periodMonth  String
+  group        FinanceBudgetGroup
+  plannedMinor Int
+  notes        String?
+  createdById  String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@unique([periodMonth, group])
+}
+
+/// Month-end close. While CLOSED, finance writes dated in the month are
+/// refused (lib/finance/periodLock.ts) until someone with finance.close
+/// reopens it with a reason. firstSnapshot is never overwritten.
+model FinancialPeriod {
+  id               String                @id @default(cuid())
+  /// "YYYY-MM".
+  periodMonth      String                @unique
+  status           FinancialPeriodStatus @default(OPEN)
+  checklist        Json?
+  firstSnapshot    Json?
+  lastSnapshot     Json?
+  closedAt         DateTime?
+  closedById       String?
+  closeCount       Int                   @default(0)
+  lastReopenedAt   DateTime?
+  lastReopenedById String?
+  lastReopenReason String?
+  createdAt        DateTime              @default(now())
+  updatedAt        DateTime              @updatedAt
+}
+

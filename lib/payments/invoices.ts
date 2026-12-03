@@ -84,3 +84,58 @@ export async function loadAccessibleInvoice(invoiceId: string, user: Pick<User, 
 
   return invoice;
 }
+
+export type InvoiceExtras = {
+  subtotalMinor: number | null;
+  discountMinor: number;
+  taxMinor: number;
+  taxBreakdown: { label: string; rateBps: number; amountMinor: number }[] | null;
+  seller: {
+    legalName?: string;
+    address?: string;
+    email?: string;
+    phone?: string;
+    taxId?: string;
+    invoiceFooter?: string;
+  } | null;
+  paymentMethod: string | null;
+  paymentStatus: string | null;
+  studentCode: string | null;
+};
+
+/**
+ * The breakdown columns added by migration 20261203220000_fee_payment_system.
+ * Read separately and defensively so receipts keep rendering on a database
+ * where that migration isn't applied yet. Call only after
+ * loadAccessibleInvoice has authorised the viewer.
+ */
+export async function loadInvoiceExtras(invoiceId: string): Promise<InvoiceExtras | null> {
+  try {
+    const row = await prisma.invoice.findUnique({
+      where: { id: invoiceId },
+      select: {
+        subtotalMinor: true,
+        discountMinor: true,
+        taxMinor: true,
+        taxBreakdown: true,
+        sellerSnapshot: true,
+        paymentMethod: true,
+        payment: { select: { status: true } },
+        studentPackage: { select: { student: { select: { studentCode: true } } } },
+      },
+    });
+    if (!row) return null;
+    return {
+      subtotalMinor: row.subtotalMinor,
+      discountMinor: row.discountMinor,
+      taxMinor: row.taxMinor,
+      taxBreakdown: (row.taxBreakdown as InvoiceExtras["taxBreakdown"]) ?? null,
+      seller: (row.sellerSnapshot as InvoiceExtras["seller"]) ?? null,
+      paymentMethod: row.paymentMethod,
+      paymentStatus: row.payment?.status ?? null,
+      studentCode: row.studentPackage.student.studentCode,
+    };
+  } catch {
+    return null;
+  }
+}

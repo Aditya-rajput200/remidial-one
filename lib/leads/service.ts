@@ -7,6 +7,8 @@ import { userHasPermission } from "@/lib/auth/rbac";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { LeadStage } from "@/lib/generated/prisma/enums";
 import { LeadConflictError, LeadNotFoundError, LeadValidationError } from "./errors";
+import { recordLeadAttribution } from "@/lib/finance/marketingService";
+import type { AttributionInput } from "@/lib/validation/leads";
 import {
   canAutoAdvance,
   formatLeadNumber,
@@ -133,6 +135,8 @@ export type WebsiteLeadInput = {
   source: string;
   sourceDetail?: string | null;
   leadType?: "PARENT" | "STUDENT" | "OTHER";
+  /** Client-captured first-touch / UTM data. Stored best-effort for campaign ROI (lib/finance). */
+  attribution?: AttributionInput;
 };
 
 /**
@@ -165,6 +169,7 @@ export async function ingestWebsiteLead(input: WebsiteLeadInput): Promise<{ id: 
       body: `Via ${input.source}${input.subjects?.length ? ` · ${input.subjects.join(", ")}` : ""}`,
       linkUrl: `/admin/leads/${existing.id}`,
     });
+    await recordLeadAttribution(existing.id, input.attribution);
     return { id: existing.id, duplicate: true };
   }
 
@@ -202,6 +207,7 @@ export async function ingestWebsiteLead(input: WebsiteLeadInput): Promise<{ id: 
     body: [input.classBand, input.subjects?.join(", "), `via ${input.source}`].filter(Boolean).join(" · "),
     linkUrl: `/admin/leads/${created.id}`,
   });
+  await recordLeadAttribution(created.id, input.attribution);
   return { id: created.id, duplicate: false };
 }
 

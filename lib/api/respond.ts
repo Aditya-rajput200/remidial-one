@@ -14,6 +14,15 @@ import {
   CurriculumValidationError,
 } from "@/lib/curriculum/errors";
 import { QuestionBankConflictError, QuestionBankValidationError } from "@/lib/questionbank/errors";
+import {
+  BillingNotFoundError,
+  BillingStateError,
+  BillingStorageMissingError,
+  BillingValidationError,
+  isMissingBillingTable,
+} from "@/lib/billing/errors";
+import { PaymentStateError, PaymentValidationError } from "@/lib/payments/errors";
+import { RazorpayApiError, RazorpayNotConfiguredError } from "@/lib/payments/razorpay-errors";
 
 /**
  * Converts a thrown error from a route handler into a safe JSON response.
@@ -75,6 +84,25 @@ export function errorResponse(error: unknown): NextResponse {
   }
   if (error instanceof QuestionBankConflictError) {
     return NextResponse.json({ error: error.message, related: error.related }, { status: error.status });
+  }
+
+  // Billing / payment messages say what to fix ("already paid", "promo code
+  // expired", "migration pending") and never echo secrets.
+  if (
+    error instanceof BillingValidationError ||
+    error instanceof BillingNotFoundError ||
+    error instanceof BillingStateError ||
+    error instanceof BillingStorageMissingError ||
+    error instanceof PaymentValidationError ||
+    error instanceof PaymentStateError ||
+    error instanceof RazorpayNotConfiguredError ||
+    error instanceof RazorpayApiError
+  ) {
+    return NextResponse.json({ error: error.message }, { status: error.status });
+  }
+  if (isMissingBillingTable(error)) {
+    const missing = new BillingStorageMissingError();
+    return NextResponse.json({ error: missing.message }, { status: missing.status });
   }
 
   console.error(error);

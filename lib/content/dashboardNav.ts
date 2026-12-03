@@ -38,6 +38,7 @@ import {
   type LucideIcon,
   CreditCard,
   QrCode,
+  PiggyBank,
 } from "lucide-react";
 
 export type DashboardNavItem = {
@@ -71,6 +72,8 @@ export const studentNav: DashboardNavItem[] = [
   { label: "Achievements", href: "/student/achievements", icon: Trophy },
   // Learning plans & class-wise fees (2026-12-03), appended for the same reason.
   { label: "Plans & Fees", href: "/student/plans", icon: Layers },
+  // Fee & class-credit system (2026-12-03): classes left, package, renewal.
+  { label: "My Package", href: "/student/fees", icon: Wallet },
 ];
 
 export const mentorNav: DashboardNavItem[] = [
@@ -89,6 +92,7 @@ export const mentorNav: DashboardNavItem[] = [
   { label: "Demo Classes", href: "/mentor/demos", icon: Presentation },
   // Class 3–12 Phase 7 (2026-12-03), appended for the same reason.
   { label: "Learning Gaps", href: "/mentor/gaps", icon: Target },
+  { label: "Earnings", href: "/mentor/earnings", icon: Wallet },
 ];
 
 export const adminNav: DashboardNavItem[] = [
@@ -134,6 +138,10 @@ export const adminNav: DashboardNavItem[] = [
   { label: "Enrollment & Demo Pricing", href: "/admin/enrollment", icon: QrCode, permission: "settings.manage" },
   // Teacher demo classes in our own classroom (2026-12-03), appended per the note above.
   { label: "Teacher Demos", href: "/admin/teacher-demos", icon: Presentation, permission: "teacher_onboarding.read" },
+  // Business analytics, finance & profitability (2026-12-03), appended per the note above.
+  { label: "Business & Finance", href: "/admin/finance", icon: PiggyBank, permission: "finance.read" },
+  // Fees, payments, class credits, reminders, reconciliation (docs/fee-payment-system.md).
+  { label: "Fees & Billing", href: "/admin/billing", icon: Wallet, permission: "payments.read" },
 ];
 
 // Guest blog writer studio (/write) — separate from the admin panel.
@@ -151,7 +159,7 @@ export const parentNav: DashboardNavItem[] = [
   { label: "Overview", href: "/parent/dashboard", icon: LayoutDashboard },
   { label: "Progress", href: "/parent/progress", icon: LineChart },
   { label: "Learning", href: "/parent/learning", icon: BookOpen },
-  { label: "Payments", href: "/parent/payments", icon: Wallet },
+  { label: "Fees & Classes", href: "/parent/payments", icon: Wallet },
   { label: "Queries", href: "/parent/queries", icon: LifeBuoy },
 ];
 export const parentBottomNav: DashboardNavItem[] = parentNav;

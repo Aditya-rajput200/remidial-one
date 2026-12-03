@@ -20,24 +20,8 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 const API_BASE = "https://api.razorpay.com/v1";
 
-export class RazorpayNotConfiguredError extends Error {
-  readonly status = 503;
-  constructor() {
-    super(
-      "Payments aren't configured yet. Set RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and RAZORPAY_WEBHOOK_SECRET.",
-    );
-  }
-}
-
-export class RazorpayApiError extends Error {
-  readonly status = 502;
-  constructor(
-    message: string,
-    readonly providerStatus?: number,
-  ) {
-    super(message);
-  }
-}
+export { RazorpayApiError, RazorpayNotConfiguredError } from "@/lib/payments/razorpay-errors";
+import { RazorpayApiError, RazorpayNotConfiguredError } from "@/lib/payments/razorpay-errors";
 
 export function isRazorpayConfigured(): boolean {
   return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
@@ -170,6 +154,8 @@ export type RazorpayPayment = {
   order_id?: string;
   error_description?: string;
   method?: string;
+  amount_refunded?: number;
+  created_at?: number;
 };
 
 /**
@@ -235,6 +221,117 @@ export function verifyPaymentLinkCallbackSignature(params: {
   } catch {
     return false;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Orders + Standard Checkout (parent self-serve, 2026-12-03)
+// ---------------------------------------------------------------------------
+
+export type RazorpayOrder = {
+  id: string;
+  amount: number;
+  amount_paid: number;
+  currency: string;
+  receipt?: string;
+  status: "created" | "attempted" | "paid";
+};
+
+/**
+ * Creates an order for Standard Checkout. The amount comes from our database,
+ * never from the browser; the order id is what checkout.js is opened with and
+ * what the payment signature is computed over.
+ */
+export async function createOrder(input: {
+  amountMinor: number;
+  currency: string;
+  /** Our Payment id — max 40 chars, shown in the Razorpay dashboard. */
+  receipt: string;
+  notes?: Record<string, string>;
+}): Promise<RazorpayOrder> {
+  if (!Number.isInteger(input.amountMinor) || input.amountMinor < 100) {
+    throw new RazorpayApiError("An order must be at least ₹1, in whole paise.");
+  }
+  return call<RazorpayOrder>("/orders", {
+    method: "POST",
+    body: {
+      amount: input.amountMinor,
+      currency: input.currency,
+      receipt: input.receipt.slice(0, 40),
+      notes: input.notes,
+    },
+  });
+}
+
+export async function fetchOrder(orderId: string): Promise<RazorpayOrder> {
+  return call<RazorpayOrder>(`/orders/${encodeURIComponent(orderId)}`);
+}
+
+/** All payment attempts on an order — used by status reconciliation. */
+export async function fetchOrderPayments(orderId: string): Promise<RazorpayPayment[]> {
+  const res = await call<{ items: RazorpayPayment[] }>(`/orders/${encodeURIComponent(orderId)}/payments`);
+  return res.items ?? [];
+}
+
+/**
+ * Captures an authorised payment. Accounts normally auto-capture; this covers
+ * the ones that don't, so an authorised payment never sits unconfirmed (and
+ * is never treated as paid until Razorpay says "captured").
+ */
+export async function capturePayment(paymentId: string, amountMinor: number, currency: string): Promise<RazorpayPayment> {
+  return call<RazorpayPayment>(`/payments/${encodeURIComponent(paymentId)}/capture`, {
+    method: "POST",
+    body: { amount: amountMinor, currency },
+  });
+}
+
+export type RazorpayRefund = {
+  id: string;
+  payment_id: string;
+  amount: number;
+  currency: string;
+  status: "pending" | "processed" | "failed";
+};
+
+export async function createRefund(input: {
+  paymentId: string;
+  amountMinor: number;
+  /** Our PaymentRefund id — Razorpay echoes it back. */
+  receipt: string;
+  notes?: Record<string, string>;
+}): Promise<RazorpayRefund> {
+  if (!Number.isInteger(input.amountMinor) || input.amountMinor <= 0) {
+    throw new RazorpayApiError("A refund must be a positive whole number of paise.");
+  }
+  return call<RazorpayRefund>(`/payments/${encodeURIComponent(input.paymentId)}/refund`, {
+    method: "POST",
+    body: { amount: input.amountMinor, speed: "normal", receipt: input.receipt.slice(0, 40), notes: input.notes },
+  });
+}
+
+/**
+ * Verifies the signature checkout.js hands back after a payment:
+ * HMAC-SHA256(order_id + "|" + payment_id) keyed with the API key secret.
+ * Proves the success callback came from Razorpay for *this* order; the caller
+ * still re-fetches the payment before treating it as money received.
+ */
+export function verifyCheckoutSignature(params: { orderId: string; paymentId: string; signature: string }): boolean {
+  const secret = process.env.RAZORPAY_KEY_SECRET;
+  if (!secret || !params.signature || !params.orderId || !params.paymentId) return false;
+  const expected = createHmac("sha256", secret).update(`${params.orderId}|${params.paymentId}`, "utf8").digest("hex");
+  const given = params.signature.trim();
+  if (given.length !== expected.length) return false;
+  try {
+    return timingSafeEqual(Buffer.from(expected, "utf8"), Buffer.from(given, "utf8"));
+  } catch {
+    return false;
+  }
+}
+
+/** The public key id for checkout.js. Safe to send to the browser; the secret never is. */
+export function publicKeyId(): string {
+  const keyId = process.env.RAZORPAY_KEY_ID;
+  if (!keyId) throw new RazorpayNotConfiguredError();
+  return keyId;
 }
 
 /** Minor units -> a display string, e.g. 150000 -> "₹1,500.00". */
