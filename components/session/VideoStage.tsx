@@ -125,15 +125,17 @@ export function VideoStage({ compact = false, observer = false }: Props) {
             <div
               className={clsx(
                 "pointer-events-none absolute flex flex-col",
-                compact ? "bottom-1.5 right-1.5 -space-y-4" : "bottom-4 right-4 -space-y-6",
+                // Square, evenly spaced tiles (no overlap) — 30% larger than
+                // the old 44px / 32px overlapping circles.
+                compact ? "bottom-1.5 right-1.5 gap-1.5" : "bottom-4 right-4 gap-2",
               )}
             >
               {cornerTracks.map((t) => (
                 <div
                   key={trackKey(t)}
                   className={clsx(
-                    "pointer-events-auto overflow-hidden rounded-full shadow-lg ring-2 ring-ink",
-                    compact ? "h-8 w-8" : "h-11 w-11",
+                    "pointer-events-auto shrink-0 overflow-hidden rounded-lg shadow-lg ring-2 ring-ink",
+                    compact ? "h-[42px] w-[42px]" : "h-[57px] w-[57px]",
                   )}
                 >
                   {/* Always compact here regardless of the outer prop — these

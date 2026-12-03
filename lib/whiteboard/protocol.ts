@@ -41,6 +41,19 @@ export type ClientMessage =
   // lets the other participant get nudged to open it too instead of missing
   // that the board is now in use.
   | { type: "board_open" }
+  // Live in-progress stroke/shape preview — ephemeral, never persisted. For
+  // "path" `points` is the chunk appended since the last message; for
+  // "rect"/"line" it is the full [x1, y1, x2, y2]. The finished object
+  // follows as a normal OBJECT_CREATE whose id === draftId.
+  | {
+      type: "draft";
+      pageId: string;
+      draftId: string;
+      kind: "path" | "rect" | "line";
+      points: number[];
+      style?: { stroke: string; strokeWidth: number; opacity: number };
+    }
+  | { type: "draft_end"; draftId: string; discard: boolean }
   | { type: "ping" };
 
 export type SyncedObject = {
@@ -89,6 +102,16 @@ export type ServerMessage =
   // timeout — see WhiteboardPanel's presenter banner for the viewer side.
   | { type: "viewport"; userId: string; pageId: string; x: number; y: number; scale: number; presenting: boolean; isMentor: boolean }
   | { type: "board_open"; userId: string; isMentor: boolean }
+  | {
+      type: "draft";
+      userId: string;
+      pageId: string;
+      draftId: string;
+      kind: "path" | "rect" | "line";
+      points: number[];
+      style?: { stroke: string; strokeWidth: number; opacity: number };
+    }
+  | { type: "draft_end"; userId: string; draftId: string; discard: boolean }
   | { type: "error"; code: string; message: string }
   | { type: "pong" };
 

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useWhiteboardStore } from "./state/whiteboardStore";
 import { useLaserStore } from "./state/laserStore";
+import { useRemoteDraftStore, type DraftKind, type DraftStyle } from "./state/remoteDraftStore";
 import type { WhiteboardObjectRecord } from "./state/undoRedoStack";
 import type {
   ClientMessage,
@@ -73,6 +74,7 @@ export function useWhiteboardSocket(source: WhiteboardSource) {
     let attempt = 0;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
     resetStore();
+    useRemoteDraftStore.getState().clear();
 
     const scheduleReconnect = () => {
       if (cancelled || retryTimer) return;
@@ -154,12 +156,27 @@ export function useWhiteboardSocket(source: WhiteboardSource) {
           return;
         }
         if (message.type === "sync") {
+          useRemoteDraftStore.getState().clear();
           setActivePageId(message.pageId);
           replaceAllObjects(message.objects.map(toObjectRecord));
           return;
         }
         if (message.type === "op") {
           applyIncomingOp(message, upsertObjectLocal, removeObjectLocal);
+          // The saved object replaces its live preview (draftId === object id).
+          if (message.opType === "OBJECT_CREATE") {
+            useRemoteDraftStore.getState().remove((message.payload as { id: string }).id);
+          }
+          return;
+        }
+        if (message.type === "draft") {
+          if (message.userId === ownUserId) return; // we already draw our own stroke locally
+          useRemoteDraftStore.getState().apply(message);
+          return;
+        }
+        if (message.type === "draft_end") {
+          if (message.userId === ownUserId) return;
+          useRemoteDraftStore.getState().end(message.draftId, message.discard);
           return;
         }
         if (message.type === "error") {
@@ -255,6 +272,24 @@ export function useWhiteboardSocket(source: WhiteboardSource) {
     socket.send(JSON.stringify(message));
   }, []);
 
+  /** Streams this client's in-progress stroke/shape so others see it live (see remoteDraftStore). */
+  const sendDraft = useCallback(
+    (pageId: string, draftId: string, kind: DraftKind, points: number[], style?: DraftStyle) => {
+      const socket = socketRef.current;
+      if (!socket || socket.readyState !== WebSocket.OPEN) return;
+      const message: ClientMessage = { type: "draft", pageId, draftId, kind, points, style };
+      socket.send(JSON.stringify(message));
+    },
+    [],
+  );
+
+  const sendDraftEnd = useCallback((draftId: string, discard: boolean) => {
+    const socket = socketRef.current;
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    const message: ClientMessage = { type: "draft_end", draftId, discard };
+    socket.send(JSON.stringify(message));
+  }, []);
+
   const sendBoardOpen = useCallback(() => {
     const socket = socketRef.current;
     if (!socket || socket.readyState !== WebSocket.OPEN) return;
@@ -276,6 +311,8 @@ export function useWhiteboardSocket(source: WhiteboardSource) {
     sendLaser,
     sendViewport,
     sendBoardOpen,
+    sendDraft,
+    sendDraftEnd,
   };
 }
 

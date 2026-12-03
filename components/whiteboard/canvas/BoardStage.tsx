@@ -11,6 +11,8 @@ import { nextZIndex } from "../state/nextZIndex";
 import { ObjectLayer } from "./ObjectLayer";
 import { SelectionOverlay } from "./SelectionOverlay";
 import { LaserLayer } from "./LaserLayer";
+import { RemoteDraftLayer } from "./RemoteDraftLayer";
+import type { DraftKind, DraftStyle } from "../state/remoteDraftStore";
 import { getObjectBounds } from "./bounds";
 import type { ObjectCreatePayload, WhiteboardOperationType } from "@/lib/whiteboard/protocol";
 
@@ -25,6 +27,9 @@ type Props = {
    * broadcast effect below. */
   isPresenting?: boolean;
   sendViewport?: (pageId: string, x: number, y: number, scale: number, presenting: boolean) => void;
+  /** Streams the in-progress stroke/shape so everyone sees it as it's drawn (ephemeral). */
+  sendDraft?: (pageId: string, draftId: string, kind: DraftKind, points: number[], style?: DraftStyle) => void;
+  sendDraftEnd?: (draftId: string, discard: boolean) => void;
 };
 
 export type BoardStageHandle = {
@@ -32,9 +37,13 @@ export type BoardStageHandle = {
   getSnapshot: () => string | null;
 };
 
+// `id` is chosen at pointer-down and becomes the saved object's id, so the
+// live preview others see (streamed as "draft" messages) is replaced by
+// exactly that object when its OBJECT_CREATE lands.
 type DraftShape =
-  | { kind: "path"; points: number[] } // absolute world coords while drawing
-  | { kind: "rect" | "line" | "marquee"; start: { x: number; y: number }; current: { x: number; y: number } }
+  | { kind: "path"; id: string; points: number[] } // absolute world coords while drawing
+  | { kind: "rect" | "line"; id: string; start: { x: number; y: number }; current: { x: number; y: number } }
+  | { kind: "marquee"; start: { x: number; y: number }; current: { x: number; y: number } }
   | null;
 
 const MARQUEE_DRAG_THRESHOLD = 4; // px in world space — below this, treat as a click, not a drag
@@ -45,9 +54,11 @@ const ZOOM_STEP = 1.05;
 
 const LASER_SAMPLE_INTERVAL_MS = 35; // ~28 samples/sec on the wire — smooth trail without flooding the socket
 const VIEWPORT_SAMPLE_INTERVAL_MS = 80; // ~12/sec — panning/zoom doesn't need laser-trail smoothness
+const DRAFT_SAMPLE_INTERVAL_MS = 40; // ~25/sec live stroke streaming to everyone else
+const MAX_DRAFT_CHUNK = 4000; // numbers per message — matches the server's bound
 
 export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStage(
-  { pageId, canEdit, sendOp, userId, sendLaser, isPresenting = false, sendViewport },
+  { pageId, canEdit, sendOp, userId, sendLaser, isPresenting = false, sendViewport, sendDraft, sendDraftEnd },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -56,6 +67,9 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
   const lastLaserSampleRef = useRef(0);
   const lastViewportSampleRef = useRef(0);
   const wasPresentingRef = useRef(false);
+  const lastDraftSampleRef = useRef(0);
+  // How many path numbers have already been streamed for the current stroke.
+  const draftSentCountRef = useRef(0);
   // Mirrors `draft` so handlePointerUp can read the latest value synchronously
   // and run its side effects (setSelectedIds, commitDraft, ...) as plain
   // event-handler code — NOT inside a setDraft updater, where React forbids
@@ -150,12 +164,15 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
       if (!point) return;
       drawingRef.current = true;
 
+      const id = crypto.randomUUID();
+      draftSentCountRef.current = 0;
+      lastDraftSampleRef.current = 0;
       if (tool === "pen" || tool === "highlighter") {
-        draftRef.current = { kind: "path", points: [point.x, point.y] };
+        draftRef.current = { kind: "path", id, points: [point.x, point.y] };
       } else if (tool === "rectangle") {
-        draftRef.current = { kind: "rect", start: point, current: point };
+        draftRef.current = { kind: "rect", id, start: point, current: point };
       } else if (tool === "line") {
-        draftRef.current = { kind: "line", start: point, current: point };
+        draftRef.current = { kind: "line", id, start: point, current: point };
       }
       setDraft(draftRef.current);
     },
@@ -182,13 +199,46 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
     if (!drawingRef.current) return;
     const point = getWorldPointer();
     if (!point) return;
-    setDraft((current) => {
-      if (!current) return current;
-      const next = current.kind === "path" ? { ...current, points: [...current.points, point.x, point.y] } : { ...current, current: point };
-      draftRef.current = next; // ref-only mutation — safe inside an updater, unlike calling another setState
-      return next;
-    });
-  }, [tool, pageId, userId, sendLaser, getWorldPointer]);
+    const current = draftRef.current;
+    if (!current) return;
+    // draftRef is the source of truth (computed synchronously here, not in a
+    // setDraft updater) so the live stream below always reads this move.
+    const next: DraftShape =
+      current.kind === "path" ? { ...current, points: [...current.points, point.x, point.y] } : { ...current, current: point };
+    draftRef.current = next;
+    setDraft(next);
+    streamDraft(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- streamDraft only reads refs + the stable props listed
+  }, [tool, pageId, userId, sendLaser, getWorldPointer, sendDraft, strokeColor, strokeWidth]);
+
+  /**
+   * Streams the in-progress stroke/shape to everyone else (throttled), so
+   * writing shows up live instead of only after pen-up + the server's DB
+   * write. Paths send only the points added since the last message.
+   */
+  function streamDraft(force: boolean) {
+    const d = draftRef.current;
+    if (!d || d.kind === "marquee" || !pageId || !sendDraft) return;
+    const now = performance.now();
+    if (!force && now - lastDraftSampleRef.current < DRAFT_SAMPLE_INTERVAL_MS) return;
+    lastDraftSampleRef.current = now;
+    const isHighlighter = tool === "highlighter";
+    const style: DraftStyle = {
+      stroke: strokeColor,
+      strokeWidth: d.kind === "path" && isHighlighter ? strokeWidth * 3 : strokeWidth,
+      opacity: d.kind === "path" && isHighlighter ? 0.35 : 1,
+    };
+    if (d.kind === "path") {
+      while (draftSentCountRef.current < d.points.length) {
+        const from = draftSentCountRef.current;
+        const chunk = d.points.slice(from, from + MAX_DRAFT_CHUNK);
+        draftSentCountRef.current = from + chunk.length;
+        sendDraft(pageId, d.id, "path", chunk, from === 0 ? style : undefined);
+      }
+      return;
+    }
+    sendDraft(pageId, d.id, d.kind, [d.start.x, d.start.y, d.current.x, d.current.y], style);
+  }
 
   const handlePointerUp = useCallback(() => {
     if (!drawingRef.current) return;
@@ -224,7 +274,8 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
     }
 
     if (pageId) {
-      commitDraft(current, {
+      streamDraft(true); // flush the tail of the stroke before it's committed
+      const created = commitDraft(current, {
         tool,
         strokeColor,
         strokeWidth,
@@ -233,8 +284,12 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
         sendOp,
         onCreated: setSelected,
       });
+      // Others keep showing the finished preview until the saved object
+      // (same id) arrives; a discarded stray click removes it right away.
+      sendDraftEnd?.(current.id, !created);
     }
-  }, [pageId, tool, strokeColor, strokeWidth, createObjectLocal, sendOp, setSelected, setSelectedIds, clearSelection]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- streamDraft only reads refs + the props listed
+  }, [pageId, tool, strokeColor, strokeWidth, createObjectLocal, sendOp, setSelected, setSelectedIds, clearSelection, sendDraft, sendDraftEnd]);
 
   const handleWheel = useCallback((e: KonvaEventObject<WheelEvent>) => {
     e.evt.preventDefault();
@@ -309,6 +364,7 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
         <Layer>
           <ObjectLayer pageId={pageId} canEdit={canEdit} sendOp={sendOp} />
           <SelectionOverlay />
+          <RemoteDraftLayer pageId={pageId} />
           <DraftPreview draft={draft} strokeColor={strokeColor} strokeWidth={strokeWidth} tool={tool} />
         </Layer>
         {/* Its own layer so the ~60fps glow animation only redraws this,
@@ -388,8 +444,9 @@ function DraftPreview({
   );
 }
 
+/** Creates the object for a finished draft. Returns false when the gesture was too small to keep. */
 function commitDraft(
-  draft: NonNullable<DraftShape>,
+  draft: Exclude<DraftShape, null | { kind: "marquee" }>,
   ctx: {
     tool: string;
     strokeColor: string;
@@ -399,8 +456,8 @@ function commitDraft(
     sendOp: (opType: WhiteboardOperationType, pageId: string | null, payload: unknown) => void;
     onCreated: (id: string) => void;
   },
-): void {
-  const id = crypto.randomUUID();
+): boolean {
+  const id = draft.id;
   // createdById is a transient placeholder for the local optimistic copy —
   // it's not read by any renderer, and gets overwritten with the real
   // actor id the moment the server's OBJECT_CREATE confirmation arrives
@@ -412,7 +469,7 @@ function commitDraft(
   const zIndex = nextZIndex();
 
   if (draft.kind === "path") {
-    if (draft.points.length < 4) return; // fewer than 2 points isn't a stroke
+    if (draft.points.length < 4) return false; // fewer than 2 points isn't a stroke
     const bounds = pathBounds(draft.points);
     const isHighlighter = ctx.tool === "highlighter";
     const object: WhiteboardObjectRecord = {
@@ -435,12 +492,12 @@ function commitDraft(
     };
     ctx.createObjectLocal(object);
     ctx.sendOp("OBJECT_CREATE", ctx.pageId, toCreatePayload(object));
-    return;
+    return true;
   }
 
   const width = draft.current.x - draft.start.x;
   const height = draft.current.y - draft.start.y;
-  if (Math.abs(width) < 2 && Math.abs(height) < 2) return; // ignore a stray click
+  if (Math.abs(width) < 2 && Math.abs(height) < 2) return false; // ignore a stray click
 
   if (draft.kind === "rect") {
     const object: WhiteboardObjectRecord = {
@@ -457,7 +514,7 @@ function commitDraft(
     };
     ctx.createObjectLocal(object);
     ctx.sendOp("OBJECT_CREATE", ctx.pageId, toCreatePayload(object));
-    return;
+    return true;
   }
 
   const object: WhiteboardObjectRecord = {
@@ -474,6 +531,7 @@ function commitDraft(
   };
   ctx.createObjectLocal(object);
   ctx.sendOp("OBJECT_CREATE", ctx.pageId, toCreatePayload(object));
+  return true;
 }
 
 function toCreatePayload(object: WhiteboardObjectRecord): ObjectCreatePayload {

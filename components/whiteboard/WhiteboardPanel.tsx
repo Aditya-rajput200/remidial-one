@@ -50,6 +50,8 @@ export function WhiteboardPanel({ bookingId, source: sourceProp, active = true }
     sendLaser,
     sendViewport,
     sendBoardOpen,
+    sendDraft,
+    sendDraftEnd,
   } = useWhiteboardSocket(source);
   const setTool = useWhiteboardStore((s) => s.setTool);
   const selectedIds = useWhiteboardStore((s) => s.selectedIds);
@@ -248,6 +250,8 @@ export function WhiteboardPanel({ bookingId, source: sourceProp, active = true }
         sendLaser={sendLaser}
         isPresenting={isPresenting}
         sendViewport={sendViewport}
+        sendDraft={sendDraft}
+        sendDraftEnd={sendDraftEnd}
       />
 
       <input
