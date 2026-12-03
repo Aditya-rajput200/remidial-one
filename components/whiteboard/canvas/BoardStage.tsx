@@ -1,8 +1,8 @@
 "use client";
 
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { Layer, Line, Rect, Stage } from "react-konva";
-import type Konva from "konva";
+import Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import { useWhiteboardStore } from "../state/whiteboardStore";
 import { useLaserStore } from "../state/laserStore";
@@ -13,6 +13,7 @@ import { SelectionOverlay } from "./SelectionOverlay";
 import { LaserLayer } from "./LaserLayer";
 import { RemoteDraftLayer } from "./RemoteDraftLayer";
 import type { DraftKind, DraftStyle } from "../state/remoteDraftStore";
+import { HANDWRITING_FONT, TEXT_LINE_HEIGHT } from "../fonts";
 import { getObjectBounds } from "./bounds";
 import type { ObjectCreatePayload, WhiteboardOperationType } from "@/lib/whiteboard/protocol";
 
@@ -28,7 +29,14 @@ type Props = {
   isPresenting?: boolean;
   sendViewport?: (pageId: string, x: number, y: number, scale: number, presenting: boolean) => void;
   /** Streams the in-progress stroke/shape so everyone sees it as it's drawn (ephemeral). */
-  sendDraft?: (pageId: string, draftId: string, kind: DraftKind, points: number[], style?: DraftStyle) => void;
+  sendDraft?: (
+    pageId: string,
+    draftId: string,
+    kind: DraftKind,
+    points: number[],
+    style?: DraftStyle,
+    textInfo?: { text: string; fontSize: number },
+  ) => void;
   sendDraftEnd?: (draftId: string, discard: boolean) => void;
 };
 
@@ -45,6 +53,18 @@ type DraftShape =
   | { kind: "rect" | "line"; id: string; start: { x: number; y: number }; current: { x: number; y: number } }
   | { kind: "marquee"; start: { x: number; y: number }; current: { x: number; y: number } }
   | null;
+
+/** The inline handwritten-text editor (Text tool). `id` is the new object's id, or the TEXT object being edited. */
+type TextEditing = {
+  id: string;
+  isNew: boolean;
+  x: number;
+  y: number;
+  text: string;
+  originalText: string;
+  fontSize: number;
+  color: string;
+};
 
 const MARQUEE_DRAG_THRESHOLD = 4; // px in world space — below this, treat as a click, not a drag
 
@@ -79,6 +99,11 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [stageTransform, setStageTransform] = useState({ x: 0, y: 0, scale: 1 });
   const [draft, setDraft] = useState<DraftShape>(null);
+  // Ref is the source of truth (commit can be triggered from blur, a new
+  // click, or a tool switch — whichever comes first wins, exactly once).
+  const textEditRef = useRef<TextEditing | null>(null);
+  const [textEdit, setTextEdit] = useState<TextEditing | null>(null);
+  const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
 
   const tool = useWhiteboardStore((s) => s.tool);
   const strokeColor = useWhiteboardStore((s) => s.strokeColor);
@@ -87,6 +112,9 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
   const setSelected = useWhiteboardStore((s) => s.setSelected);
   const setSelectedIds = useWhiteboardStore((s) => s.setSelectedIds);
   const clearSelection = useWhiteboardStore((s) => s.clearSelection);
+  const fontSize = useWhiteboardStore((s) => s.fontSize);
+  const updateObjectLocal = useWhiteboardStore((s) => s.updateObjectLocal);
+  const deleteObjectLocal = useWhiteboardStore((s) => s.deleteObjectLocal);
   const presenterViewport = useWhiteboardStore((s) => s.presenterViewport);
   const isFollowingPresenter = useWhiteboardStore((s) => s.isFollowingPresenter);
 
@@ -132,9 +160,142 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
     return pos ? { x: pos.x, y: pos.y } : null;
   }, []);
 
+  // ---------------------------------------------------------------------
+  // Text tool: inline editor + live typing preview for everyone else.
+  // ---------------------------------------------------------------------
+  const streamText = useCallback(
+    (edit: TextEditing) => {
+      if (!pageId || !sendDraft) return;
+      sendDraft(pageId, edit.id, "text", [edit.x, edit.y], { stroke: edit.color, strokeWidth: 1, opacity: 1 }, {
+        text: edit.text,
+        fontSize: edit.fontSize,
+      });
+    },
+    [pageId, sendDraft],
+  );
+
+  const commitText = useCallback(() => {
+    const edit = textEditRef.current;
+    if (!edit) return;
+    textEditRef.current = null;
+    setTextEdit(null);
+    const text = edit.text.replace(/\s+$/, "");
+    const size = measureText(text, edit.fontSize);
+    const data = { text, fontSize: edit.fontSize, fill: edit.color };
+
+    if (edit.isNew) {
+      if (!text || !pageId) {
+        sendDraftEnd?.(edit.id, true);
+        return;
+      }
+      const object: WhiteboardObjectRecord = {
+        id: edit.id,
+        type: "TEXT",
+        x: edit.x,
+        y: edit.y,
+        width: size.width,
+        height: size.height,
+        rotation: 0,
+        zIndex: nextZIndex(),
+        data,
+        createdById: "",
+      };
+      createObjectLocal(object);
+      sendOp("OBJECT_CREATE", pageId, toCreatePayload(object));
+      sendDraftEnd?.(edit.id, false);
+      return;
+    }
+
+    const existing = useWhiteboardStore.getState().objects[edit.id];
+    if (!existing) {
+      sendDraftEnd?.(edit.id, true);
+      return;
+    }
+    if (!text) {
+      // Emptied out — remove the text (others' preview clears when the delete lands).
+      deleteObjectLocal(edit.id);
+      sendOp("OBJECT_DELETE", pageId, { id: edit.id });
+      sendDraftEnd?.(edit.id, false);
+      return;
+    }
+    if (text === edit.originalText) {
+      sendDraftEnd?.(edit.id, true); // nothing changed — drop others' preview right away
+      return;
+    }
+    const changes = { data: { ...existing.data, ...data }, width: size.width, height: size.height };
+    updateObjectLocal(edit.id, changes);
+    sendOp("OBJECT_UPDATE", pageId, { id: edit.id, type: "TEXT", changes });
+    sendDraftEnd?.(edit.id, false);
+  }, [pageId, createObjectLocal, sendOp, sendDraftEnd, updateObjectLocal, deleteObjectLocal]);
+
+  const beginText = useCallback(
+    (edit: TextEditing) => {
+      commitText(); // finish any box that's already open first
+      textEditRef.current = edit;
+      setTextEdit(edit);
+      clearSelection();
+      if (!edit.isNew) streamText(edit); // hide the original for others while it's being edited
+    },
+    [commitText, clearSelection, streamText],
+  );
+
+  /** Edit an existing TEXT object (text-tool click or double-click — see ObjectLayer). */
+  const editTextObject = useCallback(
+    (id: string) => {
+      const object = useWhiteboardStore.getState().objects[id];
+      if (!object || object.type !== "TEXT") return;
+      const text = (object.data.text as string) ?? "";
+      beginText({
+        id,
+        isNew: false,
+        x: object.x,
+        y: object.y,
+        text,
+        originalText: text,
+        fontSize: (object.data.fontSize as number) ?? 28,
+        color: (object.data.fill as string) ?? "#111111",
+      });
+    },
+    [beginText],
+  );
+
+  // Leaving the text/select tools or switching page closes the editor.
+  useEffect(() => {
+    if (tool !== "text" && tool !== "select") commitText();
+  }, [tool, commitText]);
+  useEffect(() => () => commitText(), [pageId, commitText]);
+
+  // Auto-size the textarea to its content (no wrapping, like Excalidraw).
+  useLayoutEffect(() => {
+    const el = textAreaRef.current;
+    if (!el || !textEdit) return;
+    el.style.height = "0px";
+    el.style.width = "0px";
+    el.style.height = `${el.scrollHeight}px`;
+    el.style.width = `${Math.max(el.scrollWidth + 4, textEdit.fontSize * stageTransform.scale)}px`;
+  });
+
   const handlePointerDown = useCallback(
     (e: KonvaEventObject<MouseEvent | TouchEvent>) => {
       if (!canEdit || !pageId) return;
+
+      if (tool === "text") {
+        const point = getWorldPointer();
+        if (!point) return;
+        e.evt.preventDefault(); // keep focus in the new text box instead of the canvas
+        beginText({
+          id: crypto.randomUUID(),
+          isNew: true,
+          x: point.x,
+          // Caret's first line is centred on the click, like Excalidraw.
+          y: point.y - (fontSize * TEXT_LINE_HEIGHT) / 2,
+          text: "",
+          originalText: "",
+          fontSize,
+          color: strokeColor,
+        });
+        return;
+      }
 
       if (tool === "select") {
         // Only start a marquee when the click lands on empty canvas — a
@@ -176,7 +337,7 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
       }
       setDraft(draftRef.current);
     },
-    [canEdit, pageId, tool, getWorldPointer],
+    [canEdit, pageId, tool, getWorldPointer, beginText, fontSize, strokeColor],
   );
 
   const handlePointerMove = useCallback(() => {
@@ -362,7 +523,13 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
         style={{ cursor: cursorFor(tool) }}
       >
         <Layer>
-          <ObjectLayer pageId={pageId} canEdit={canEdit} sendOp={sendOp} />
+          <ObjectLayer
+            pageId={pageId}
+            canEdit={canEdit}
+            sendOp={sendOp}
+            onEditText={editTextObject}
+            editingTextId={textEdit && !textEdit.isNew ? textEdit.id : null}
+          />
           <SelectionOverlay />
           <RemoteDraftLayer pageId={pageId} />
           <DraftPreview draft={draft} strokeColor={strokeColor} strokeWidth={strokeWidth} tool={tool} />
@@ -371,9 +538,52 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
             never the (potentially large) content layer above. */}
         <LaserLayer />
       </Stage>
+      {textEdit ? (
+        <textarea
+          key={textEdit.id}
+          ref={textAreaRef}
+          autoFocus
+          value={textEdit.text}
+          wrap="off"
+          spellCheck={false}
+          aria-label="Board text"
+          placeholder="Type…"
+          onChange={(e) => {
+            const next = { ...textEdit, text: e.target.value };
+            textEditRef.current = next;
+            setTextEdit(next);
+            streamText(next);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" || (e.key === "Enter" && (e.ctrlKey || e.metaKey))) {
+              e.preventDefault();
+              commitText();
+            }
+          }}
+          onBlur={commitText}
+          className="absolute z-10 resize-none overflow-hidden whitespace-pre border-0 bg-transparent p-0 outline-none placeholder:text-black/25"
+          style={{
+            left: textEdit.x * displayTransform.scale + displayTransform.x,
+            top: textEdit.y * displayTransform.scale + displayTransform.y,
+            fontFamily: HANDWRITING_FONT,
+            fontSize: textEdit.fontSize * displayTransform.scale,
+            lineHeight: TEXT_LINE_HEIGHT,
+            color: textEdit.color,
+            caretColor: textEdit.color,
+          }}
+        />
+      ) : null}
     </div>
   );
 });
+
+/** Width/height of handwritten text exactly as Konva will draw it. */
+function measureText(text: string, fontSize: number): { width: number; height: number } {
+  const node = new Konva.Text({ text: text || " ", fontSize, fontFamily: HANDWRITING_FONT, lineHeight: TEXT_LINE_HEIGHT });
+  const size = { width: Math.ceil(node.width()), height: Math.ceil(node.height()) };
+  node.destroy();
+  return size;
+}
 
 function DraftPreview({
   draft,

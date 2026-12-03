@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect } from "react";
-import { Line, Rect } from "react-konva";
+import { Line, Rect, Text } from "react-konva";
 import { useRemoteDraftStore } from "../state/remoteDraftStore";
+import { HANDWRITING_FONT, TEXT_LINE_HEIGHT } from "../fonts";
 
 /**
  * Other participants' strokes/shapes while they are still being drawn
@@ -34,6 +35,22 @@ export function RemoteDraftLayer({ pageId }: { pageId: string | null }) {
               globalCompositeOperation={d.style.opacity < 1 ? "multiply" : undefined}
               lineCap="round"
               lineJoin="round"
+              listening={false}
+            />
+          );
+        }
+        if (d.kind === "text") {
+          // Live typing — someone is writing (or editing) this text right now.
+          return (
+            <Text
+              key={id}
+              x={d.points[0]}
+              y={d.points[1]}
+              text={d.text ?? ""}
+              fontSize={d.fontSize ?? 28}
+              fontFamily={HANDWRITING_FONT}
+              lineHeight={TEXT_LINE_HEIGHT}
+              fill={d.style.stroke}
               listening={false}
             />
           );

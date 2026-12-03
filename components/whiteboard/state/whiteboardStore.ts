@@ -1,13 +1,15 @@
 import { create } from "zustand";
 import { invert, toBatch, type UndoableAction, type WhiteboardObjectRecord } from "./undoRedoStack";
 
-export type WhiteboardTool = "select" | "pan" | "pen" | "highlighter" | "eraser" | "rectangle" | "line" | "laser";
+export type WhiteboardTool = "select" | "pan" | "pen" | "highlighter" | "eraser" | "rectangle" | "line" | "text" | "laser";
 
 type WhiteboardStoreState = {
   objects: Record<string, WhiteboardObjectRecord>;
   tool: WhiteboardTool;
   strokeColor: string;
   strokeWidth: number;
+  /** Text tool size in board units (see TEXT_SIZES in ../fonts.ts). */
+  fontSize: number;
   selectedIds: string[];
   undoStack: UndoableAction[];
   redoStack: UndoableAction[];
@@ -39,6 +41,7 @@ type WhiteboardStoreState = {
   setTool: (tool: WhiteboardTool) => void;
   setStrokeColor: (color: string) => void;
   setStrokeWidth: (width: number) => void;
+  setFontSize: (size: number) => void;
 
   /** Replaces the selection with a single object, or clears it (null). */
   setSelected: (id: string | null) => void;
@@ -92,6 +95,7 @@ export const useWhiteboardStore = create<WhiteboardStoreState>((set, get) => ({
   tool: "select",
   strokeColor: "#111111",
   strokeWidth: 4,
+  fontSize: 28,
   selectedIds: [],
   undoStack: [],
   redoStack: [],
@@ -119,6 +123,7 @@ export const useWhiteboardStore = create<WhiteboardStoreState>((set, get) => ({
   setTool: (tool) => set({ tool, selectedIds: tool === "select" ? get().selectedIds : [] }),
   setStrokeColor: (strokeColor) => set({ strokeColor }),
   setStrokeWidth: (strokeWidth) => set({ strokeWidth }),
+  setFontSize: (fontSize) => set({ fontSize }),
 
   setSelected: (id) => set({ selectedIds: id ? [id] : [] }),
   setSelectedIds: (ids) => set({ selectedIds: ids }),

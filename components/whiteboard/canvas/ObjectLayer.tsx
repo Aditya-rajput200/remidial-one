@@ -6,15 +6,25 @@ import { useWhiteboardStore } from "../state/whiteboardStore";
 import { PathRenderer } from "./renderers/PathRenderer";
 import { ShapeRenderer } from "./renderers/ShapeRenderer";
 import { ImageRenderer } from "./renderers/ImageRenderer";
+import { TextRenderer } from "./renderers/TextRenderer";
+import { useHandwritingFontReady } from "../fonts";
+import { useRemoteDraftStore } from "../state/remoteDraftStore";
 import type { WhiteboardOperationType } from "@/lib/whiteboard/protocol";
 
 type Props = {
   pageId: string | null;
   canEdit: boolean;
   sendOp: (opType: WhiteboardOperationType, pageId: string | null, payload: unknown) => void;
+  /** Open the inline editor for a TEXT object (text-tool click or double-click). */
+  onEditText?: (id: string) => void;
+  /** The TEXT object this client is currently editing — hidden under the editor. */
+  editingTextId?: string | null;
 };
 
-export function ObjectLayer({ pageId, canEdit, sendOp }: Props) {
+export function ObjectLayer({ pageId, canEdit, sendOp, onEditText, editingTextId }: Props) {
+  const fontReady = useHandwritingFontReady();
+  // Someone else is live-editing this text — their preview replaces it meanwhile.
+  const remoteDrafts = useRemoteDraftStore((s) => s.drafts);
   const objects = useWhiteboardStore((s) => s.objects);
   const tool = useWhiteboardStore((s) => s.tool);
   const selectedIds = useWhiteboardStore((s) => s.selectedIds);
@@ -43,6 +53,11 @@ export function ObjectLayer({ pageId, canEdit, sendOp }: Props) {
 
   function handlePointerDown(id: string, e: KonvaEventObject<MouseEvent> | KonvaEventObject<TouchEvent>) {
     if (!canEdit) return;
+    if (tool === "text" && objects[id]?.type === "TEXT") {
+      e.cancelBubble = true; // don't also start a new text box on the stage
+      onEditText?.(id);
+      return;
+    }
     if (tool === "select") {
       if (isShiftClick(e)) {
         toggleSelected(id);
@@ -149,6 +164,19 @@ export function ObjectLayer({ pageId, canEdit, sendOp }: Props) {
         };
         if (object.type === "PATH") return <PathRenderer key={object.id} {...props} />;
         if (object.type === "IMAGE") return <ImageRenderer key={object.id} {...props} />;
+        if (object.type === "TEXT") {
+          return (
+            <TextRenderer
+              key={object.id}
+              {...props}
+              fontReady={fontReady}
+              hidden={object.id === editingTextId || Boolean(remoteDrafts[object.id])}
+              onEdit={() => {
+                if (canEdit && (tool === "select" || tool === "text")) onEditText?.(object.id);
+              }}
+            />
+          );
+        }
         return <ShapeRenderer key={object.id} {...props} />;
       })}
     </>

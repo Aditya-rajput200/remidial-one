@@ -13,11 +13,13 @@ import {
   Redo2,
   Sparkles,
   Square,
+  Type,
   Undo2,
   Upload,
 } from "lucide-react";
 import clsx from "clsx";
 import { useWhiteboardStore, type WhiteboardTool } from "./state/whiteboardStore";
+import { HANDWRITING_FONT, TEXT_SIZES } from "./fonts";
 
 // Keys mirror WhiteboardPanel's SHORTCUT_TOOLS map — shown here so the
 // shortcuts are discoverable instead of hidden trivia.
@@ -29,6 +31,7 @@ const DRAW_TOOLS: { id: WhiteboardTool; label: string; key: string; icon: typeof
   { id: "eraser", label: "Eraser", key: "E", icon: Eraser },
   { id: "rectangle", label: "Rectangle", key: "R", icon: Square },
   { id: "line", label: "Line", key: "L", icon: Minus },
+  { id: "text", label: "Text", key: "T", icon: Type },
   { id: "laser", label: "Laser pointer", key: "K", icon: Flashlight },
 ];
 
@@ -96,8 +99,11 @@ export function Toolbar({
   const setStrokeColor = useWhiteboardStore((s) => s.setStrokeColor);
   const strokeWidth = useWhiteboardStore((s) => s.strokeWidth);
   const setStrokeWidth = useWhiteboardStore((s) => s.setStrokeWidth);
+  const fontSize = useWhiteboardStore((s) => s.fontSize);
+  const setFontSize = useWhiteboardStore((s) => s.setFontSize);
 
-  const showStrokeOptions = tool === "pen" || tool === "highlighter" || tool === "rectangle" || tool === "line";
+  const isText = tool === "text";
+  const showStrokeOptions = tool === "pen" || tool === "highlighter" || tool === "rectangle" || tool === "line" || isText;
 
   return (
     // Floats centered above the canvas, Excalidraw-style, instead of taking
@@ -187,15 +193,36 @@ export function Toolbar({
                   />
                 ))}
               </div>
-              <input
-                type="range"
-                min={1}
-                max={20}
-                value={strokeWidth}
-                onChange={(e) => setStrokeWidth(Number(e.target.value))}
-                className="w-20 accent-[#7A9C1F]"
-                aria-label="Stroke width"
-              />
+              {isText ? (
+                <div className="flex items-center gap-0.5" role="group" aria-label="Text size">
+                  {TEXT_SIZES.map((size) => (
+                    <button
+                      key={size.label}
+                      type="button"
+                      aria-pressed={fontSize === size.value}
+                      title={`Text size ${size.label}`}
+                      onClick={() => setFontSize(size.value)}
+                      style={{ fontFamily: HANDWRITING_FONT }}
+                      className={clsx(
+                        "h-7 min-w-7 rounded-md px-1.5 text-sm transition-colors",
+                        fontSize === size.value ? "bg-[#C4EE40]/40 text-ink" : "text-neutral-600 hover:bg-black/[0.05]",
+                      )}
+                    >
+                      {size.label}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <input
+                  type="range"
+                  min={1}
+                  max={20}
+                  value={strokeWidth}
+                  onChange={(e) => setStrokeWidth(Number(e.target.value))}
+                  className="w-20 accent-[#7A9C1F]"
+                  aria-label="Stroke width"
+                />
+              )}
             </div>
           </>
         )}

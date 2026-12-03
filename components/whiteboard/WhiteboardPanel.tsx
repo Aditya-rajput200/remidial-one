@@ -33,6 +33,7 @@ const SHORTCUT_TOOLS: Record<string, WhiteboardTool> = {
   e: "eraser",
   r: "rectangle",
   l: "line",
+  t: "text",
   k: "laser", // matches Excalidraw's own laser-pointer shortcut
 };
 

@@ -49,9 +49,12 @@ export type ClientMessage =
       type: "draft";
       pageId: string;
       draftId: string;
-      kind: "path" | "rect" | "line";
+      kind: "path" | "rect" | "line" | "text";
       points: number[];
       style?: { stroke: string; strokeWidth: number; opacity: number };
+      /** kind "text": full text so far + size (draftId is the text object's id, new or being edited). */
+      text?: string;
+      fontSize?: number;
     }
   | { type: "draft_end"; draftId: string; discard: boolean }
   | { type: "ping" };
@@ -107,9 +110,11 @@ export type ServerMessage =
       userId: string;
       pageId: string;
       draftId: string;
-      kind: "path" | "rect" | "line";
+      kind: "path" | "rect" | "line" | "text";
       points: number[];
       style?: { stroke: string; strokeWidth: number; opacity: number };
+      text?: string;
+      fontSize?: number;
     }
   | { type: "draft_end"; userId: string; draftId: string; discard: boolean }
   | { type: "error"; code: string; message: string }

@@ -163,8 +163,9 @@ export function useWhiteboardSocket(source: WhiteboardSource) {
         }
         if (message.type === "op") {
           applyIncomingOp(message, upsertObjectLocal, removeObjectLocal);
-          // The saved object replaces its live preview (draftId === object id).
-          if (message.opType === "OBJECT_CREATE") {
+          // The saved object replaces its live preview (draftId === object id;
+          // a text edit's preview is replaced by its OBJECT_UPDATE).
+          if (message.opType === "OBJECT_CREATE" || message.opType === "OBJECT_UPDATE" || message.opType === "OBJECT_DELETE") {
             useRemoteDraftStore.getState().remove((message.payload as { id: string }).id);
           }
           return;
@@ -274,10 +275,17 @@ export function useWhiteboardSocket(source: WhiteboardSource) {
 
   /** Streams this client's in-progress stroke/shape so others see it live (see remoteDraftStore). */
   const sendDraft = useCallback(
-    (pageId: string, draftId: string, kind: DraftKind, points: number[], style?: DraftStyle) => {
+    (
+      pageId: string,
+      draftId: string,
+      kind: DraftKind,
+      points: number[],
+      style?: DraftStyle,
+      textInfo?: { text: string; fontSize: number },
+    ) => {
       const socket = socketRef.current;
       if (!socket || socket.readyState !== WebSocket.OPEN) return;
-      const message: ClientMessage = { type: "draft", pageId, draftId, kind, points, style };
+      const message: ClientMessage = { type: "draft", pageId, draftId, kind, points, style, ...textInfo };
       socket.send(JSON.stringify(message));
     },
     [],

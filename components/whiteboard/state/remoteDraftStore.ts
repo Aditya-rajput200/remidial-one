@@ -1,15 +1,18 @@
 import { create } from "zustand";
 
-export type DraftKind = "path" | "rect" | "line";
+export type DraftKind = "path" | "rect" | "line" | "text";
 export type DraftStyle = { stroke: string; strokeWidth: number; opacity: number };
 
 export type RemoteDraft = {
   userId: string;
   pageId: string;
   kind: DraftKind;
-  /** path: absolute world points accumulated so far; rect/line: [x1, y1, x2, y2]. */
+  /** path: absolute world points accumulated so far; rect/line: [x1, y1, x2, y2]; text: [x, y]. */
   points: number[];
   style: DraftStyle;
+  /** text drafts only: the full text typed so far, and its size. */
+  text?: string;
+  fontSize?: number;
   /** Pen lifted — kept on screen until the persisted OBJECT_CREATE (same id) lands. */
   ended: boolean;
   touchedAt: number;
@@ -24,7 +27,16 @@ const DEFAULT_STYLE: DraftStyle = { stroke: "#111827", strokeWidth: 3, opacity: 
 
 type RemoteDraftState = {
   drafts: Record<string, RemoteDraft>;
-  apply: (msg: { userId: string; pageId: string; draftId: string; kind: DraftKind; points: number[]; style?: DraftStyle }) => void;
+  apply: (msg: {
+    userId: string;
+    pageId: string;
+    draftId: string;
+    kind: DraftKind;
+    points: number[];
+    style?: DraftStyle;
+    text?: string;
+    fontSize?: number;
+  }) => void;
   end: (draftId: string, discard: boolean) => void;
   /** The saved object arrived — its preview is no longer needed. */
   remove: (draftId: string) => void;
@@ -56,6 +68,8 @@ export const useRemoteDraftStore = create<RemoteDraftState>((set) => ({
             kind: msg.kind,
             points,
             style: msg.style ?? existing?.style ?? DEFAULT_STYLE,
+            text: msg.text ?? existing?.text,
+            fontSize: msg.fontSize ?? existing?.fontSize,
             ended: false,
             touchedAt: Date.now(),
           },
