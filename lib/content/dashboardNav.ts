@@ -34,7 +34,10 @@ import {
   PenLine,
   FileText,
   BadgeCheck,
+  Layers,
   type LucideIcon,
+  CreditCard,
+  QrCode,
 } from "lucide-react";
 
 export type DashboardNavItem = {
@@ -66,6 +69,8 @@ export const studentNav: DashboardNavItem[] = [
   // Phase 6 (2026-12-03), appended for the same index reason.
   { label: "My Syllabus", href: "/student/syllabus", icon: BookOpen },
   { label: "Achievements", href: "/student/achievements", icon: Trophy },
+  // Learning plans & class-wise fees (2026-12-03), appended for the same reason.
+  { label: "Plans & Fees", href: "/student/plans", icon: Layers },
 ];
 
 export const mentorNav: DashboardNavItem[] = [
@@ -122,6 +127,13 @@ export const adminNav: DashboardNavItem[] = [
   { label: "Question Coverage", href: "/admin/question-coverage", icon: BarChart3, permission: "questions.review" },
   // Guest blog writers (2026-12-02), appended per the note above.
   { label: "Blog Writers", href: "/admin/blog/writers", icon: BadgeCheck, permission: "cms.read" },
+  // Learning plans (Plan A / A+) & class-wise fees (2026-12-03), appended per the note above.
+  { label: "Learning Plans", href: "/admin/plans", icon: Layers, permission: "packages.manage" },
+  // Public enrollment + paid demos (2026-12-03), appended per the note above.
+  { label: "Paid Demos", href: "/admin/demo-bookings", icon: CreditCard, permission: "leads.read" },
+  { label: "Enrollment & Demo Pricing", href: "/admin/enrollment", icon: QrCode, permission: "settings.manage" },
+  // Teacher demo classes in our own classroom (2026-12-03), appended per the note above.
+  { label: "Teacher Demos", href: "/admin/teacher-demos", icon: Presentation, permission: "teacher_onboarding.read" },
 ];
 
 // Guest blog writer studio (/write) — separate from the admin panel.

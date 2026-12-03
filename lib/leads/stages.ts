@@ -9,6 +9,8 @@ export const LEAD_STAGES = [
   "REQUIREMENTS_COLLECTED",
   "EBOOK_DOWNLOADED",
   "DEMO_REQUESTED",
+  "DEMO_PAYMENT_PENDING",
+  "DEMO_PAID",
   "DEMO_BOOKED",
   "DEMO_COMPLETED",
   "PACKAGE_SELECTED",
@@ -27,7 +29,9 @@ export const LEAD_STAGE_LABEL: Record<LeadStageKey, string> = {
   REQUIREMENTS_COLLECTED: "Requirements collected",
   EBOOK_DOWNLOADED: "E-book downloaded",
   DEMO_REQUESTED: "Demo requested",
-  DEMO_BOOKED: "Demo booked",
+  DEMO_PAYMENT_PENDING: "Demo payment pending",
+  DEMO_PAID: "Paid demo · awaiting counsellor",
+  DEMO_BOOKED: "Demo scheduled",
   DEMO_COMPLETED: "Demo completed",
   PACKAGE_SELECTED: "Package selected",
   PAYMENT_PENDING: "Payment pending",
@@ -67,7 +71,9 @@ export function legacyStatusFor(stage: LeadStageKey): "NEW" | "CONTACTED" | "SCH
     case "REQUIREMENTS_COLLECTED":
     case "EBOOK_DOWNLOADED":
     case "DEMO_REQUESTED":
+    case "DEMO_PAYMENT_PENDING":
       return "CONTACTED";
+    case "DEMO_PAID":
     case "DEMO_BOOKED":
     case "DEMO_COMPLETED":
     case "PACKAGE_SELECTED":

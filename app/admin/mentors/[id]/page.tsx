@@ -43,6 +43,9 @@ type Overview = {
     maxClassesPerDay: number | null;
     timezone: string | null;
     onboardedAt: string | null;
+    teacherCode: string | null;
+    expectedMonthlyEarnings: number | null;
+    lead: { id: string; leadCode: string; createdAt: string; source: string | null } | null;
     createdAt: string;
     user: { id: string; name: string; email: string; status: string; timezone: string };
     subjects: { id: string; name: string }[];
@@ -198,6 +201,16 @@ export default function AdminTeacherDetailPage(props: PageProps<"/admin/mentors/
       <header className="flex flex-col gap-4 rounded-2xl border border-border bg-white p-5 sm:flex-row sm:items-start sm:justify-between sm:p-6">
         <div className="min-w-0">
           <h1 className="text-2xl font-semibold tracking-tight text-ink sm:text-3xl">{mentor.user.name}</h1>
+          <p className="mt-1 flex flex-wrap gap-2 text-xs font-semibold">
+            <span className="rounded-full bg-ink px-2.5 py-1 text-white" title="Teacher Master ID">
+              {mentor.teacherCode ?? "Master ID on approval"}
+            </span>
+            {mentor.lead ? (
+              <span className="rounded-full bg-surface px-2.5 py-1 text-muted" title="Original Teacher Lead ID">
+                Lead {mentor.lead.leadCode}
+              </span>
+            ) : null}
+          </p>
           <p className="text-sm text-muted">
             {mentor.user.email}
             {mentor.phone ? ` · ${mentor.phone}` : ""}
@@ -234,6 +247,9 @@ export default function AdminTeacherDetailPage(props: PageProps<"/admin/mentors/
                 { label: "Languages", value: mentor.languages.join(", ") || "—" },
                 { label: "Location", value: [mentor.city, mentor.state].filter(Boolean).join(", ") || "—" },
                 { label: "Onboarded", value: formatDate(mentor.onboardedAt) },
+                { label: "Teacher Master ID", value: mentor.teacherCode ?? "—" },
+                { label: "Original Teacher Lead ID", value: mentor.lead ? `${mentor.lead.leadCode} (lead since ${formatDate(mentor.lead.createdAt)})` : "Joined without a lead" },
+                { label: "Expected monthly earnings", value: mentor.expectedMonthlyEarnings != null ? `₹${mentor.expectedMonthlyEarnings.toLocaleString("en-IN")}` : "—" },
               ]}
             />
             {mentor.bio ? <p className="mt-4 whitespace-pre-wrap text-sm text-muted">{mentor.bio}</p> : null}

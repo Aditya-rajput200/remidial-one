@@ -5,8 +5,7 @@ import { errorResponse } from "@/lib/api/respond";
 import { recordAuditLog } from "@/lib/audit/log";
 import { teacherDemoScheduleSchema } from "@/lib/validation/teacher";
 import { createNotification } from "@/lib/notifications/create";
-import { sendEmail } from "@/lib/email/send";
-import { teacherDemoScheduledEmail } from "@/lib/email/templates";
+import { formatDemoWhen, sendDemoInvite, demoJoinUrl } from "@/lib/teacher/demo-room";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -33,7 +32,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         gradeLabel: body.gradeLabel,
         topic: body.topic,
         durationMinutes: body.durationMinutes,
-        meetingLink: body.meetingLink || null,
+        // Demos run in our own classroom (/demo-room) — the external
+        // meetingLink field is kept only for demos scheduled before that.
+        meetingLink: null,
         evaluatorId: body.evaluatorId || null,
         notes: body.notes,
       },
@@ -41,7 +42,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     await prisma.teacherLead.updateMany({ where: { mentorProfileId: id }, data: { status: "DEMO_PENDING" } }).catch(() => {});
 
-    const when = body.scheduledAt.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+    const when = formatDemoWhen(body.scheduledAt);
     await createNotification({
       userId: profile.user.id,
       type: "TEACHER_DEMO_SCHEDULED",
@@ -49,8 +50,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       body: `${when}${body.topic ? ` · ${body.topic}` : ""}`,
       linkUrl: "/mentor/onboarding",
     });
-    const mail = teacherDemoScheduledEmail({ name: profile.user.name, when, meetingLink: body.meetingLink || undefined });
-    await sendEmail({ to: profile.user.email, subject: mail.subject, html: mail.html });
+    await sendDemoInvite(demo.id);
 
     await recordAuditLog({
       actorId: actor.id,
@@ -60,7 +60,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       metadata: { demoId: demo.id, scheduledAt: body.scheduledAt.toISOString() },
     });
 
-    return NextResponse.json({ ok: true, id: demo.id }, { status: 201 });
+    return NextResponse.json({ ok: true, id: demo.id, teacherJoinUrl: demoJoinUrl(demo.id) }, { status: 201 });
   } catch (error) {
     return errorResponse(error);
   }

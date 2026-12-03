@@ -64,6 +64,7 @@ export async function GET(request: NextRequest) {
               { name: { contains: q, mode: "insensitive" } },
               { email: { contains: q, mode: "insensitive" } },
               { phone: { contains: q } },
+              { leadCode: { equals: q.toUpperCase() } },
             ],
           }
         : {}),
@@ -74,7 +75,7 @@ export async function GET(request: NextRequest) {
         where,
         include: {
           assignedTo: { select: { id: true, name: true } },
-          mentorProfile: { select: { id: true } },
+          mentorProfile: { select: { id: true, teacherCode: true } },
           _count: { select: { activities: true } },
         },
         orderBy: dueOnly ? { nextFollowUpAt: "asc" } : { createdAt: "desc" },

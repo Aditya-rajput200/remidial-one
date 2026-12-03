@@ -7,7 +7,7 @@ import { updateTeacherLeadSchema } from "@/lib/validation/teacher";
 
 const detailInclude = {
   assignedTo: { select: { id: true, name: true, email: true } },
-  mentorProfile: { select: { id: true, status: true } },
+  mentorProfile: { select: { id: true, status: true, teacherCode: true } },
   activities: {
     orderBy: { createdAt: "desc" },
     include: { author: { select: { name: true } } },

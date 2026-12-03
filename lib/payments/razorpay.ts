@@ -209,6 +209,34 @@ export function verifyWebhookSignature(rawBody: string, signature: string | null
   }
 }
 
+/**
+ * Verifies the signature Razorpay appends to a Payment Link's callback URL:
+ * HMAC-SHA256 over `link_id|reference_id|link_status|payment_id`, keyed with
+ * the API key secret. A valid signature proves the redirect came from
+ * Razorpay; callers still confirm the payment with fetchPayment() before
+ * treating it as money received.
+ */
+export function verifyPaymentLinkCallbackSignature(params: {
+  paymentLinkId: string;
+  referenceId: string;
+  status: string;
+  paymentId: string;
+  signature: string;
+}): boolean {
+  const secret = process.env.RAZORPAY_KEY_SECRET;
+  if (!secret || !params.signature) return false;
+  const expected = createHmac("sha256", secret)
+    .update(`${params.paymentLinkId}|${params.referenceId}|${params.status}|${params.paymentId}`, "utf8")
+    .digest("hex");
+  const given = params.signature.trim();
+  if (given.length !== expected.length) return false;
+  try {
+    return timingSafeEqual(Buffer.from(expected, "utf8"), Buffer.from(given, "utf8"));
+  } catch {
+    return false;
+  }
+}
+
 /** Minor units -> a display string, e.g. 150000 -> "₹1,500.00". */
 export function formatMinor(amountMinor: number, currency = "INR"): string {
   return new Intl.NumberFormat("en-IN", { style: "currency", currency }).format(amountMinor / 100);

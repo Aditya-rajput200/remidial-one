@@ -41,6 +41,9 @@ function toLocalInput(iso: string) {
 
 export default function BookDemoPage(props: PageProps<"/admin/leads/[id]/book-demo">) {
   const { id } = use(props.params);
+  // Scheduling a paid booking from Demo bookings: the new demo is linked to it.
+  const sp = use(props.searchParams);
+  const bookingId = typeof sp.booking === "string" ? sp.booking : null;
   const router = useRouter();
   const { data } = useApi<{ lead: LeadLite }>(`/api/admin/leads/${id}`);
   const { data: options } = useApi<Options>("/api/admin/leads/options");
@@ -110,6 +113,7 @@ export default function BookDemoPage(props: PageProps<"/admin/leads/[id]/book-de
             meetingUrl: meetingUrl.trim() || null,
             instructions: instructions.trim() || null,
             allowOutsideHours,
+            demoBookingId: bookingId,
           }),
         },
       );
@@ -124,7 +128,8 @@ export default function BookDemoPage(props: PageProps<"/admin/leads/[id]/book-de
       });
       invalidateApi(`/api/admin/leads`);
       invalidateApi(`/api/admin/demos`);
-      router.push(`/admin/leads/${lead.id}`);
+      invalidateApi(`/api/admin/demo-bookings`);
+      router.push(bookingId ? `/admin/demo-bookings?open=${bookingId}` : `/admin/leads/${lead.id}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       if (message.includes("outside") && message.includes("declared availability") && !allowOutsideHours) {
@@ -161,6 +166,11 @@ export default function BookDemoPage(props: PageProps<"/admin/leads/[id]/book-de
         title={`Book a demo for ${name}`}
         description="Teachers are ranked by subject, class and the family's preferred timings, using their real calendars."
       />
+      {bookingId ? (
+        <p className="-mt-3 rounded-xl bg-lime-soft px-4 py-3 text-sm text-ink">
+          Scheduling a <strong>paid demo booking</strong> — it moves to &ldquo;Demo scheduled&rdquo; once you book the slot.
+        </p>
+      ) : null}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         <section className="flex flex-col gap-4 rounded-2xl border border-border bg-white p-5 lg:col-span-1">

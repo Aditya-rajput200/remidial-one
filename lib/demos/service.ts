@@ -32,6 +32,8 @@ export type DemoInput = {
   instructions?: string | null;
   /** The counsellor confirmed with the teacher that a time outside their declared hours is fine. */
   allowOutsideHours?: boolean;
+  /** The paid demo booking this demo fulfils (lib/demo-bookings). */
+  demoBookingId?: string | null;
 };
 
 const ASSIGNABLE = ["ACTIVE", "VERIFIED"] as const;
@@ -144,6 +146,16 @@ export async function bookDemo(actor: Actor, leadId: string, input: DemoInput) {
         },
         select: { id: true },
       });
+      if (input.demoBookingId) {
+        // Only a confirmed (paid or included) booking that isn't scheduled yet.
+        const linked = await tx.demoBooking.updateMany({
+          where: { id: input.demoBookingId, leadId, status: "AWAITING_COUNSELLOR", demoClassId: null },
+          data: { demoClassId: demo.id, status: "SCHEDULED" },
+        });
+        if (linked.count === 0) {
+          throw new LeadValidationError("That demo booking isn't waiting to be scheduled (unpaid, cancelled or already scheduled).");
+        }
+      }
       await applyStage(tx, leadId, "DEMO_BOOKED", { actorId: actor.id, automatic: true, reason: "Demo booked" });
       return demo.id;
     });
@@ -210,6 +222,8 @@ export async function rescheduleDemo(
         },
         select: { id: true },
       });
+      // A paid booking follows its demo to the new slot.
+      await tx.demoBooking.updateMany({ where: { demoClassId: demoId }, data: { demoClassId: created.id } });
       return created.id;
     });
   } catch (error) {
@@ -231,9 +245,20 @@ export async function rescheduleDemo(
 }
 
 export async function cancelDemo(actor: Actor, demoId: string, reason: string) {
-  const updated = await prisma.demoClass.updateMany({
-    where: { id: demoId, status: "SCHEDULED" },
-    data: { status: "CANCELLED", cancelReason: reason },
+  const updated = await prisma.$transaction(async (tx) => {
+    const res = await tx.demoClass.updateMany({
+      where: { id: demoId, status: "SCHEDULED" },
+      data: { status: "CANCELLED", cancelReason: reason },
+    });
+    // A paid booking isn't lost with its slot: it goes back to the queue to
+    // be scheduled again (cancel the booking itself to give it up).
+    if (res.count > 0) {
+      await tx.demoBooking.updateMany({
+        where: { demoClassId: demoId, status: "SCHEDULED" },
+        data: { demoClassId: null, status: "AWAITING_COUNSELLOR" },
+      });
+    }
+    return res;
   });
   if (updated.count === 0) throw new LeadValidationError("Only a scheduled demo can be cancelled.");
   await recordAuditLog({
@@ -281,6 +306,7 @@ export async function completeDemo(
         nextAction: input.nextAction ?? undefined,
       },
     });
+    await tx.demoBooking.updateMany({ where: { demoClassId: demoId }, data: { status: input.outcome } });
     if (input.outcome === "COMPLETED") {
       await applyStage(tx, demo.leadId, "DEMO_COMPLETED", { actorId: actor.id, automatic: true, reason: "Demo completed" });
     }

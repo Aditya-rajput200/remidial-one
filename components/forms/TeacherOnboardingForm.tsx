@@ -25,6 +25,7 @@ const DOC_SLOTS: { type: string; label: string; required: boolean; multiple?: bo
   { type: "PHOTO", label: "Profile photo", required: true },
   { type: "QUALIFICATION_CERTIFICATE", label: "Qualification certificate", required: false },
   { type: "EXPERIENCE_CERTIFICATE", label: "Experience certificate", required: false },
+  { type: "RESUME", label: "Resume / CV (PDF)", required: false },
   { type: "OTHER", label: "Other documents", required: false, multiple: true },
 ];
 
@@ -140,6 +141,7 @@ export function TeacherOnboardingForm({
         preferredClassDurationMin: str(f.preferredClassDurationMin),
         preferredHours: str(f.preferredHours),
         expectedRate: str(f.expectedRate),
+        expectedMonthlyEarnings: str(f.expectedMonthlyEarnings),
       });
       setSubjectSlugs(Array.isArray(f.subjectSlugs) ? (f.subjectSlugs as string[]) : []);
       setGradeSlugs(Array.isArray(f.gradeSlugs) ? (f.gradeSlugs as string[]) : []);
@@ -188,6 +190,7 @@ export function TeacherOnboardingForm({
       preferredClassDurationMin: num(form.preferredClassDurationMin),
       preferredHours: form.preferredHours || undefined,
       expectedRate: num(form.expectedRate),
+      expectedMonthlyEarnings: num(form.expectedMonthlyEarnings),
       subjectSlugs,
       gradeSlugs,
       preferredDays: prefDays,
@@ -479,6 +482,7 @@ export function TeacherOnboardingForm({
                 <FormField label="Preferred class duration (min)" htmlFor="dur"><Input id="dur" type="number" value={form.preferredClassDurationMin} onChange={(e) => set("preferredClassDurationMin", e.target.value)} /></FormField>
                 <FormField label="Preferred teaching hours" htmlFor="hrs" hint="e.g. 4–9 PM"><Input id="hrs" value={form.preferredHours} onChange={(e) => set("preferredHours", e.target.value)} /></FormField>
                 <FormField label="Expected rate (₹/hr)" htmlFor="rate" hint="Optional"><Input id="rate" type="number" value={form.expectedRate} onChange={(e) => set("expectedRate", e.target.value)} /></FormField>
+                <FormField label="Expected monthly earnings (₹)" htmlFor="monthly" hint="Optional"><Input id="monthly" type="number" min={0} value={form.expectedMonthlyEarnings} onChange={(e) => set("expectedMonthlyEarnings", e.target.value)} /></FormField>
               </div>
               <FormField label="Available days" htmlFor="days">
                 <div className="flex flex-wrap gap-2">
@@ -702,6 +706,7 @@ function ReviewCard({
         ["Class duration", form.preferredClassDurationMin ? `${form.preferredClassDurationMin} min` : ""],
         ["Preferred hours", form.preferredHours],
         ["Expected rate", form.expectedRate ? `₹${form.expectedRate}/hr` : ""],
+        ["Expected monthly earnings", form.expectedMonthlyEarnings ? `₹${Number(form.expectedMonthlyEarnings).toLocaleString("en-IN")}/month` : ""],
         ["Subjects", subjectNames.join(", ")],
         ["Class levels", gradeNames.join(", ")],
       ])}

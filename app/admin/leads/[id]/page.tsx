@@ -34,6 +34,7 @@ import {
 } from "@/components/admin/leads/LeadUi";
 import { LeadEditForm, type LeadFormValues, type LeadOptions } from "@/components/admin/leads/LeadEditForm";
 import { DemoList, type DemoRow } from "@/components/admin/demos/DemoList";
+import { LeadEnrollmentPanel } from "@/components/admin/leads/LeadEnrollmentPanel";
 import {
   ACTIVITY_OUTCOME_LABEL,
   LEAD_STAGES,
@@ -374,6 +375,9 @@ export default function LeadDetailPage(props: PageProps<"/admin/leads/[id]">) {
           >
             <DemoList demos={lead.demos} canManage={can.demo} onChanged={reload} showLead={false} />
           </DetailSection>
+
+          {/* Enrollment form answers + paid demo bookings (2026-12-03) */}
+          <LeadEnrollmentPanel leadId={lead.id} canManage={can.demo && !closed} onChanged={reload} />
         </div>
 
         <div className="flex flex-col gap-5">

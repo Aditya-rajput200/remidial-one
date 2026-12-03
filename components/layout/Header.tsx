@@ -201,7 +201,7 @@ export function Header() {
                 <Button href="/login" variant="ghost" size="sm" className="hidden lg:inline-flex">
                   Login
                 </Button>
-                <Button href="/signup" variant="primary-lime" size="sm" className="hidden lg:inline-flex">
+                <Button href="/enroll?src=web" variant="primary-lime" size="sm" className="hidden lg:inline-flex">
                   Get Started
                 </Button>
               </>

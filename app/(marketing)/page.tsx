@@ -256,8 +256,8 @@ export default async function HomePage() {
                 Book Counselling
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </Button>
-              <Button href="/one-to-one-tuition" variant="secondary-outline" size="lg" className="w-full gap-2 sm:w-auto">
-                Explore Learning
+              <Button href="/enroll" variant="secondary-outline" size="lg" className="w-full gap-2 sm:w-auto">
+                Enroll Now
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </Button>
             </div>
@@ -798,7 +798,7 @@ export default async function HomePage() {
             you further.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
-            <Button href="/signup" variant="primary-lime" size="lg">
+            <Button href="/enroll?src=web" variant="primary-lime" size="lg">
               Get Started
             </Button>
             <Button

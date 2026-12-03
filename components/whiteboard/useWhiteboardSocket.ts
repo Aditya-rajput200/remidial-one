@@ -11,6 +11,7 @@ import type {
   WhiteboardOperationType,
   WhiteboardPermissionLevel,
 } from "@/lib/whiteboard/protocol";
+import type { WhiteboardSource } from "./source";
 
 export type WhiteboardPageSummary = {
   id: string;
@@ -31,12 +32,14 @@ type TicketResponse = {
 export type ConnectionStatus = "idle" | "connecting" | "open" | "closed" | "error";
 
 /**
- * Owns the whiteboard's WebSocket lifecycle for one booking: mints a join
+ * Owns the whiteboard's WebSocket lifecycle for one board (a booking's, or a
+ * teacher demo's — see ./source.ts): mints a join
  * ticket, connects, applies incoming ops directly to the shared zustand
  * store, and exposes send helpers. Reconnects independently of LiveKit's
  * video connection — they're two separate real-time subsystems.
  */
-export function useWhiteboardSocket(bookingId: string) {
+export function useWhiteboardSocket(source: WhiteboardSource) {
+  const ticketUrl = source.ticketUrl;
   const upsertObjectLocal = useWhiteboardStore((s) => s.upsertObjectLocal);
   const removeObjectLocal = useWhiteboardStore((s) => s.removeObjectLocal);
   const replaceAllObjects = useWhiteboardStore((s) => s.replaceAllObjects);
@@ -94,7 +97,7 @@ export function useWhiteboardSocket(bookingId: string) {
 
       let ticketBody: TicketResponse;
       try {
-        const res = await fetch(`/api/bookings/${bookingId}/whiteboard-ticket`, { method: "POST" });
+        const res = await fetch(ticketUrl, { method: "POST" });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) {
           // 4xx = a real "no" (class not open yet / ended, no access, not
@@ -221,8 +224,8 @@ export function useWhiteboardSocket(bookingId: string) {
       socketRef.current = null;
       socket?.close();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- store setters are stable; re-running per bookingId is intentional
-  }, [bookingId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- store setters are stable; re-running per board (ticketUrl) is intentional
+  }, [ticketUrl]);
 
   const sendOp = useCallback((opType: WhiteboardOperationType, pageId: string | null, payload: unknown) => {
     const socket = socketRef.current;

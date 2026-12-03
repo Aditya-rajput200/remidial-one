@@ -37,8 +37,8 @@ export default async function PaymentThanksPage(props: PageProps<"/payments/[id]
         {payment ? (
           <>
             <p className="mt-3 text-sm text-muted">
-              {formatMinor(payment.amountMinor, payment.currency)} · {payment.studentPackage.name} for{" "}
-              {payment.studentPackage.student.user.name}
+              {formatMinor(payment.amountMinor, payment.currency)}
+              {payment.studentPackage ? ` · ${payment.studentPackage.name} for ${payment.studentPackage.student.user.name}` : ""}
             </p>
             <p className="mt-4 text-sm leading-relaxed text-muted">
               {confirmed

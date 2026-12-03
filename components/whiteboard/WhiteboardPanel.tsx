@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Presentation, WifiOff } from "lucide-react";
 import { useWhiteboardStore } from "./state/whiteboardStore";
 import { flattenUndoable, type UndoableAction } from "./state/undoRedoStack";
@@ -8,12 +8,16 @@ import { useWhiteboardSocket } from "./useWhiteboardSocket";
 import { BoardStage, type BoardStageHandle } from "./canvas/BoardStage";
 import { Toolbar } from "./Toolbar";
 import { insertFilesOntoBoard } from "./upload/insertFilesOntoBoard";
+import { bookingWhiteboardSource, type WhiteboardSource } from "./source";
 import type { WhiteboardOperationType } from "@/lib/whiteboard/protocol";
 import type { WhiteboardTool } from "./state/whiteboardStore";
 import { toast, toastError } from "@/lib/toast";
 
-type Props = {
-  bookingId: string;
+type Props = (
+  | { bookingId: string; source?: undefined }
+  /** A non-booking board (teacher demo) — see ./source.ts. Pass a stable (memoized) object. */
+  | { source: WhiteboardSource; bookingId?: undefined }
+) & {
   /** Whether the ROOM page currently has this panel in view (vs. the video
    * call) — the panel itself is always mounted regardless (see
    * app/session/[id]/room/page.tsx), so this is purely a "did the local
@@ -32,7 +36,8 @@ const SHORTCUT_TOOLS: Record<string, WhiteboardTool> = {
   k: "laser", // matches Excalidraw's own laser-pointer shortcut
 };
 
-export function WhiteboardPanel({ bookingId, active = true }: Props) {
+export function WhiteboardPanel({ bookingId, source: sourceProp, active = true }: Props) {
+  const source = useMemo(() => sourceProp ?? bookingWhiteboardSource(bookingId as string), [sourceProp, bookingId]);
   const {
     status,
     userId,
@@ -45,7 +50,7 @@ export function WhiteboardPanel({ bookingId, active = true }: Props) {
     sendLaser,
     sendViewport,
     sendBoardOpen,
-  } = useWhiteboardSocket(bookingId);
+  } = useWhiteboardSocket(source);
   const setTool = useWhiteboardStore((s) => s.setTool);
   const selectedIds = useWhiteboardStore((s) => s.selectedIds);
   const deleteSelectedLocal = useWhiteboardStore((s) => s.deleteSelectedLocal);
@@ -112,14 +117,20 @@ export function WhiteboardPanel({ bookingId, active = true }: Props) {
 
       setIsInserting(true);
       try {
-        await insertFilesOntoBoard(files, { bookingId, pageId: activePageId, createObjectLocal, sendOp });
+        await insertFilesOntoBoard(files, {
+          uploadUrl: source.uploadUrl,
+          uploadFields: source.uploadFields,
+          pageId: activePageId,
+          createObjectLocal,
+          sendOp,
+        });
       } catch (error) {
         toastError(error, "Could not add that file to the board.");
       } finally {
         setIsInserting(false);
       }
     },
-    [bookingId, activePageId, createObjectLocal, sendOp],
+    [source, activePageId, createObjectLocal, sendOp],
   );
 
   const sendUndoRedoOp = useCallback(
@@ -155,6 +166,7 @@ export function WhiteboardPanel({ bookingId, active = true }: Props) {
   );
 
   const handleGenerateNotes = useCallback(async () => {
+    if (!source.notesUrl) return;
     const snapshot = boardStageRef.current?.getSnapshot();
     if (!snapshot) {
       toast.error("Could not capture the board — try again in a moment.");
@@ -163,7 +175,7 @@ export function WhiteboardPanel({ bookingId, active = true }: Props) {
 
     setIsGeneratingNotes(true);
     try {
-      const response = await fetch(`/api/bookings/${bookingId}/class-notes`, {
+      const response = await fetch(source.notesUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ imageDataUrl: snapshot }),
@@ -179,7 +191,7 @@ export function WhiteboardPanel({ bookingId, active = true }: Props) {
     } finally {
       setIsGeneratingNotes(false);
     }
-  }, [bookingId]);
+  }, [source]);
 
   const handleUndo = useCallback(() => {
     if (!canEdit) return;
@@ -303,7 +315,7 @@ export function WhiteboardPanel({ bookingId, active = true }: Props) {
         onInsertFile={handleInsertClick}
         isMentor={isMentor}
         isGeneratingNotes={isGeneratingNotes}
-        onGenerateNotes={handleGenerateNotes}
+        onGenerateNotes={source.notesUrl ? handleGenerateNotes : undefined}
         isPresenting={isPresenting}
         onTogglePresent={handleTogglePresent}
       />

@@ -216,6 +216,7 @@ model User {
   leadsCounselled          CounsellingRequest[]   @relation("LeadCounselor")
   leadStageEvents          LeadStageEvent[]       @relation("LeadStageActor")
   demosBooked              DemoClass[]            @relation("DemoBookedBy")
+  demoBookingsCounselled   DemoBooking[]          @relation("DemoBookingCounselor")
   studentQueriesRaised     StudentQuery[]         @relation("StudentQueryRaisedBy")
   studentQueriesAssigned   StudentQuery[]         @relation("StudentQueryAssignee")
   studentQueryEvents       StudentQueryEvent[]    @relation("StudentQueryEventActor")
@@ -439,6 +440,14 @@ model MentorProfile {
   // Lifecycle timestamps
   onboardingFormSubmittedAt DateTime?
   onboardedAt               DateTime?
+  /// Expected monthly earnings in whole rupees (applicant's own estimate).
+  expectedMonthlyEarnings   Int?
+  /// Teacher Master ID ("M001", "M002", …). Assigned by a database trigger the
+  /// first time the profile becomes ACTIVE or VERIFIED (migration
+  /// 20261203170000_enrollment_demo_pricing), from a sequence, so it is
+  /// unique, never reused, and identical whichever path approved the teacher.
+  /// The trigger also refuses any change once set — never write this field.
+  teacherCode               String?   @unique
 
   subjects     Subject[]
   grades       Grade[]
@@ -978,9 +987,17 @@ model StudentPackage {
 /// is what makes a duplicate charge unrecordable — a replayed webhook for the
 /// same payment can't create a second row.
 model Payment {
-  id               String         @id @default(cuid())
-  studentPackageId String
-  studentPackage   StudentPackage @relation(fields: [studentPackageId], references: [id], onDelete: Cascade)
+  id               String          @id @default(cuid())
+  /// Exactly one of studentPackageId / demoBookingId is set (CHECK
+  /// constraint "Payment_purpose_check"): a payment is either for a class
+  /// package or for a demo booking fee.
+  studentPackageId String?
+  studentPackage   StudentPackage? @relation(fields: [studentPackageId], references: [id], onDelete: Cascade)
+  demoBookingId    String?
+  demoBooking      DemoBooking?    @relation(fields: [demoBookingId], references: [id], onDelete: Cascade)
+  /// Running total refunded (minor units), from Razorpay refund webhooks.
+  refundedMinor    Int?
+  refundedAt       DateTime?
   /// Who was asked to pay — normally the linked parent.
   payerUserId      String?
   payer            User?          @relation("PaymentPayer", fields: [payerUserId], references: [id], onDelete: SetNull)
@@ -1014,7 +1031,79 @@ model Payment {
   invoice Invoice?
 
   @@index([studentPackageId, status])
+  @@index([demoBookingId, status])
   @@index([status, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Paid demo bookings (2026-12-03). A family books a demo from /enroll (or a
+// counsellor books one for them); the fee comes from the admin-configured
+// demo pricing (AppSetting "demo_pricing", lib/demo-bookings/pricing.ts) and
+// is computed on the server only. Payment success moves the booking to
+// AWAITING_COUNSELLOR — it never schedules anything by itself. A counsellor
+// then schedules a DemoClass against it (demoClassId), and the booking's
+// status follows that demo (scheduled / completed / no-show).
+// ---------------------------------------------------------------------------
+
+enum DemoBookingStatus {
+  PAYMENT_PENDING
+  AWAITING_COUNSELLOR
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+/// Which part of the pricing rule a booking fell under.
+enum DemoPricingTier {
+  /// The first paid booking: charged the initial fee, opens the allowance.
+  INITIAL
+  /// Covered by the initial payment's included-demo allowance (no charge).
+  INCLUDED
+  /// Beyond the allowance: charged the configured additional fee.
+  ADDITIONAL
+}
+
+model DemoBooking {
+  id                  String             @id @default(cuid())
+  /// Human-facing "DB-00042".
+  bookingNumber       Int                @unique @default(autoincrement())
+  leadId              String
+  lead                CounsellingRequest @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  tier                DemoPricingTier
+  /// What this booking costs, from the pricing config at the time the
+  /// payment link was created. 0 = covered, no payment.
+  feeMinor            Int
+  currency            String             @default("INR")
+  /// The pricing config the fee was computed from, for disputes.
+  pricingSnapshot     Json
+  status              DemoBookingStatus  @default(PAYMENT_PENDING)
+  subjects            String[]           @default([])
+  /// The family's timing preference in their words.
+  preferredNote       String?
+  /// "enroll", "enroll:qr", "admin", …
+  source              String?
+  /// SHA-256 of the token in the family's status-page link (no login).
+  accessTokenHash     String             @unique
+  paidAt              DateTime?
+  refundedAt          DateTime?
+  assignedCounselorId String?
+  assignedCounselor   User?              @relation("DemoBookingCounselor", fields: [assignedCounselorId], references: [id], onDelete: SetNull)
+  /// The scheduled demo fulfilling this booking (follows reschedules).
+  demoClassId         String?            @unique
+  demoClass           DemoClass?         @relation(fields: [demoClassId], references: [id], onDelete: SetNull)
+  internalNotes       String?
+  cancelledAt         DateTime?
+  cancelReason        String?
+  createdById         String?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+
+  payments Payment[]
+
+  @@index([leadId, status])
+  @@index([status, createdAt])
+  @@index([assignedCounselorId])
 }
 
 /// Dedupe log for provider webhooks. Razorpay retries, and a retry must not
@@ -1351,10 +1440,15 @@ model AiBlogDraft {
 // server in /Server, which writes to these same tables directly.
 // ---------------------------------------------------------------------------
 
+// Owned by exactly one of: a booked class (bookingId) or a teacher-onboarding
+// demo class (teacherDemoId) — enforced by the Whiteboard_owner_check CHECK
+// constraint in migration 20261203200000_whiteboard_teacher_demo.
 model Whiteboard {
   id                String                    @id @default(cuid())
-  bookingId         String                    @unique
-  booking           Booking                   @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingId         String?                   @unique
+  booking           Booking?                  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  teacherDemoId     String?                   @unique
+  teacherDemo       TeacherDemo?              @relation(fields: [teacherDemoId], references: [id], onDelete: Cascade)
   defaultPermission WhiteboardPermissionLevel @default(COLLABORATE)
   isLocked          Boolean                   @default(false)
   lockedById        String?
@@ -2802,9 +2896,30 @@ model CounsellingRequest {
   // row and its history are kept.
   archivedAt              DateTime?
 
-  stageEvents LeadStageEvent[]
-  demos       DemoClass[]
-  teacherLead TeacherLead?     @relation("TeacherLeadFromCounselling")
+  // --- Public enrollment (/enroll, QR brochures) — 2026-12-03 ----------
+  // Written by lib/enrollment/service.ts. A repeat submission only fills
+  // blanks; the full submission is always logged as an activity.
+  state                   String?
+  studentDob              DateTime?
+  /// Key of the class group picked on step 1, e.g. "6-8".
+  classGroup              String?
+  academicPerformance     String?
+  learningChallenges      String?
+  classesPerWeek          Int?
+  preferredDays           String[]        @default([])
+  /// MORNING | AFTERNOON | EVENING
+  preferredTimeBands      String[]        @default([])
+  /// Snapshot of the learning plan chosen at enrollment:
+  /// { planId, code, name, classGroupLabel, rateMinor, rateMaxMinor, currency }.
+  /// A snapshot rather than a foreign key, so later price edits at
+  /// /admin/plans never rewrite what the family was shown.
+  selectedPlan            Json?
+  enrollmentSubmittedAt   DateTime?
+
+  stageEvents  LeadStageEvent[]
+  demos        DemoClass[]
+  demoBookings DemoBooking[]
+  teacherLead  TeacherLead?     @relation("TeacherLeadFromCounselling")
 
   @@index([status, createdAt])
   @@index([nextFollowUpAt])
@@ -2823,6 +2938,8 @@ enum LeadStage {
   REQUIREMENTS_COLLECTED
   EBOOK_DOWNLOADED
   DEMO_REQUESTED
+  DEMO_PAYMENT_PENDING
+  DEMO_PAID
   DEMO_BOOKED
   DEMO_COMPLETED
   PACKAGE_SELECTED
@@ -2918,6 +3035,9 @@ model DemoClass {
   nextAction        String?
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
+
+  /// The paid booking this demo fulfils, if it came from one.
+  demoBooking DemoBooking?
 
   @@index([leadId])
   @@index([mentorId, scheduledAt])
@@ -3214,6 +3334,11 @@ enum TeacherLeadStatus {
 
 model TeacherLead {
   id                         String              @id @default(cuid())
+  /// Teacher Lead ID ("T001", "T002", …). Database-assigned from a sequence
+  /// (next_teacher_lead_code()); a trigger refuses any later change. Stays
+  /// with the lead after conversion — the Master ID is separate
+  /// (MentorProfile.teacherCode).
+  leadCode                   String              @unique @default(dbgenerated("next_teacher_lead_code()"))
   name                       String
   email                      String
   phone                      String
@@ -3317,6 +3442,7 @@ enum TeacherDocumentType {
   QUALIFICATION_CERTIFICATE
   EXPERIENCE_CERTIFICATE
   PHOTO
+  RESUME
   OTHER
 }
 
@@ -3405,6 +3531,7 @@ model TeacherDemo {
   evaluatedAt       DateTime?
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
+  whiteboard        Whiteboard?
 
   @@index([mentorProfileId])
 }
@@ -3705,4 +3832,62 @@ model StudentBadge {
   awardedAt DateTime       @default(now())
 
   @@id([studentId, badgeCode])
+}
+
+// ---------------------------------------------------------------------------
+// Learning plans & class-wise hourly fees (2026-12-03). Source: the
+// "RemedialOne Fee Structure and Learning Plans" brochure — Plan A
+// (Personalised Learning) and Plan A+ (Premium Academic Care), priced per
+// one-to-one teaching hour by class group. Admin edits them at /admin/plans;
+// students see the plans for their own class at /student/plans.
+//
+// Deliberately separate from Package (the Razorpay class-pack catalog): a
+// plan is the advertised service tier and its hourly rate, a Package is what a
+// counsellor actually sells and charges. Money is integer paise, as above.
+// ---------------------------------------------------------------------------
+
+model LearningPlan {
+  id          String   @id @default(cuid())
+  /// Stable handle, e.g. "plan-a", "plan-a-plus".
+  code        String   @unique
+  name        String
+  tagline     String
+  description String
+  bestFor     String?
+  /// What this plan adds. A plan with a basePlan also includes all of the
+  /// base plan's features ("Everything in Plan A, plus …").
+  features    String[] @default([])
+  basePlanId  String?
+  basePlan    LearningPlan?  @relation("LearningPlanBase", fields: [basePlanId], references: [id], onDelete: SetNull)
+  extendedBy  LearningPlan[] @relation("LearningPlanBase")
+  /// Highlighted as the recommended plan in the student view.
+  isFeatured  Boolean  @default(false)
+  isActive    Boolean  @default(true)
+  sortOrder   Int      @default(0)
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  fees LearningPlanFee[]
+
+  @@index([isActive, sortOrder])
+}
+
+/// One class group's hourly rate on a plan, e.g. Plan A · Classes 6–8 · ₹700/h.
+/// rateMaxMinor is set only for a range ("₹900–₹1,200 /hour").
+model LearningPlanFee {
+  id           String       @id @default(cuid())
+  planId       String
+  plan         LearningPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  gradeFrom    Int
+  gradeTo      Int
+  /// e.g. "Primary", "Middle school".
+  stageLabel   String?
+  rateMinor    Int
+  rateMaxMinor Int?
+  currency     String       @default("INR")
+  note         String?
+
+  @@unique([planId, gradeFrom, gradeTo])
+  @@index([gradeFrom, gradeTo])
 }

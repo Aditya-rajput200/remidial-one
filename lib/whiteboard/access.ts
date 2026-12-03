@@ -131,12 +131,14 @@ export async function loadWhiteboardForModeration(whiteboardId: string, user: Pi
     },
   });
 
-  if (!whiteboard) throw new ForbiddenError("Whiteboard not found");
+  // Teacher-demo boards (no booking) have no per-student overrides to moderate.
+  if (!whiteboard || !whiteboard.booking) throw new ForbiddenError("Whiteboard not found");
+  const booking = whiteboard.booking;
 
-  const isMentor = whiteboard.booking.mentor.userId === user.id;
+  const isMentor = booking.mentor.userId === user.id;
   if (!isMentor && !(await userHasPermission(user, "whiteboard.moderate_any"))) {
     throw new ForbiddenError("Whiteboard not found");
   }
 
-  return whiteboard;
+  return { ...whiteboard, booking };
 }

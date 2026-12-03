@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Check, Download, FileText } from "lucide-react";
+import { ArrowLeft, Check, Copy, Download, FileText, Mail, Video } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { OnboardingTimeline } from "@/components/dashboard/OnboardingTimeline";
 import { ProgressBar } from "@/components/dashboard/ProgressBar";
@@ -43,6 +43,7 @@ export default function TeacherOnboardingDetailPage() {
   const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [now] = useState(() => Date.now());
 
   const load = useCallback(() => {
     fetch(`/api/teacher-onboarding/${id}`)
@@ -88,6 +89,10 @@ export default function TeacherOnboardingDetailPage() {
   if (!data) return <p className="text-sm text-muted">Loading…</p>;
 
   const p = data;
+  // Next demo that hasn't been scored and isn't long over — surfaced in the header.
+  const nextDemo = [...(p.demos ?? [])]
+    .filter((d: any) => !d.result && new Date(d.scheduledAt).getTime() + ((d.durationMinutes ?? 45) + 60) * 60_000 > now)
+    .sort((a: any, b: any) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())[0];
 
   return (
     <div className="flex flex-col gap-6">
@@ -95,7 +100,25 @@ export default function TeacherOnboardingDetailPage() {
         <ArrowLeft className="h-4 w-4" aria-hidden /> All applicants
       </Link>
 
-      <PageHeader title={p.user.name} description={p.user.email} />
+      <PageHeader
+        title={p.user.name}
+        description={p.user.email}
+        action={
+          nextDemo ? (
+            <Button href={`/demo-room/host/${id}/${nextDemo.id}`} target="_blank" rel="noreferrer" variant="primary-lime" size="sm">
+              <Video className="h-4 w-4" aria-hidden /> Demo room · {fmt(nextDemo.scheduledAt)}
+            </Button>
+          ) : null
+        }
+      />
+      <p className="-mt-4 flex flex-wrap gap-2 text-xs font-semibold">
+        <span className="rounded-full bg-surface px-2.5 py-1 text-muted" title="Original Teacher Lead ID">
+          {p.lead?.leadCode ? `Teacher Lead ID ${p.lead.leadCode}` : "No teacher lead"}
+        </span>
+        <span className={p.teacherCode ? "rounded-full bg-ink px-2.5 py-1 text-white" : "rounded-full bg-surface px-2.5 py-1 text-muted-2"} title="Teacher Master ID">
+          {p.teacherCode ? `Master ID ${p.teacherCode}` : "Master ID is generated on approval"}
+        </span>
+      </p>
 
       <div className="flex flex-wrap items-center gap-3">
         <Badge tone={p.status === "ACTIVE" ? "lime" : p.status === "REJECTED" ? "ink" : "outline"}>
@@ -198,6 +221,7 @@ export default function TeacherOnboardingDetailPage() {
           <Row label="Preferred mode" value={p.preferences.preferredMode} />
           <Row label="Preferred days" value={(p.preferences.preferredDays ?? []).join(", ")} />
           <Row label="Expected rate" value={p.preferences.expectedRate ? `₹${p.preferences.expectedRate}/hr` : null} />
+          <Row label="Expected monthly earnings" value={p.preferences.expectedMonthlyEarnings != null ? `₹${Number(p.preferences.expectedMonthlyEarnings).toLocaleString("en-IN")}/month` : null} />
           {p.professional.bio ? <p className="mt-3 text-sm text-muted"><strong className="text-ink">Bio:</strong> {p.professional.bio}</p> : null}
           {p.professional.previousExperience ? <p className="mt-2 text-sm text-muted"><strong className="text-ink">Experience:</strong> {p.professional.previousExperience}</p> : null}
         </div>
@@ -406,9 +430,8 @@ function DemoTab({ p, canManage, busy, call, id }: any) {
       topic: f.topic || undefined,
       gradeLabel: f.gradeLabel || undefined,
       durationMinutes: f.durationMinutes ? Number(f.durationMinutes) : undefined,
-      meetingLink: f.meetingLink || undefined,
       notes: f.notes || undefined,
-    }, "Demo scheduled");
+    }, "Demo scheduled · classroom link emailed to the teacher");
     if (ok) setF({});
   }
 
@@ -428,7 +451,8 @@ function DemoTab({ p, canManage, busy, call, id }: any) {
           <Row label="Subject / topic" value={[d.subject, d.topic].filter(Boolean).join(" · ")} />
           <Row label="Evaluator" value={d.evaluatorName} />
           <Row label="Result" value={d.result} />
-          {d.meetingLink ? <Row label="Meeting" value={<a className="text-lime-ink underline" href={d.meetingLink} target="_blank" rel="noreferrer">Link</a>} /> : null}
+          {d.meetingLink ? <Row label="External link (old)" value={<a className="text-lime-ink underline" href={d.meetingLink} target="_blank" rel="noreferrer">Link</a>} /> : null}
+          <DemoRoomActions id={id} demo={d} canManage={canManage} />
           {d.evaluatorComments ? <p className="mt-2 text-muted">{d.evaluatorComments}</p> : null}
           {canManage && !d.result ? (
             <div className="mt-3 border-t border-border pt-3">
@@ -472,11 +496,81 @@ function DemoTab({ p, canManage, busy, call, id }: any) {
             <FormField label="Subject" htmlFor="d-sub"><Input id="d-sub" value={f.subject ?? ""} onChange={(e) => set("subject", e.target.value)} /></FormField>
             <FormField label="Topic" htmlFor="d-top"><Input id="d-top" value={f.topic ?? ""} onChange={(e) => set("topic", e.target.value)} /></FormField>
             <FormField label="Grade / class" htmlFor="d-grd"><Input id="d-grd" value={f.gradeLabel ?? ""} onChange={(e) => set("gradeLabel", e.target.value)} /></FormField>
-            <FormField label="Meeting link" htmlFor="d-link"><Input id="d-link" value={f.meetingLink ?? ""} onChange={(e) => set("meetingLink", e.target.value)} /></FormField>
           </div>
+          <FormField label="Notes for the evaluator (optional)" htmlFor="d-notes"><Textarea id="d-notes" value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} /></FormField>
+          <p className="flex items-start gap-1.5 text-xs text-muted">
+            <Video className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+            The demo runs in the Remedial One classroom, not Google Meet. The teacher gets their personal join link by email as soon as you schedule. You join from &ldquo;Join demo room&rdquo; on the demo card.
+          </p>
           <Button type="submit" variant="primary-lime" size="sm" disabled={busy}>Schedule demo</Button>
         </form>
       ) : null}
+    </div>
+  );
+}
+
+/** Join / copy-link / resend buttons for one demo — the room is our own LiveKit classroom. */
+function DemoRoomActions({ id, demo, canManage }: { id: string; demo: any; canManage: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [now] = useState(() => Date.now());
+  const base = `/api/teacher-onboarding/${id}/demo/${demo.id}`;
+  const start = new Date(demo.scheduledAt).getTime();
+  const end = start + ((demo.durationMinutes ?? 45) + 60) * 60_000;
+  const live = now >= start - 60 * 60_000 && now <= end;
+  const ended = now > end;
+
+  async function copyLink() {
+    setBusy(true);
+    try {
+      const r = await fetch(`${base}/room`);
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok || !b.demo?.teacherJoinUrl) throw new Error(b.error ?? "Could not get the link");
+      await navigator.clipboard.writeText(b.demo.teacherJoinUrl);
+      toast.success("Teacher's join link copied");
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resend() {
+    setBusy(true);
+    try {
+      const r = await fetch(`${base}/invite`, { method: "POST" });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(b.error ?? "Could not send the invite");
+      toast.success("Classroom link re-sent to the teacher");
+    } catch (e) {
+      toastError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+      <Button
+        href={`/demo-room/host/${id}/${demo.id}`}
+        target="_blank"
+        rel="noreferrer"
+        variant={live && !demo.result ? "primary-lime" : "secondary-outline"}
+        size="sm"
+      >
+        <Video className="h-4 w-4" aria-hidden />
+        {ended ? "Open demo room (ended)" : live ? "Join demo room" : "Open demo room"}
+      </Button>
+      {canManage && !ended ? (
+        <>
+          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={copyLink}>
+            <Copy className="h-4 w-4" aria-hidden /> Copy teacher link
+          </Button>
+          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={resend}>
+            <Mail className="h-4 w-4" aria-hidden /> Resend invite
+          </Button>
+        </>
+      ) : null}
+      {live && !demo.result ? <Badge tone="lime">Room open</Badge> : null}
     </div>
   );
 }

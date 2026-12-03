@@ -115,6 +115,8 @@ export const teacherOnboardingFormSchema = z.object({
   preferredDays: z.array(z.string().trim().max(12)).max(7).default([]),
   preferredHours: optionalString(120),
   expectedRate: z.coerce.number().min(0).max(100000).optional(),
+  /** Whole rupees per month. */
+  expectedMonthlyEarnings: z.coerce.number().int().min(0).max(10_000_000).optional(),
   // Technical readiness — free-form bag validated loosely
   techSetup: z.record(z.string(), z.union([z.boolean(), z.string().max(120), z.number()])).optional(),
   // true = final submit (locks FORM stage); false/absent = save draft
@@ -131,6 +133,7 @@ export const TEACHER_DOCUMENT_TYPES = [
   "QUALIFICATION_CERTIFICATE",
   "EXPERIENCE_CERTIFICATE",
   "PHOTO",
+  "RESUME",
   "OTHER",
 ] as const;
 

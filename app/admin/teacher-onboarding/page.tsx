@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useApi, useDebouncedValue } from "@/lib/client/apiCache";
 import Link from "next/link";
-import { Workflow, Search } from "lucide-react";
+import { Workflow, Search, Video } from "lucide-react";
+import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
@@ -16,6 +17,8 @@ type Row = {
   id: string;
   user: { id: string; name: string; email: string };
   status: string;
+  leadCode: string | null;
+  teacherCode: string | null;
   currentStage: string | null;
   completedStages: number;
   totalStages: number;
@@ -50,7 +53,15 @@ export default function AdminTeacherOnboardingPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title="Teacher Onboarding" description="Applicants moving through counseling, demo, assessment and verification." />
+      <PageHeader
+        title="Teacher Onboarding"
+        description="Applicants moving through counseling, demo, assessment and verification."
+        action={
+          <Button href="/admin/teacher-demos" variant="primary-lime" size="sm">
+            <Video className="h-4 w-4" aria-hidden /> Demo classes
+          </Button>
+        }
+      />
 
       <div className="flex flex-wrap items-end gap-3">
         <div className="relative">
@@ -105,6 +116,10 @@ export default function AdminTeacherOnboardingPage() {
                       {r.user.name}
                     </Link>
                     <div className="text-xs text-muted">{r.user.email}</div>
+                    <div className="text-xs font-semibold text-muted-2">
+                      {r.leadCode ?? "No lead"}
+                      {r.teacherCode ? ` → ${r.teacherCode}` : ""}
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-muted">{r.currentStage ? STAGE_LABEL[r.currentStage] ?? r.currentStage : "—"}</td>
                   <td className="px-4 py-3 text-muted">{r.completedStages}/{r.totalStages}</td>

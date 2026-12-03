@@ -33,12 +33,12 @@ export async function GET(request: NextRequest) {
           : { status: { in: PIPELINE_STATUSES } }),
       ...(q
         ? {
-            user: {
-              OR: [
-                { name: { contains: q, mode: "insensitive" } },
-                { email: { contains: q, mode: "insensitive" } },
-              ],
-            },
+            OR: [
+              { user: { name: { contains: q, mode: "insensitive" } } },
+              { user: { email: { contains: q, mode: "insensitive" } } },
+              { teacherCode: { equals: q.toUpperCase() } },
+              { lead: { leadCode: { equals: q.toUpperCase() } } },
+            ],
           }
         : {}),
     };
@@ -49,6 +49,7 @@ export async function GET(request: NextRequest) {
         include: {
           user: { select: { id: true, name: true, email: true, avatarUrl: true } },
           onboardingStages: { select: { key: true, state: true } },
+          lead: { select: { leadCode: true } },
           _count: { select: { documents: true, demos: true, counselingSessions: true } },
         },
         orderBy: { createdAt: "asc" },
@@ -62,6 +63,8 @@ export async function GET(request: NextRequest) {
       id: p.id,
       user: p.user,
       status: p.status,
+      leadCode: p.lead?.leadCode ?? null,
+      teacherCode: p.teacherCode,
       currentStage: p.onboardingStages.find((s) => s.state === "CURRENT")?.key ?? null,
       completedStages: p.onboardingStages.filter((s) => s.state === "COMPLETED").length,
       totalStages: p.onboardingStages.length,

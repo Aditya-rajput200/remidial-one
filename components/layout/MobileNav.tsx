@@ -149,7 +149,7 @@ export function MobileNav({
             </Button>
           ) : (
             <>
-              <Button href="/signup" variant="primary-lime" size="lg" className="w-full" onClick={onClose}>
+              <Button href="/enroll?src=web" variant="primary-lime" size="lg" className="w-full" onClick={onClose}>
                 Get Started
               </Button>
               <Button href="/login" variant="secondary-outline" size="lg" className="w-full" onClick={onClose}>

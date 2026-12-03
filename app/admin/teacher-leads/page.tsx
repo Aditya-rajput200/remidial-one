@@ -25,8 +25,10 @@ type LeadRow = {
   nextFollowUpAt: string | null;
   createdAt: string;
   assignedTo: { id: string; name: string } | null;
-  mentorProfile: { id: string } | null;
+  mentorProfile: { id: string; teacherCode: string | null } | null;
   _count: { activities: number };
+  /** Teacher Lead ID (T001…), database-generated, never editable. */
+  leadCode: string;
 };
 
 type LeadDetail = LeadRow & {
@@ -227,7 +229,7 @@ export default function AdminTeacherLeadsPage() {
       <div className="flex flex-wrap items-end gap-3">
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
-          <Input placeholder="Name, email, phone" value={q} onChange={(e) => setQ(e.target.value)} className="w-64 pl-9" />
+          <Input placeholder="Name, email, phone, T001" value={q} onChange={(e) => setQ(e.target.value)} className="w-64 pl-9" />
         </div>
         <div className="w-52">
           <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
@@ -286,7 +288,10 @@ export default function AdminTeacherLeadsPage() {
                       className={`cursor-pointer hover:bg-surface ${selectedId === r.id ? "bg-surface" : ""}`}
                     >
                       <td className="px-4 py-3">
-                        <div className="font-medium text-ink">{r.name}</div>
+                        <div className="font-medium text-ink">
+                          <span className="mr-2 rounded-md bg-surface px-1.5 py-0.5 text-xs font-semibold text-muted">{r.leadCode}</span>
+                          {r.name}
+                        </div>
                         <div className="text-xs text-muted">{r.email}</div>
                       </td>
                       <td className="px-4 py-3">
@@ -295,7 +300,11 @@ export default function AdminTeacherLeadsPage() {
                       <td className="px-4 py-3 text-muted">{r.assignedTo?.name ?? "—"}</td>
                       <td className="px-4 py-3 text-right text-muted">
                         <div className="flex items-center justify-end gap-3">
-                          {r.mentorProfile ? <span className="text-xs text-lime-ink">Converted</span> : <ArrowRight className="h-4 w-4" aria-hidden />}
+                          {r.mentorProfile ? (
+                            <span className="text-xs font-semibold text-lime-deep">{r.mentorProfile.teacherCode ? `→ ${r.mentorProfile.teacherCode}` : "In onboarding"}</span>
+                          ) : (
+                            <ArrowRight className="h-4 w-4" aria-hidden />
+                          )}
                           <button
                             type="button"
                             title="Delete lead"
@@ -322,6 +331,10 @@ export default function AdminTeacherLeadsPage() {
         {detail ? (
           <aside className="flex flex-col gap-5 rounded-2xl border border-border bg-white p-5">
             <div>
+              <p className="text-xs font-semibold text-muted">
+                Teacher Lead ID {detail.leadCode}
+                {detail.mentorProfile?.teacherCode ? ` · Master ID ${detail.mentorProfile.teacherCode}` : ""}
+              </p>
               <h3 className="text-base font-semibold text-ink">{detail.name}</h3>
               <p className="text-sm text-muted">{detail.email} · {detail.phone}</p>
               {detail.whatsapp ? <p className="text-sm text-muted">WhatsApp: {detail.whatsapp}</p> : null}

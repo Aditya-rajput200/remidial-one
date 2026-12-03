@@ -12,12 +12,16 @@ import { errorResponse } from "@/lib/api/respond";
 export async function GET() {
   try {
     await requirePermission("payments.read");
-    const [value, paid, refunded, byStatus, recent, perStudent] = await Promise.all([
+    // Package figures count package payments only; demo booking fees
+    // (Payment.demoBookingId) are reported separately as demoFees.
+    const pkgPay = { studentPackageId: { not: null } };
+    const [value, paid, refunded, byStatus, recent, perStudent, demoFees] = await Promise.all([
       prisma.studentPackage.aggregate({ where: { status: { not: "CANCELLED" } }, _sum: { priceMinor: true } }),
-      prisma.payment.aggregate({ where: { status: "PAID" }, _sum: { amountMinor: true }, _count: { _all: true } }),
-      prisma.payment.aggregate({ where: { status: "REFUNDED" }, _sum: { amountMinor: true }, _count: { _all: true } }),
+      prisma.payment.aggregate({ where: { status: "PAID", ...pkgPay }, _sum: { amountMinor: true }, _count: { _all: true } }),
+      prisma.payment.aggregate({ where: { status: "REFUNDED", ...pkgPay }, _sum: { amountMinor: true }, _count: { _all: true } }),
       prisma.studentPackage.groupBy({ by: ["status"], _count: { _all: true } }),
       prisma.payment.findMany({
+        where: pkgPay,
         orderBy: { createdAt: "desc" },
         take: 25,
         select: {
@@ -32,13 +36,14 @@ export async function GET() {
       }),
       prisma.payment.groupBy({
         by: ["studentPackageId"],
-        where: { status: "PAID" },
+        where: { status: "PAID", ...pkgPay },
         _sum: { amountMinor: true },
         orderBy: { _sum: { amountMinor: "desc" } },
         take: 10,
       }),
+      prisma.payment.aggregate({ where: { status: "PAID", demoBookingId: { not: null } }, _sum: { amountMinor: true }, _count: { _all: true } }),
     ]);
-    const pkgIds = perStudent.map((p) => p.studentPackageId);
+    const pkgIds = perStudent.map((p) => p.studentPackageId).filter((v): v is string => v !== null);
     const pkgs = await prisma.studentPackage.findMany({
       where: { id: { in: pkgIds } },
       select: { id: true, student: { select: { id: true, user: { select: { name: true } } } } },
@@ -59,6 +64,7 @@ export async function GET() {
       refundedMinor: refunded._sum.amountMinor ?? 0,
       outstandingMinor: Math.max(0, valueMinor - paidMinor),
       paidCount: paid._count._all,
+      demoFees: { receivedMinor: demoFees._sum.amountMinor ?? 0, count: demoFees._count._all },
       packagesByStatus: Object.fromEntries(byStatus.map((s) => [s.status, s._count._all])),
       recentPayments: recent,
       topStudents: [...byStudent.values()].sort((a, b) => b.paidMinor - a.paidMinor),

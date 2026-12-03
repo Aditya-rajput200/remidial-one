@@ -10,6 +10,7 @@ import { appUrl } from "@/lib/email/app-url";
 import { ownerAlertEmail, paymentFailedEmail, paymentReceivedEmail } from "@/lib/email/templates";
 import { sendOwnerAlert } from "@/lib/notifications/ownerAlerts";
 import { fetchPayment, formatMinor, verifyWebhookSignature } from "@/lib/payments/razorpay";
+import { markDemoPaymentFailed, markDemoPaymentPaid } from "@/lib/demo-bookings/service";
 import type { Prisma } from "@/lib/generated/prisma/client";
 
 /**
@@ -42,6 +43,7 @@ type RazorpayEnvelope = {
   payload?: {
     payment?: { entity?: { id?: string; status?: string; amount?: number; currency?: string; error_description?: string; order_id?: string } };
     payment_link?: { entity?: { id?: string; reference_id?: string; status?: string } };
+    refund?: { entity?: { id?: string; payment_id?: string; amount?: number; currency?: string; status?: string } };
   };
 };
 
@@ -133,6 +135,8 @@ async function dispatch(eventType: string, envelope: RazorpayEnvelope): Promise<
     case "payment_link.cancelled":
     case "payment_link.expired":
       return applyFailed(eventType, envelope);
+    case "refund.processed":
+      return applyRefund(envelope);
     default:
       // Not an error: Razorpay sends plenty we don't subscribe to logically.
       return { note: `Ignored event type ${eventType}` };
@@ -159,6 +163,7 @@ async function locatePayment(envelope: RazorpayEnvelope) {
       currency: true,
       payerUserId: true,
       studentPackageId: true,
+      demoBookingId: true,
       studentPackage: {
         select: {
           id: true,
@@ -200,6 +205,9 @@ async function applyPaid(envelope: RazorpayEnvelope): Promise<{ note?: string }>
 
   // Guard 4: the money must match what we asked for.
   if (confirmed.amount !== payment.amountMinor || confirmed.currency !== payment.currency) {
+    const reviewUrl = payment.studentPackage
+      ? `/admin/students/${payment.studentPackage.student.id}`
+      : `/admin/demo-bookings?open=${payment.demoBookingId}`;
     await recordAuditLog({
       actorId: null,
       action: AUDIT_ACTIONS.PAYMENT_WEBHOOK_REJECTED,
@@ -220,14 +228,26 @@ async function applyPaid(envelope: RazorpayEnvelope): Promise<{ note?: string }>
       body: `Razorpay reported ${formatMinor(confirmed.amount, confirmed.currency)} for a request of ${formatMinor(
         payment.amountMinor,
         payment.currency,
-      )}. The package was NOT activated.`,
-      linkUrl: `/admin/students/${payment.studentPackage.student.id}`,
+      )}. Nothing was marked paid.`,
+      linkUrl: reviewUrl,
     });
     // 200: retrying an identical mismatch will never succeed.
     return { note: "Amount mismatch — refused and flagged for review" };
   }
 
+  // Demo booking fee: its own idempotent path (lib/demo-bookings/service.ts).
+  if (payment.demoBookingId) {
+    const r = await markDemoPaymentPaid({
+      paymentId: payment.id,
+      providerPaymentId,
+      providerOrderId: confirmed.order_id,
+      rawPayload: envelope,
+    });
+    return r.applied ? {} : { note: "Already paid" };
+  }
+
   const pkg = payment.studentPackage;
+  if (!pkg) return { note: "Payment is linked to neither a package nor a demo booking" };
   const now = new Date();
   const validUntil = new Date(now.getTime() + pkg.validityDays * 86_400_000);
 
@@ -384,6 +404,13 @@ async function applyFailed(eventType: string, envelope: RazorpayEnvelope): Promi
     envelope.payload?.payment?.entity?.error_description ??
     (eventType === "payment_link.expired" ? "The payment link expired." : "The payment was not completed.");
 
+  if (payment.demoBookingId) {
+    await markDemoPaymentFailed(payment.id, reason, envelope, envelope.payload?.payment?.entity?.id);
+    return {};
+  }
+  const studentPackage = payment.studentPackage;
+  if (!studentPackage) return { note: "Payment is linked to neither a package nor a demo booking" };
+
   await prisma.payment.update({
     where: { id: payment.id },
     data: {
@@ -407,8 +434,8 @@ async function applyFailed(eventType: string, envelope: RazorpayEnvelope): Promi
   if (payment.payer) {
     const mail = paymentFailedEmail({
       parentName: payment.payer.name,
-      studentName: payment.studentPackage.student.user.name,
-      packageName: payment.studentPackage.name,
+      studentName: studentPackage.student.user.name,
+      packageName: studentPackage.name,
       amount: formatMinor(payment.amountMinor, payment.currency),
       reason,
       payUrl: null,
@@ -423,16 +450,64 @@ async function applyFailed(eventType: string, envelope: RazorpayEnvelope): Promi
     });
   }
 
-  const counsellorId = payment.studentPackage.student.assignedCounsellorId;
+  const counsellorId = studentPackage.student.assignedCounsellorId;
   if (counsellorId) {
     await createNotification({
       userId: counsellorId,
       type: "PAYMENT_FAILED",
-      title: `Payment failed: ${payment.studentPackage.student.user.name}`,
+      title: `Payment failed: ${studentPackage.student.user.name}`,
       body: reason,
-      linkUrl: `/admin/students/${payment.studentPackage.student.id}`,
+      linkUrl: `/admin/students/${studentPackage.student.id}`,
     });
   }
 
+  return {};
+}
+
+/**
+ * refund.processed — records a refund issued from the Razorpay dashboard (we
+ * never issue refunds from the app; payments.refund stays unimplemented).
+ * Partial refunds accumulate in refundedMinor; the payment becomes REFUNDED
+ * only when fully refunded. A refunded demo fee also marks its booking
+ * refunded, which closes that family's included-demo allowance (see
+ * lib/demo-bookings/pricing.ts). Package status is left to a human.
+ */
+async function applyRefund(envelope: RazorpayEnvelope): Promise<{ note?: string }> {
+  const refund = envelope.payload?.refund?.entity;
+  const providerPaymentId = refund?.payment_id ?? envelope.payload?.payment?.entity?.id;
+  if (!refund?.amount || !providerPaymentId) return { note: "Refund event without payment id or amount" };
+
+  const payment = await prisma.payment.findUnique({
+    where: { providerPaymentId },
+    select: { id: true, amountMinor: true, currency: true, refundedMinor: true, demoBookingId: true, studentPackageId: true },
+  });
+  if (!payment) return { note: "No matching payment record" };
+
+  const refundedMinor = Math.min(payment.amountMinor, (payment.refundedMinor ?? 0) + refund.amount);
+  const full = refundedMinor >= payment.amountMinor;
+  const now = new Date();
+  await prisma.$transaction(async (tx) => {
+    await tx.payment.update({
+      where: { id: payment.id },
+      data: { refundedMinor, refundedAt: now, ...(full ? { status: "REFUNDED" } : {}) },
+    });
+    if (full && payment.demoBookingId) {
+      await tx.demoBooking.update({ where: { id: payment.demoBookingId }, data: { refundedAt: now } });
+    }
+  });
+
+  await recordAuditLog({
+    actorId: null,
+    action: AUDIT_ACTIONS.PAYMENT_REFUNDED,
+    resourceType: "Payment",
+    resourceId: payment.id,
+    metadata: { refundId: refund.id, amountMinor: refund.amount, totalRefundedMinor: refundedMinor, full, demoBookingId: payment.demoBookingId, studentPackageId: payment.studentPackageId },
+  });
+  await notifyPermissionHolders("payments.read", {
+    type: "GENERAL",
+    title: `Refund recorded: ${formatMinor(refund.amount, payment.currency)}${full ? " (full)" : " (partial)"}`,
+    body: payment.demoBookingId ? "Demo booking fee" : "Package payment",
+    linkUrl: payment.demoBookingId ? `/admin/demo-bookings?open=${payment.demoBookingId}` : "/admin/payments",
+  });
   return {};
 }

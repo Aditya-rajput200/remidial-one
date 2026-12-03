@@ -22,6 +22,10 @@ type TeacherRow = {
   degree: string | null;
   yearsExperience: number | null;
   maxStudents: number | null;
+  /** Teacher Master ID (M001) and the original Teacher Lead ID (T001). */
+  teacherCode: string | null;
+  onboardedAt: string | null;
+  lead: { leadCode: string } | null;
   user: { name: string; email: string; status: string };
   subjects: { id: string; name: string }[];
   grades: { id: string; name: string }[];
@@ -109,7 +113,7 @@ function TeachersView() {
       />
 
       <div className="flex flex-col gap-3 rounded-2xl border border-border bg-white p-3 sm:p-4">
-        <Input placeholder="Search name, email or phone" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search teachers" />
+        <Input placeholder="Search name, email, phone, M001 or T001" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search teachers" />
         <div className="flex flex-wrap gap-2">
           <select aria-label="Status" className={sel} value={url.get("status")} onChange={(e) => url.set({ status: e.target.value })}>
             <option value="">Status: all onboarded</option>
@@ -157,6 +161,10 @@ function TeachersView() {
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="font-semibold text-ink">{t.user.name}</div>
+                      <div className="text-xs font-medium text-muted">
+                        {t.teacherCode ?? "No master ID"}
+                        {t.lead ? ` · lead ${t.lead.leadCode}` : ""}
+                      </div>
                       <div className="text-xs text-muted">{t.subjects.map((s) => s.name).join(", ") || "No subjects"}</div>
                     </div>
                     <Badge tone={STATUS_TONE[t.status] ?? "outline"}>{t.status}</Badge>
@@ -172,9 +180,10 @@ function TeachersView() {
             ))}
           </ul>
           <div className="hidden overflow-x-auto rounded-2xl border border-border bg-white md:block">
-            <table className="w-full min-w-[1100px] text-sm">
+            <table className="w-full min-w-[1200px] text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-2">
+                  <th className="px-3 py-3 font-medium">Master ID</th>
                   <th className="px-3 py-3 font-medium">Teacher</th>
                   <th className="px-3 py-3 font-medium">Subjects</th>
                   <th className="px-3 py-3 font-medium">Classes</th>
@@ -196,6 +205,11 @@ function TeachersView() {
                     className="cursor-pointer border-b border-border align-top last:border-0 hover:bg-surface"
                     onClick={() => router.push(`/admin/mentors/${t.id}`)}
                   >
+                    <td className="whitespace-nowrap px-3 py-3">
+                      <div className="font-semibold text-ink">{t.teacherCode ?? "—"}</div>
+                      <div className="text-xs text-muted" title="Original Teacher Lead ID">{t.lead ? `Lead ${t.lead.leadCode}` : "No lead"}</div>
+                      {t.onboardedAt ? <div className="text-xs text-muted-2">{new Date(t.onboardedAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</div> : null}
+                    </td>
                     <td className="px-3 py-3">
                       <Link href={`/admin/mentors/${t.id}`} onClick={(e) => e.stopPropagation()} className="font-medium text-ink hover:underline">
                         {t.user.name}

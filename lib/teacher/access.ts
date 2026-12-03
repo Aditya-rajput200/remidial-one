@@ -47,6 +47,9 @@ export function onboardingDetailDto(profile: OnboardingDetail) {
     id: profile.id,
     status: profile.status,
     user: profile.user,
+    /** Teacher Master ID (M001) — set by the database on approval. */
+    teacherCode: profile.teacherCode,
+    expectedMonthlyEarnings: profile.expectedMonthlyEarnings,
     createdAt: profile.createdAt,
     onboardingFormSubmittedAt: profile.onboardingFormSubmittedAt,
     onboardedAt: profile.onboardedAt,
@@ -88,6 +91,7 @@ export function onboardingDetailDto(profile: OnboardingDetail) {
       preferredDays: profile.preferredDays,
       preferredHours: profile.preferredHours,
       expectedRate: profile.expectedRate ? Number(profile.expectedRate) : null,
+      expectedMonthlyEarnings: profile.expectedMonthlyEarnings,
     },
     techSetup: profile.techSetup ?? null,
     timeline: stageTimelineDto(profile.onboardingStages),
@@ -144,6 +148,7 @@ export function onboardingDetailDto(profile: OnboardingDetail) {
     lead: profile.lead
       ? {
           id: profile.lead.id,
+          leadCode: profile.lead.leadCode,
           source: profile.lead.source,
           status: profile.lead.status,
           assignedToName: profile.lead.assignedTo?.name ?? null,

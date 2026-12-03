@@ -7,7 +7,9 @@ const MAX_DISPLAY_WIDTH = 720; // caps how much board space one page occupies at
 const PAGE_GAP = 40; // vertical spacing between stacked pages of a multi-page PDF
 
 export type InsertFilesContext = {
-  bookingId: string;
+  uploadUrl: string;
+  /** Extra form fields the upload route needs (bookingId for a real class). */
+  uploadFields?: Record<string, string>;
   pageId: string;
   createObjectLocal: (object: WhiteboardObjectRecord) => void;
   sendOp: (opType: WhiteboardOperationType, pageId: string | null, payload: unknown) => void;
@@ -31,7 +33,7 @@ export async function insertFilesOntoBoard(files: FileList | File[], ctx: Insert
       const width = page.width * scale;
       const height = page.height * scale;
 
-      const { url } = await uploadToBoard(ctx.bookingId, page.blob, `${sanitizeFilename(file.name)}.png`);
+      const { url } = await uploadToBoard(ctx, page.blob, `${sanitizeFilename(file.name)}.png`);
 
       const object: WhiteboardObjectRecord = {
         id: crypto.randomUUID(),
@@ -60,13 +62,13 @@ export async function insertFilesOntoBoard(files: FileList | File[], ctx: Insert
  * proxies through our server rather than uploading directly from the
  * browser).
  */
-async function uploadToBoard(bookingId: string, blob: Blob, filename: string): Promise<{ url: string }> {
+async function uploadToBoard(ctx: InsertFilesContext, blob: Blob, filename: string): Promise<{ url: string }> {
   const formData = new FormData();
   formData.append("file", blob, filename);
-  formData.append("bookingId", bookingId);
+  for (const [key, value] of Object.entries(ctx.uploadFields ?? {})) formData.append(key, value);
   formData.append("filename", filename);
 
-  const response = await fetch("/api/whiteboard-uploads", { method: "POST", body: formData });
+  const response = await fetch(ctx.uploadUrl, { method: "POST", body: formData });
   const body = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(body?.error ?? "Could not upload the file.");
   return { url: body.url as string };

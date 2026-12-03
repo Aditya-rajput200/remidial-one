@@ -20,6 +20,7 @@ export const bookDemoSchema = z.object({
   meetingUrl,
   instructions: z.string().trim().max(1000).optional().nullable(),
   allowOutsideHours: z.boolean().optional(),
+  demoBookingId: z.string().min(1).max(60).optional().nullable(),
 });
 
 export const demoActionSchema = z.discriminatedUnion("action", [

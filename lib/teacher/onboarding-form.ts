@@ -76,6 +76,7 @@ export function selfOnboardingDto(p: SelfProfile) {
       preferredDays: p.preferredDays,
       preferredHours: p.preferredHours,
       expectedRate: p.expectedRate ? Number(p.expectedRate) : null,
+      expectedMonthlyEarnings: p.expectedMonthlyEarnings,
       techSetup: p.techSetup ?? null,
     },
     documents: p.documents.map((d) => ({
@@ -201,6 +202,7 @@ export async function applyOnboardingForm(opts: {
       preferredDays: body.preferredDays,
       preferredHours: body.preferredHours,
       expectedRate: body.expectedRate != null ? new Prisma.Decimal(body.expectedRate) : null,
+      expectedMonthlyEarnings: body.expectedMonthlyEarnings ?? null,
       // Equipment is recorded by the admin (TeacherTechAssessment), not the
       // applicant — only touch techSetup if a value is actually supplied.
       ...(body.techSetup !== undefined ? { techSetup: body.techSetup as Prisma.InputJsonValue } : {}),

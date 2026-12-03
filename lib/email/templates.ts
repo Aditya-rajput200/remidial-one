@@ -263,14 +263,41 @@ export function teacherCounselingScheduledEmail(input: { name: string; when: str
   };
 }
 
-export function teacherDemoScheduledEmail(input: { name: string; when: string; meetingLink?: string }): EmailTemplate {
+/**
+ * The join link is our own classroom (/demo-room/<signed token>), not Google
+ * Meet — the applicant teaches in the same environment real classes use.
+ */
+export function teacherDemoScheduledEmail(input: {
+  name: string;
+  when: string;
+  joinUrl: string;
+  subject?: string | null;
+  gradeLabel?: string | null;
+  topic?: string | null;
+  durationMinutes?: number | null;
+  reminder?: boolean;
+}): EmailTemplate {
+  const details = [
+    input.subject ? `<tr><td style="padding:4px 0;color:#6B7280;">Subject</td><td style="padding:4px 0;text-align:right;"><strong>${escapeHtml(input.subject)}</strong></td></tr>` : "",
+    input.gradeLabel ? `<tr><td style="padding:4px 0;color:#6B7280;">Class</td><td style="padding:4px 0;text-align:right;"><strong>${escapeHtml(input.gradeLabel)}</strong></td></tr>` : "",
+    input.topic ? `<tr><td style="padding:4px 0;color:#6B7280;">Topic</td><td style="padding:4px 0;text-align:right;"><strong>${escapeHtml(input.topic)}</strong></td></tr>` : "",
+    input.durationMinutes ? `<tr><td style="padding:4px 0;color:#6B7280;">Duration</td><td style="padding:4px 0;text-align:right;"><strong>${input.durationMinutes} min</strong></td></tr>` : "",
+  ].join("");
   return {
-    subject: "Your Remedial One demo class is scheduled",
+    subject: input.reminder ? "Reminder: your Remedial One demo class link" : "Your Remedial One demo class is scheduled",
     html: layout(
-      "Your demo class is scheduled.",
+      "Your demo class is scheduled — join from our online classroom.",
       `<p style="font-size:15px;line-height:1.5;">Hi ${escapeHtml(input.name)},</p>
-       <p style="font-size:15px;line-height:1.5;">Your demo class is scheduled for <strong>${escapeHtml(input.when)}</strong>.</p>
-       ${input.meetingLink ? button("Join the demo", input.meetingLink) : ""}`,
+       <p style="font-size:15px;line-height:1.5;">Your demo class is scheduled for <strong>${escapeHtml(input.when)}</strong> (IST). You'll teach it live in the Remedial One online classroom — the same one our students use — while our team joins to evaluate.</p>
+       ${details ? `<table role="presentation" width="100%" style="margin-top:8px;font-size:14px;border-top:1px solid #E5E7EB;border-bottom:1px solid #E5E7EB;">${details}</table>` : ""}
+       ${button("Join the demo classroom", input.joinUrl)}
+       <p style="margin-top:20px;font-size:13px;line-height:1.5;color:#374151;"><strong>Before you join:</strong></p>
+       <ul style="margin:4px 0 0;padding-left:18px;font-size:13px;line-height:1.6;color:#374151;">
+         <li>Use a laptop/desktop with Chrome or Edge — no app or Google account needed.</li>
+         <li>Allow camera and microphone when the browser asks. You can test both before entering.</li>
+         <li>The room opens 15 minutes before the start time. It has the same whiteboard our classes use — you can write, draw and add your PDF or images to it — and you can share your screen for slides.</li>
+       </ul>
+       <p style="margin-top:20px;font-size:12px;color:#6B7280;">This link is personal to you — please don't forward it. If the button doesn't work, paste this into your browser:<br/><span style="word-break:break-all;">${escapeHtml(input.joinUrl)}</span></p>`,
     ),
   };
 }

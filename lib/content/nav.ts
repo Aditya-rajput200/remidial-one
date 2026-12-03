@@ -220,6 +220,7 @@ export const footerNav: { heading: string; links: NavLink[] }[] = [
       { label: "About", href: "/about", icon: Info },
       { label: "Blog", href: "/blog", icon: Newspaper },
       { label: "Contact", href: "/contact", icon: Mail },
+      { label: "Enroll your child", href: "/enroll?src=web", icon: ClipboardCheck },
       { label: "Privacy Policy", href: "/privacy-policy", icon: ShieldCheck },
     ],
   },

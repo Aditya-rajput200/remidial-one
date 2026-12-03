@@ -33,6 +33,9 @@ export async function listTeachers(f: TeacherFilters) {
         { user: { name: { contains: f.q, mode: "insensitive" } } },
         { user: { email: { contains: f.q, mode: "insensitive" } } },
         { phone: { contains: f.q } },
+        // Teacher Master ID (M001) or original Teacher Lead ID (T001).
+        { teacherCode: { equals: f.q.toUpperCase() } },
+        { lead: { leadCode: { equals: f.q.toUpperCase() } } },
       ],
     });
   }
@@ -57,6 +60,9 @@ export async function listTeachers(f: TeacherFilters) {
         yearsExperience: true,
         maxStudents: true,
         createdAt: true,
+        teacherCode: true,
+        onboardedAt: true,
+        lead: { select: { leadCode: true } },
         user: { select: { id: true, name: true, email: true, status: true } },
         subjects: { select: { id: true, name: true } },
         grades: { select: { id: true, name: true } },
@@ -167,6 +173,9 @@ export async function getTeacherOverview(id: string) {
       timezone: true,
       onboardedAt: true,
       createdAt: true,
+      teacherCode: true,
+      expectedMonthlyEarnings: true,
+      lead: { select: { id: true, leadCode: true, createdAt: true, source: true } },
       user: { select: { id: true, name: true, email: true, status: true, timezone: true } },
       subjects: { select: { id: true, name: true } },
       grades: { select: { id: true, name: true, range: true } },
