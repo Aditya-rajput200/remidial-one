@@ -151,7 +151,7 @@ export function DemoClassroom({
             <div
               className={
                 isBoardActive
-                  ? "absolute bottom-4 right-4 z-30 h-40 w-56 cursor-pointer overflow-hidden rounded-xl shadow-2xl ring-1 ring-white/10 transition-all"
+                  ? "absolute bottom-4 right-4 z-30 h-52 w-[291px] cursor-pointer overflow-hidden rounded-xl shadow-2xl ring-1 ring-white/10 transition-all"
                   : "flex min-h-0 flex-1 flex-col"
               }
               onClick={isBoardActive && !presenterId ? () => setBoardActive(false) : undefined}

@@ -27,13 +27,13 @@ export const TEXT_SIZES = [
  * this so they re-draw once the handwriting font is ready.
  */
 export function useHandwritingFontReady(): boolean {
-  const [ready, setReady] = useState(false);
+  // Already loaded (or no Font Loading API to wait on) → ready immediately.
+  const [ready, setReady] = useState(
+    () => typeof document === "undefined" || !document.fonts || document.fonts.check(`400 28px ${HANDWRITING_FONT}`),
+  );
   useEffect(() => {
+    if (ready) return;
     let cancelled = false;
-    if (typeof document === "undefined" || !document.fonts) {
-      setReady(true);
-      return;
-    }
     Promise.all([document.fonts.load(`400 28px ${HANDWRITING_FONT}`), document.fonts.load(`400 28px ${HANDWRITING_FONT}`, "अ")])
       .catch(() => undefined)
       .finally(() => {
@@ -42,6 +42,6 @@ export function useHandwritingFontReady(): boolean {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [ready]);
   return ready;
 }
