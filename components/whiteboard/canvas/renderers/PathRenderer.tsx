@@ -21,6 +21,8 @@ export function PathRenderer({ object, draggable, onMouseDown, onTouchStart, onD
   const stroke = inkFor((object.data.stroke as string) ?? "#111111", dark);
   const strokeWidth = (object.data.strokeWidth as number) ?? 4;
   const opacity = (object.data.opacity as number) ?? 1;
+  // Smart-ink strokes are stored as fewer points drawn as a smooth curve.
+  const tension = (object.data.tension as number) ?? 0;
   const composite = compositeFor(object.data.composite as GlobalCompositeOperation | undefined, dark);
 
   return (
@@ -32,6 +34,7 @@ export function PathRenderer({ object, draggable, onMouseDown, onTouchStart, onD
       stroke={stroke}
       strokeWidth={strokeWidth}
       opacity={opacity}
+      tension={tension}
       lineCap="round"
       lineJoin="round"
       globalCompositeOperation={composite}

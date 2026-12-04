@@ -19,6 +19,8 @@ import type { DraftKind, DraftStyle } from "../state/remoteDraftStore";
 import { HANDWRITING_FONT, TEXT_LINE_HEIGHT } from "../fonts";
 import { getObjectBounds } from "./bounds";
 import { arrowHeadSize } from "./arrowHead";
+import { beautifyStroke } from "./smartInk";
+import { useSmartInkStore } from "../state/smartInkStore";
 import { BOARD_BG, inkFor, useBoardThemeStore } from "../state/boardTheme";
 import type { ObjectCreatePayload, WhiteboardOperationType } from "@/lib/whiteboard/protocol";
 
@@ -517,6 +519,7 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
       streamDraft(true); // flush the tail of the stroke before it's committed
       const created = commitDraft(current, {
         tool,
+        scale: stageRef.current?.scaleX() ?? 1,
         strokeColor,
         strokeWidth,
         pageId,
@@ -809,6 +812,8 @@ function commitDraft(
   draft: Exclude<DraftShape, null | { kind: "marquee" }>,
   ctx: {
     tool: string;
+    /** Current zoom — smart ink's size thresholds are in screen pixels. */
+    scale: number;
     strokeColor: string;
     strokeWidth: number;
     pageId: string;
@@ -830,8 +835,56 @@ function commitDraft(
 
   if (draft.kind === "path") {
     if (draft.points.length < 4) return false; // fewer than 2 points isn't a stroke
-    const bounds = pathBounds(draft.points);
     const isHighlighter = ctx.tool === "highlighter";
+
+    // Smart ink: smooth the stroke, or — pen only, larger strokes only —
+    // replace a recognisable line/circle/rectangle/triangle with a clean one.
+    // Same id either way, so everyone's live preview hands off seamlessly.
+    let points = draft.points;
+    let tension = 0;
+    if (useSmartInkStore.getState().enabled) {
+      const ink = beautifyStroke(draft.points, { scale: ctx.scale, snapShapes: !isHighlighter });
+      if (ink.kind === "line") {
+        const dx = ink.x2 - ink.x1;
+        const dy = ink.y2 - ink.y1;
+        const object: WhiteboardObjectRecord = {
+          id,
+          type: "LINE",
+          x: ink.x1,
+          y: ink.y1,
+          width: Math.abs(dx),
+          height: Math.abs(dy),
+          rotation: 0,
+          zIndex,
+          data: { points: [0, 0, dx, dy], stroke: ctx.strokeColor, strokeWidth: ctx.strokeWidth },
+          createdById,
+        };
+        ctx.createObjectLocal(object);
+        ctx.sendOp("OBJECT_CREATE", ctx.pageId, toCreatePayload(object));
+        return true;
+      }
+      if (ink.kind === "rect") {
+        const object: WhiteboardObjectRecord = {
+          id,
+          type: "RECTANGLE",
+          x: ink.x,
+          y: ink.y,
+          width: ink.width,
+          height: ink.height,
+          rotation: 0,
+          zIndex,
+          data: { stroke: ctx.strokeColor, strokeWidth: ctx.strokeWidth },
+          createdById,
+        };
+        ctx.createObjectLocal(object);
+        ctx.sendOp("OBJECT_CREATE", ctx.pageId, toCreatePayload(object));
+        return true;
+      }
+      points = ink.points;
+      tension = ink.tension;
+    }
+
+    const bounds = pathBounds(points);
     const object: WhiteboardObjectRecord = {
       id,
       type: "PATH",
@@ -842,7 +895,8 @@ function commitDraft(
       rotation: 0,
       zIndex,
       data: {
-        points: toRelativePoints(draft.points, bounds.x, bounds.y),
+        points: toRelativePoints(points, bounds.x, bounds.y),
+        tension: tension || undefined,
         stroke: ctx.strokeColor,
         strokeWidth: isHighlighter ? ctx.strokeWidth * 3 : ctx.strokeWidth,
         opacity: isHighlighter ? 0.35 : 1,

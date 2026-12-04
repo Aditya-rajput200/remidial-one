@@ -20,12 +20,14 @@ import {
   Type,
   Undo2,
   Upload,
+  WandSparkles,
 } from "lucide-react";
 import clsx from "clsx";
 import { useWhiteboardStore, type WhiteboardTool } from "./state/whiteboardStore";
 import { HANDWRITING_FONT, TEXT_SIZES } from "./fonts";
 import { usePalmRejectionStore } from "./state/palmRejection";
 import { inkFor, useBoardThemeStore } from "./state/boardTheme";
+import { useSmartInkStore } from "./state/smartInkStore";
 
 // Keys mirror WhiteboardPanel's SHORTCUT_TOOLS map — shown here so the
 // shortcuts are discoverable instead of hidden trivia.
@@ -127,6 +129,8 @@ export function Toolbar({
       : "Palm rejection on — resting palms are ignored (click to turn off)"
     : "Palm rejection off (click to turn on)";
 
+  const smartInk = useSmartInkStore((s) => s.enabled);
+  const setSmartInk = useSmartInkStore((s) => s.setEnabled);
   const dark = useBoardThemeStore((s) => s.dark);
   const toggleTheme = useBoardThemeStore((s) => s.toggle);
 
@@ -188,6 +192,18 @@ export function Toolbar({
                 />
               ) : null}
             </span>
+          </ToolButton>
+          <ToolButton
+            label={
+              smartInk
+                ? "Smart ink on — pen strokes are smoothed and clear shapes snap clean (click to turn off)"
+                : "Smart ink off — strokes are kept exactly as drawn (click to turn on)"
+            }
+            active={smartInk}
+            disabled={!canEdit}
+            onClick={() => setSmartInk(!smartInk)}
+          >
+            <WandSparkles className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden />
           </ToolButton>
           {/* Display-only: never changes the saved board, so view-only users can switch too. */}
           <ToolButton label={dark ? "Switch to light board" : "Switch to dark board"} onClick={toggleTheme}>

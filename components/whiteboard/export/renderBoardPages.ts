@@ -106,6 +106,7 @@ async function toNode(object: WhiteboardObjectRecord): Promise<Konva.Shape | nul
         stroke,
         strokeWidth: (object.data.strokeWidth as number) ?? 4,
         opacity: (object.data.opacity as number) ?? 1,
+        tension: (object.data.tension as number) ?? 0,
         lineCap: "round",
         lineJoin: "round",
         globalCompositeOperation: (object.data.composite as GlobalCompositeOperation | undefined) ?? "source-over",
