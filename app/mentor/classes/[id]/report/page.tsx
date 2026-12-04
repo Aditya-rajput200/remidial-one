@@ -8,6 +8,7 @@ import { useMentorData } from "@/lib/data/useMentorData";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { ClassReportForm } from "@/components/dashboard/ClassReportForm";
 import { ClassRecordView } from "@/components/dashboard/ClassRecordView";
+import { ClassNotesShareCard } from "@/components/dashboard/ClassNotesShareCard";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { EmptyState } from "@/components/ui/EmptyState";
 
@@ -27,6 +28,9 @@ export default function MentorClassReportPage(props: PageProps<"/mentor/classes/
         title="Class report"
         description="Record attendance, what you covered, how the student did, and any homework or notes."
       />
+      {data && data.viewerRole === "teacher" && data.booking.status !== "CANCELLED" ? (
+        <ClassNotesShareCard bookingId={data.booking.id} studentName={data.booking.studentName} />
+      ) : null}
       {error ? (
         <EmptyState icon={FileText} title="Class not found" description="You can only report on your own classes." />
       ) : !data ? (

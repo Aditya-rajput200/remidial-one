@@ -56,7 +56,7 @@ export default function OnlineTuitionPage() {
           dateModified: PAGE_LASTMOD.tuition,
           keywords: keywordsFor(PATH),
           about: ["Online tuition", "One-to-one tutoring", "Home tuition", "CBSE", "ICSE", "IGCSE", "International Baccalaureate"],
-          educationalLevel: "Classes 5–12",
+          educationalLevel: "Classes 3–12",
           faqs,
         })}
       />
@@ -100,7 +100,7 @@ export default function OnlineTuitionPage() {
           <div className="flex flex-col gap-4">
             <h2 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">Online tuition in India, built around one student</h2>
             <p className="text-base leading-relaxed text-ink/80" data-speakable>
-              Remedial One offers 1-to-1 online tuition for Classes 5 to 12 across India and abroad. Each student gets a personal online tutor
+              Remedial One offers 1-to-1 online tuition for Classes 3 to 12 across India and abroad. Each student gets a personal online tutor
               matched to their subject and board, and every plan starts from a free learning-gap assessment, so sessions go to the exact topics
               the student needs.
             </p>
@@ -130,7 +130,7 @@ export default function OnlineTuitionPage() {
         <SectionHeading eyebrow="By stage" title={coreDepth.stages.title} />
         <ComparisonTable
           className="mt-8"
-          title="Classes 5–12 at a glance"
+          title="Classes 3–12 at a glance"
           columns={coreDepth.stages.columns}
           rows={coreDepth.stages.rows}
           caption={coreDepth.stages.caption}

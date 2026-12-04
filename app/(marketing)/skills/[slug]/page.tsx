@@ -65,7 +65,7 @@ export default async function SkillDetailPage(props: PageProps<"/skills/[slug]">
           <p className="text-lg leading-relaxed text-muted">{page.intro}</p>
           <div className="flex flex-wrap gap-3 pt-2">
             <Button href="/book-counselling" variant="primary-lime" size="lg">
-              Book a Demo
+              Book Free Counselling
             </Button>
             <Button href="/one-to-one-tuition" variant="secondary-outline" size="lg">
               How Sessions Work
@@ -145,10 +145,10 @@ export default async function SkillDetailPage(props: PageProps<"/skills/[slug]">
       <Section tone="ink">
         <div className="flex flex-col items-center gap-5 text-center">
           <h2 className="max-w-xl text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            Start with a free demo.
+            Start with a free counselling call.
           </h2>
           <Button href="/book-counselling" variant="primary-lime" size="lg">
-            Book a Demo
+            Book Free Counselling
           </Button>
         </div>
       </Section>

@@ -12,7 +12,7 @@ export const coreDepth = {
   /** Quotable at-a-glance facts (AEO/GEO): every value mirrors the service as offered. */
   glance: [
     { label: "What it is", value: "Live, 1-to-1 online tuition: one mentor teaching one student over video" },
-    { label: "Classes", value: "Class 5 to Class 12" },
+    { label: "Classes", value: "Class 3 to Class 12" },
     { label: "Subjects", value: "Maths, Science, Physics, Chemistry, Biology, English, Computer Science, Social Science" },
     { label: "Boards", value: "CBSE, ICSE/ISC, Cambridge IGCSE, IB (MYP and DP) and State boards" },
     { label: "First step", value: "A free, topic-level learning-gap assessment" },
@@ -21,7 +21,7 @@ export const coreDepth = {
   ] satisfies Fact[],
   stages: {
     title: "Online tuition by class: what each stage needs",
-    columns: ["Classes 5–8", "Classes 9–10", "Classes 11–12"],
+    columns: ["Classes 3–8", "Classes 9–10", "Classes 11–12"],
     rows: [
       { label: "Main goal", cells: ["Secure foundations before the secondary years", "Concept clarity and Class 10 board preparation", "Handle the jump in difficulty and prepare for Class 12 boards"] },
       { label: "Core subjects", cells: ["Maths, Science, English, Social Science", "Maths, Science (Physics, Chemistry, Biology), English, Social Science", "Maths, Physics, Chemistry, Biology, English, Computer Science"] },

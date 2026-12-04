@@ -13,9 +13,9 @@ export function AnnouncementBar() {
     <div className="relative flex items-center justify-center gap-2 bg-ink px-10 py-2.5 text-center text-xs font-medium text-white sm:text-sm">
       <Sparkles className="hidden h-3.5 w-3.5 shrink-0 text-lime sm:inline" aria-hidden />
       <p>
-        Mentor applications are now open.{" "}
-        <Link href="/become-a-mentor" className="font-semibold text-lime underline underline-offset-2">
-          Apply early
+        Now teaching Classes 3–12, one-to-one.{" "}
+        <Link href="/book-counselling" className="font-semibold text-lime underline underline-offset-2">
+          Book a free counselling call
         </Link>
       </p>
       <button

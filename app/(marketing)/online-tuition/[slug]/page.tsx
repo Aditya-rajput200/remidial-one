@@ -54,9 +54,9 @@ export async function generateMetadata(props: PageProps<"/online-tuition/[slug]"
 
 const LEVEL: Record<ServicePageData["kind"], (p: ServicePageData) => string | undefined> = {
   core: () => undefined,
-  subject: () => "Classes 5–12",
+  subject: () => "Classes 3–12",
   grade: (p) => p.navLabel,
-  board: () => "Classes 5–12",
+  board: () => "Classes 3–12",
 };
 
 export default async function ServicePage(props: PageProps<"/online-tuition/[slug]">) {

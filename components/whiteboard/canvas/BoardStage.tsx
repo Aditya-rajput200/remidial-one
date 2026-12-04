@@ -1,20 +1,25 @@
 "use client";
 
+import { flushSync } from "react-dom";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
-import { Layer, Line, Rect, Stage } from "react-konva";
+import { Arrow, Layer, Line, Rect, Stage } from "react-konva";
 import Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import { useWhiteboardStore } from "../state/whiteboardStore";
 import { useLaserStore } from "../state/laserStore";
+import { inputKindOf, shouldRejectInput, type InputKind } from "../state/palmRejection";
 import type { WhiteboardObjectRecord } from "../state/undoRedoStack";
 import { nextZIndex } from "../state/nextZIndex";
 import { ObjectLayer } from "./ObjectLayer";
 import { SelectionOverlay } from "./SelectionOverlay";
+import { EditHandles } from "./EditHandles";
 import { LaserLayer } from "./LaserLayer";
 import { RemoteDraftLayer } from "./RemoteDraftLayer";
 import type { DraftKind, DraftStyle } from "../state/remoteDraftStore";
 import { HANDWRITING_FONT, TEXT_LINE_HEIGHT } from "../fonts";
 import { getObjectBounds } from "./bounds";
+import { arrowHeadSize } from "./arrowHead";
+import { BOARD_BG, inkFor, useBoardThemeStore } from "../state/boardTheme";
 import type { ObjectCreatePayload, WhiteboardOperationType } from "@/lib/whiteboard/protocol";
 
 type Props = {
@@ -50,7 +55,7 @@ export type BoardStageHandle = {
 // exactly that object when its OBJECT_CREATE lands.
 type DraftShape =
   | { kind: "path"; id: string; points: number[] } // absolute world coords while drawing
-  | { kind: "rect" | "line"; id: string; start: { x: number; y: number }; current: { x: number; y: number } }
+  | { kind: "rect" | "line" | "arrow"; id: string; start: { x: number; y: number }; current: { x: number; y: number } }
   | { kind: "marquee"; start: { x: number; y: number }; current: { x: number; y: number } }
   | null;
 
@@ -96,6 +101,9 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
   // triggering other components' state updates ("Cannot update a component
   // while rendering a different component").
   const draftRef = useRef<DraftShape>(null);
+  // The one pointer that owns the current gesture — every other pointer
+  // (a resting palm, a second finger) is ignored until it lifts.
+  const activePointerRef = useRef<{ id: number; kind: InputKind } | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [stageTransform, setStageTransform] = useState({ x: 0, y: 0, scale: 1 });
   const [draft, setDraft] = useState<DraftShape>(null);
@@ -117,6 +125,7 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
   const deleteObjectLocal = useWhiteboardStore((s) => s.deleteObjectLocal);
   const presenterViewport = useWhiteboardStore((s) => s.presenterViewport);
   const isFollowingPresenter = useWhiteboardStore((s) => s.isFollowingPresenter);
+  const dark = useBoardThemeStore((s) => s.dark);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -259,6 +268,23 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
     [beginText],
   );
 
+  // Select tool: Enter on a lone selected text box opens it for editing
+  // (same as double-clicking it).
+  useEffect(() => {
+    if (!canEdit || tool !== "select") return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Enter" || textEditRef.current) return;
+      const target = event.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA"].includes(target.tagName)) return;
+      const { selectedIds, objects } = useWhiteboardStore.getState();
+      if (selectedIds.length !== 1 || objects[selectedIds[0]]?.type !== "TEXT") return;
+      event.preventDefault();
+      editTextObject(selectedIds[0]);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [canEdit, tool, editTextObject]);
+
   // Leaving the text/select tools or switching page closes the editor.
   useEffect(() => {
     if (tool !== "text" && tool !== "select") commitText();
@@ -275,9 +301,36 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
     el.style.width = `${Math.max(el.scrollWidth + 4, textEdit.fontSize * stageTransform.scale)}px`;
   });
 
+  /** Throws away the in-progress gesture without committing anything (palm/multi-touch). */
+  const abortGesture = useCallback(() => {
+    const current = draftRef.current;
+    drawingRef.current = false;
+    activePointerRef.current = null;
+    draftRef.current = null;
+    setDraft(null);
+    if (current && current.kind !== "marquee") sendDraftEnd?.(current.id, true);
+  }, [sendDraftEnd]);
+
   const handlePointerDown = useCallback(
-    (e: KonvaEventObject<MouseEvent | TouchEvent>) => {
+    (e: KonvaEventObject<PointerEvent>) => {
       if (!canEdit || !pageId) return;
+
+      // --- Palm rejection -------------------------------------------------
+      const evt = e.evt;
+      if (shouldRejectInput(evt, tool)) return;
+      const kind = inputKindOf(evt);
+      const active = activePointerRef.current;
+      if (active && active.id !== evt.pointerId) {
+        if (kind === "pen" && active.kind !== "pen") {
+          // The palm/finger landed first and has been "drawing" — the pen
+          // is the real input, so drop that stroke and let the pen start.
+          abortGesture();
+        } else {
+          // A second finger mid-stroke means a palm or a pinch, not writing.
+          if (kind === "touch" && active.kind === "touch") abortGesture();
+          return;
+        }
+      }
 
       if (tool === "text") {
         const point = getWorldPointer();
@@ -307,6 +360,7 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
         const point = getWorldPointer();
         if (!point) return;
         drawingRef.current = true;
+        claimPointer(evt, kind);
         draftRef.current = { kind: "marquee", start: point, current: point };
         setDraft(draftRef.current);
         return;
@@ -318,12 +372,14 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
       // handlePointerMove gates on drawingRef just like the other tools.
       if (tool === "laser") {
         drawingRef.current = true;
+        claimPointer(evt, kind);
         return;
       }
 
       const point = getWorldPointer();
       if (!point) return;
       drawingRef.current = true;
+      claimPointer(evt, kind);
 
       const id = crypto.randomUUID();
       draftSentCountRef.current = 0;
@@ -334,13 +390,32 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
         draftRef.current = { kind: "rect", id, start: point, current: point };
       } else if (tool === "line") {
         draftRef.current = { kind: "line", id, start: point, current: point };
+      } else if (tool === "arrow") {
+        draftRef.current = { kind: "arrow", id, start: point, current: point };
       }
       setDraft(draftRef.current);
     },
-    [canEdit, pageId, tool, getWorldPointer, beginText, fontSize, strokeColor],
+    [canEdit, pageId, tool, getWorldPointer, beginText, fontSize, strokeColor, abortGesture],
   );
 
-  const handlePointerMove = useCallback(() => {
+  /** Locks the gesture to this pointer and keeps its events coming even if it strays off the canvas. */
+  function claimPointer(evt: PointerEvent, kind: InputKind) {
+    activePointerRef.current = { id: evt.pointerId, kind };
+    try {
+      (evt.target as Element | null)?.setPointerCapture?.(evt.pointerId);
+    } catch {
+      // pointer already gone — harmless
+    }
+  }
+
+  /** Ignore moves/ups from anything but the pointer that owns the gesture. */
+  function isForeignPointer(evt: PointerEvent): boolean {
+    const active = activePointerRef.current;
+    return active !== null && active.id !== evt.pointerId;
+  }
+
+  const handlePointerMove = useCallback((e: KonvaEventObject<PointerEvent>) => {
+    if (isForeignPointer(e.evt)) return;
     if (tool === "laser") {
       // Click-and-drag only, same gesture as pen — never touches
       // sendOp/createObjectLocal though: no undo entry, nothing persisted,
@@ -398,10 +473,14 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
       }
       return;
     }
-    sendDraft(pageId, d.id, d.kind, [d.start.x, d.start.y, d.current.x, d.current.y], style);
+    // Arrows preview for others as a plain line (the WS server's draft
+    // kinds are path/rect/line/text); the arrowhead appears on commit.
+    sendDraft(pageId, d.id, d.kind === "arrow" ? "line" : d.kind, [d.start.x, d.start.y, d.current.x, d.current.y], style);
   }
 
-  const handlePointerUp = useCallback(() => {
+  const handlePointerUp = useCallback((e: KonvaEventObject<PointerEvent>) => {
+    if (isForeignPointer(e.evt)) return;
+    activePointerRef.current = null;
     if (!drawingRef.current) return;
     drawingRef.current = false;
     const current = draftRef.current;
@@ -452,6 +531,28 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
     // eslint-disable-next-line react-hooks/exhaustive-deps -- streamDraft only reads refs + the props listed
   }, [pageId, tool, strokeColor, strokeWidth, createObjectLocal, sendOp, setSelected, setSelectedIds, clearSelection, sendDraft, sendDraftEnd]);
 
+  // The browser took the pointer away (palm turned into a system gesture,
+  // tab switch, …). A finger stroke is thrown away; a pen/mouse stroke is
+  // kept as far as it got.
+  const handlePointerCancel = useCallback(
+    (e: KonvaEventObject<PointerEvent>) => {
+      if (isForeignPointer(e.evt)) return;
+      if (inputKindOf(e.evt) === "touch") abortGesture();
+      else handlePointerUp(e);
+    },
+    [abortGesture, handlePointerUp],
+  );
+
+  // Text tool: stop the press that opens a text box from also moving focus
+  // off it (focus moves on the compatibility mousedown/touchstart, which
+  // pointerdown's preventDefault doesn't reliably cancel).
+  const keepTextFocus = useCallback(
+    (e: KonvaEventObject<MouseEvent | TouchEvent>) => {
+      if (canEdit && tool === "text" && !shouldRejectInput(e.evt, tool)) e.evt.preventDefault();
+    },
+    [canEdit, tool],
+  );
+
   const handleWheel = useCallback((e: KonvaEventObject<WheelEvent>) => {
     e.evt.preventDefault();
     if (isLockedToPresenter) return; // following — the presenter's broadcast drives the transform, not local input
@@ -493,13 +594,41 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
   }, [isLockedToPresenter]);
 
   useImperativeHandle(ref, () => ({
-    getSnapshot: () => stageRef.current?.toDataURL({ mimeType: "image/png", pixelRatio: 2 }) ?? null,
+    getSnapshot: () => {
+      const stage = stageRef.current;
+      if (!stage) return null;
+      // Notes are made from the board's real colours: briefly render light
+      // (synchronously — Konva redraws from the committed node attrs), then
+      // flatten onto white so the image never has a transparent background.
+      const wasDark = useBoardThemeStore.getState().dark;
+      if (wasDark) flushSync(() => useBoardThemeStore.setState({ dark: false }));
+      try {
+        const board = stage.toCanvas({ pixelRatio: 2 });
+        const out = document.createElement("canvas");
+        out.width = board.width;
+        out.height = board.height;
+        const ctx = out.getContext("2d");
+        if (!ctx) return null;
+        ctx.fillStyle = BOARD_BG.light;
+        ctx.fillRect(0, 0, out.width, out.height);
+        ctx.drawImage(board, 0, 0);
+        return out.toDataURL("image/png");
+      } finally {
+        if (wasDark) useBoardThemeStore.setState({ dark: true });
+      }
+    },
   }));
 
   const isPanning = tool === "pan";
 
   return (
-    <div ref={containerRef} className="absolute inset-0 overflow-hidden bg-white">
+    // touch-action: none — a palm or finger on the board must never scroll or
+    // zoom the page underneath it.
+    <div
+      ref={containerRef}
+      className="absolute inset-0 touch-none overflow-hidden transition-colors"
+      style={{ backgroundColor: dark ? BOARD_BG.dark : BOARD_BG.light }}
+    >
       <Stage
         ref={stageRef}
         width={size.width}
@@ -514,12 +643,15 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
           setStageTransform((current) => ({ ...current, x: e.target.x(), y: e.target.y() }));
         }}
         onWheel={handleWheel}
-        onMouseDown={handlePointerDown}
-        onMouseMove={handlePointerMove}
-        onMouseUp={handlePointerUp}
-        onTouchStart={handlePointerDown}
-        onTouchMove={handlePointerMove}
-        onTouchEnd={handlePointerUp}
+        // Pointer events (not mouse/touch) so every gesture knows whether it
+        // came from a pen, a finger or a mouse — that's what palm rejection
+        // keys on. Mouse/touch handlers below only guard text-box focus.
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onMouseDown={keepTextFocus}
+        onTouchStart={keepTextFocus}
         style={{ cursor: cursorFor(tool) }}
       >
         <Layer>
@@ -530,9 +662,10 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
             onEditText={editTextObject}
             editingTextId={textEdit && !textEdit.isNew ? textEdit.id : null}
           />
-          <SelectionOverlay />
+          <SelectionOverlay canEdit={canEdit} />
+          <EditHandles pageId={pageId} canEdit={canEdit} scale={displayTransform.scale} sendOp={sendOp} />
           <RemoteDraftLayer pageId={pageId} />
-          <DraftPreview draft={draft} strokeColor={strokeColor} strokeWidth={strokeWidth} tool={tool} />
+          <DraftPreview draft={draft} strokeColor={inkFor(strokeColor, dark)} strokeWidth={strokeWidth} tool={tool} />
         </Layer>
         {/* Its own layer so the ~60fps glow animation only redraws this,
             never the (potentially large) content layer above. */}
@@ -561,15 +694,15 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
             }
           }}
           onBlur={commitText}
-          className="absolute z-10 resize-none overflow-hidden whitespace-pre border-0 bg-transparent p-0 outline-none placeholder:text-black/25"
+          className="absolute z-10 resize-none overflow-hidden whitespace-pre border-0 bg-transparent p-0 outline-none placeholder:text-current placeholder:opacity-30"
           style={{
             left: textEdit.x * displayTransform.scale + displayTransform.x,
             top: textEdit.y * displayTransform.scale + displayTransform.y,
             fontFamily: HANDWRITING_FONT,
             fontSize: textEdit.fontSize * displayTransform.scale,
             lineHeight: TEXT_LINE_HEIGHT,
-            color: textEdit.color,
-            caretColor: textEdit.color,
+            color: inkFor(textEdit.color, dark),
+            caretColor: inkFor(textEdit.color, dark),
           }}
         />
       ) : null}
@@ -638,6 +771,23 @@ function DraftPreview({
         fill="rgba(122, 156, 31, 0.08)"
         stroke="#7A9C1F"
         strokeWidth={1}
+        listening={false}
+      />
+    );
+  }
+
+  if (draft.kind === "arrow") {
+    const head = arrowHeadSize(strokeWidth);
+    return (
+      <Arrow
+        points={[draft.start.x, draft.start.y, draft.current.x, draft.current.y]}
+        stroke={strokeColor}
+        fill={strokeColor}
+        strokeWidth={strokeWidth}
+        pointerLength={head}
+        pointerWidth={head}
+        lineCap="round"
+        lineJoin="round"
         listening={false}
       />
     );
@@ -729,7 +879,7 @@ function commitDraft(
 
   const object: WhiteboardObjectRecord = {
     id,
-    type: "LINE",
+    type: draft.kind === "arrow" ? "ARROW" : "LINE",
     x: draft.start.x,
     y: draft.start.y,
     width: Math.abs(width),

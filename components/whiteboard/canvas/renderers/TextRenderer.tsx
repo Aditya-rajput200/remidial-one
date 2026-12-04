@@ -4,6 +4,7 @@ import { Text } from "react-konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import type { WhiteboardObjectRecord } from "../../state/undoRedoStack";
 import { HANDWRITING_FONT, TEXT_LINE_HEIGHT } from "../../fonts";
+import { inkFor, useBoardThemeStore } from "../../state/boardTheme";
 
 type Props = {
   object: WhiteboardObjectRecord;
@@ -35,10 +36,12 @@ export function TextRenderer({
 }: Props) {
   const text = (object.data.text as string) ?? "";
   const fontSize = (object.data.fontSize as number) ?? 28;
-  const fill = (object.data.fill as string) ?? "#111111";
+  const dark = useBoardThemeStore((s) => s.dark);
+  const fill = inkFor((object.data.fill as string) ?? "#111111", dark);
 
   return (
     <Text
+      id={object.id}
       // Remount once the font is ready — Konva caches glyph metrics per node.
       key={fontReady ? "font-ready" : "font-pending"}
       x={object.x}

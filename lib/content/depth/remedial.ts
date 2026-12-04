@@ -60,7 +60,7 @@ export const remedialDepth = {
   faqs: [
     { question: "How long do remedial classes take?", answer: "It depends on how many root gaps there are and how far back they go. One weak topic can be closed in a few focused sessions, while gaps across several years take longer. The assessment gives a realistic plan before you commit." },
     { question: "Can remedial classes run alongside the current syllabus?", answer: "Yes. Most plans split time between rebuilding earlier gaps and keeping up with current chapters, so the student doesn't fall further behind while catching up." },
-    { question: "Which classes and subjects do remedial classes cover?", answer: "Classes 5 to 12, across maths, science, physics, chemistry, biology, English, social science and computer science, for CBSE, ICSE, IGCSE, IB and State boards." },
+    { question: "Which classes and subjects do remedial classes cover?", answer: "Classes 3 to 12, across maths, science, physics, chemistry, biology, English, social science and computer science, for CBSE, ICSE, IGCSE, IB and State boards." },
   ] satisfies Faq[],
   related: [
     { label: "How the learning-gap assessment works", href: "/learning-gap-assessment" },

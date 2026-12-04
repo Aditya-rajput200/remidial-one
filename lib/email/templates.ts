@@ -816,7 +816,7 @@ export function demoScheduledEmail(input: DemoEmailFacts & { forTeacher?: boolea
       `<p style="font-size:15px;line-height:1.5;">${
         input.forTeacher
           ? `You have a demo class with <strong>${escapeHtml(input.studentName)}</strong>, a prospective student.`
-          : `Your free demo class with Remedial One is ${moved ? "rescheduled" : "booked"}.`
+          : `Your demo class with Remedial One is ${moved ? "rescheduled" : "booked"}.`
       }${moved ? ` The earlier time (${escapeHtml(input.previousWhen!)}) no longer applies.` : ""}</p>
        <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:16px;">
          ${demoFactRows(input)}

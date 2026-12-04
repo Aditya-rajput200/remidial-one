@@ -37,7 +37,7 @@ export function CityTuitionPage({ city }: { city: CityPage }) {
           about: [`Online tuition in ${city.name}`, ...(local ? [`School education in ${local.state}`] : [])],
           image: `${SITE_URL}/og/tuition/${city.slug}`,
           areaServed: { type: "City", name: city.name, state: local?.state },
-          educationalLevel: "Classes 5–12",
+          educationalLevel: "Classes 3–12",
           citations: local?.sources.map((s) => ({ name: s.label, url: s.url })),
           faqs,
         })}

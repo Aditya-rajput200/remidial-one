@@ -17,7 +17,7 @@ export const subjectDepth: Record<string, DepthContent> = {
         "Maths is the most cumulative subject a student takes. Each class adds a layer that assumes the one before it is solid. The CBSE marks tables below show where the board paper puts its weight in Class 10 and Class 12, the two years that end in board exams.",
       areas: [
         {
-          heading: "Classes 5–8: number sense and early algebra",
+          heading: "Classes 3–8: number sense and early algebra",
           items: [
             "Fractions, decimals and percentages, including converting between them",
             "Integers and the rules for negative numbers",
@@ -371,12 +371,12 @@ export const subjectDepth: Record<string, DepthContent> = {
     },
     charts: [["english", 10]],
     syllabus: {
-      heading: "What English covers from Class 5 to Class 12",
+      heading: "What English covers from Class 3 to Class 12",
       intro:
         "The CBSE Class 10 English Language and Literature paper is the clearest picture of how English is assessed: reading, writing with grammar, and literature, with literature worth half the theory marks. Earlier classes build the same three skills, and Classes 11 and 12 extend them with longer writing and deeper literary analysis.",
       areas: [
         {
-          heading: "Classes 5–8: foundations",
+          heading: "Classes 3–8: foundations",
           items: [
             "Reading fluency and comprehension of short passages",
             "Parts of speech, tenses and sentence structure",
@@ -474,7 +474,7 @@ export const subjectDepth: Record<string, DepthContent> = {
         "For 2026-27, CBSE regrouped Class 9 Science into four themes, including a new Earth as a System chapter, and offers an optional Science at Advanced Level course. Class 10 keeps its five units. Both papers are 80 marks of theory plus 20 marks of internal assessment.",
       areas: [
         {
-          heading: "Classes 5–8: building scientific thinking",
+          heading: "Classes 3–8: building scientific thinking",
           items: [
             "Materials, their properties and changes",
             "Living things: plants, animals, the human body and health",

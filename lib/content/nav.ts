@@ -54,7 +54,7 @@ export type MegaColumn = {
   icon: LucideIcon;
   /**
    * "list"  = label + sub text
-   * "chips" = compact bordered grid (Class 5–12)
+   * "chips" = compact bordered grid (Class 3–12)
    * "logos" = logo tile grid (exam boards)
    */
   variant?: "list" | "chips" | "logos";
@@ -69,7 +69,7 @@ export type MegaPanel = {
 
 export type MegaNavItem = { key: string; label: string; panel: MegaPanel };
 
-const classNumbers = [5, 6, 7, 8, 9, 10, 11, 12] as const;
+const classNumbers = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
 
 export const megaNav: MegaNavItem[] = [
   {

@@ -80,7 +80,7 @@ export const boardDepth: Record<string, DepthContent> = {
     faqs: [
       { question: "Does CBSE tuition follow the latest syllabus?", answer: "Yes. Sessions follow the current CBSE curriculum for 2026-27, including the redesigned Class 9 Maths and Science." },
       { question: "Is NCERT enough for CBSE board exams?", answer: "NCERT is the base CBSE papers are set from, and mastering it, including in-text questions and examples, is essential. Practice with competency-based and sample-paper questions builds the application skills papers also test." },
-      { question: "Which CBSE classes are covered?", answer: "Classes 5 to 12, across Maths, Science, Physics, Chemistry, Biology, English, Social Science and Computer Science." },
+      { question: "Which CBSE classes are covered?", answer: "Classes 3 to 12, across Maths, Science, Physics, Chemistry, Biology, English, Social Science and Computer Science." },
     ],
     keywords: {
       secondary: ["cbse tutor online", "cbse tuition classes", "cbse home tuition online", "cbse class 10 tuition", "cbse class 12 tuition"],

@@ -40,18 +40,18 @@ const CORE: ServicePage = {
   slug: "", // the /online-tuition index itself
   kind: "core",
   navLabel: "Online Tuition",
-  h1: "Online Tuition for Classes 5–12, One Student at a Time",
-  title: "Online Tuition in India — 1-to-1 Classes 5–12",
+  h1: "Online Tuition for Classes 3–12, One Student at a Time",
+  title: "Online Tuition in India — 1-to-1 Classes 3–12",
   metaDescription:
-    "1-to-1 online tuition for Classes 5–12 with a personal online tutor. CBSE, ICSE, IGCSE, IB & State boards; maths, science, English & more. Free gap assessment.",
+    "1-to-1 online tuition for Classes 3–12 with a personal online tutor. CBSE, ICSE, IGCSE, IB & State boards; maths, science, English & more. Free gap assessment.",
   primaryKeyword: "online tuition",
   intro:
     "Online tuition at Remedial One is one mentor teaching one student — never a batch. Before teaching begins, a topic-level assessment finds the exact gaps a student has, and every session is paced around them. It is the difference between re-teaching a whole subject and fixing the parts that are actually broken.",
-  usp: "Assessment-led, 1-to-1, and paced to the student — for Classes 5 to 12, across every core subject and board.",
+  usp: "Assessment-led, 1-to-1, and paced to the student — for Classes 3 to 12, across every core subject and board.",
   covers: [
     "Maths, Physics, Chemistry, Biology, English, Science, Computer Science and Social Science",
     "CBSE, ICSE, IGCSE, IB and State-board syllabi",
-    "Classes 5 to 12 — from foundation years to board-exam preparation",
+    "Classes 3 to 12 — from foundation years to board-exam preparation",
     "A learning-gap assessment before the first session, so time is spent where it counts",
   ],
   whyOneToOne: [
@@ -69,7 +69,7 @@ const CORE: ServicePage = {
     {
       question: "Which classes and subjects does online tuition cover?",
       answer:
-        "Classes 5 to 12, across Maths, Physics, Chemistry, Biology, English, Science, Computer Science and Social Science, for CBSE, ICSE, IGCSE, IB and State boards.",
+        "Classes 3 to 12, across Maths, Physics, Chemistry, Biology, English, Science, Computer Science and Social Science, for CBSE, ICSE, IGCSE, IB and State boards.",
     },
     {
       question: "How is 1-to-1 online tuition different from group classes?",
@@ -110,13 +110,13 @@ const SUBJECT_SEEDS: Omit<ServicePage, "navLabel">[] = [
     h1: "Online Maths Tuition, 1-to-1",
     title: "Online Maths Tuition — 1-to-1 Maths Tutor",
     metaDescription:
-      "Online maths tuition with a personal 1-to-1 maths tutor for Classes 5–12. Assessment-led sessions that fix the exact topics a student is stuck on. Book a free assessment.",
+      "Online maths tuition with a personal 1-to-1 maths tutor for Classes 3–12. Assessment-led sessions that fix the exact topics a student is stuck on. Book a free assessment.",
     primaryKeyword: "online tuition for maths",
     intro:
       "Online maths tuition works best one-to-one, because maths gaps are specific: a student rarely struggles with 'maths', they struggle with fractions, or quadratics, or coordinate geometry. Our assessment finds the exact topics, and a dedicated maths mentor works through them at the student's pace.",
     usp: "A personal maths tutor who teaches the topics you're stuck on — not the whole syllabus again.",
     covers: [
-      "Arithmetic, fractions, ratios and foundational number sense (Classes 5–8)",
+      "Arithmetic, fractions, ratios and foundational number sense (Classes 3–8)",
       "Algebra, geometry, trigonometry and coordinate geometry (Classes 9–10)",
       "Calculus, functions and exam-focused problem solving (Classes 11–12)",
       "Board and competitive-exam practice with step-by-step reasoning",
@@ -130,7 +130,7 @@ const SUBJECT_SEEDS: Omit<ServicePage, "navLabel">[] = [
       {
         question: "Do you offer online maths tuition for all classes?",
         answer:
-          "Yes — Classes 5 through 12, from foundational arithmetic to senior-secondary calculus, across CBSE, ICSE, IGCSE, IB and State boards.",
+          "Yes — Classes 3 through 12, from foundational arithmetic to senior-secondary calculus, across CBSE, ICSE, IGCSE, IB and State boards.",
       },
       {
         question: "Can a maths tutor help with a specific weak topic?",
@@ -263,7 +263,7 @@ const SUBJECT_SEEDS: Omit<ServicePage, "navLabel">[] = [
     h1: "Online English Tuition, 1-to-1",
     title: "Online English Tuition — 1-to-1 English Tutor",
     metaDescription:
-      "Online English tuition with a 1-to-1 English tutor for Classes 5–12. Strengthen grammar, reading, writing and expression with focused, personal practice. Book a free assessment.",
+      "Online English tuition with a 1-to-1 English tutor for Classes 3–12. Strengthen grammar, reading, writing and expression with focused, personal practice. Book a free assessment.",
     primaryKeyword: "online english tuition",
     intro:
       "English improves with feedback on a student's own writing and speaking — which a group class can't give. Online English tuition here is one-to-one, so grammar, comprehension and expression are all worked on with the student's actual work in front of the mentor.",
@@ -396,7 +396,10 @@ const SUBJECTS: ServicePage[] = SUBJECT_SEEDS.map((s) => ({
   navLabel: SUBJECT_NAV_LABELS[s.slug] ?? s.slug,
 }));
 
-// --- Grade service pages (/online-tuition/class-{5..12}) ---------------------
+// --- Grade service pages (/online-tuition/class-{3..12}) ---------------------
+// band "5-8" is the foundation band (Classes 3–8); the key is kept because
+// stored lead classBand values ("classes-5-8") use it. Every grade needs a
+// lib/content/depth/classes.ts entry to pass the quality gate.
 type GradeSeed = {
   n: number;
   band: "5-8" | "9-10" | "11-12";
@@ -405,6 +408,8 @@ type GradeSeed = {
 };
 
 const GRADE_SEEDS: GradeSeed[] = [
+  { n: 3, band: "5-8", keyword: "online tuition for class 3", emphasis: "reading for meaning, place value and confidence with the basics" },
+  { n: 4, band: "5-8", keyword: "online tuition for class 4", emphasis: "times tables, longer reading and steady study habits" },
   { n: 5, band: "5-8", keyword: "online tuition for class 5", emphasis: "building strong fundamentals and a genuine comfort with learning" },
   { n: 6, band: "5-8", keyword: "online tuition for class 6", emphasis: "strengthening fundamentals as subjects begin to branch out" },
   { n: 7, band: "5-8", keyword: "online tuition for class 7", emphasis: "deepening concepts and study habits before the senior years" },
@@ -492,12 +497,12 @@ const BOARDS: ServicePage[] = BOARD_SEEDS.map((b) => ({
   kind: "board" as const,
   h1: `${b.name} Online Tuition, 1-to-1`,
   title: `${b.name} Online Tuition — 1-to-1 Classes`,
-  metaDescription: `${b.name} online tuition, one-to-one, for Classes 5–12. ${b.blurb} Book a free learning-gap assessment.`,
+  metaDescription: `${b.name} online tuition, one-to-one, for Classes 3–12. ${b.blurb} Book a free learning-gap assessment.`,
   primaryKeyword: b.keyword,
   intro: `${b.name} online tuition at Remedial One is one-to-one and built around the ${b.name} syllabus. ${b.blurb} A learning-gap assessment comes first, so every session targets the student's real gaps against the ${b.name} curriculum.`,
   usp: `1-to-1 tuition matched to the ${b.name} syllabus and exam style.`,
   covers: [
-    `The full ${b.name} curriculum across core subjects, Classes 5–12`,
+    `The full ${b.name} curriculum across core subjects, Classes 3–12`,
     `Answer writing tuned to the ${b.name} marking style`,
     "A learning-gap assessment before the first session",
     "Chapter- and topic-level progress tracking",
@@ -510,7 +515,7 @@ const BOARDS: ServicePage[] = BOARD_SEEDS.map((b) => ({
   faqs: [
     {
       question: `Is online tuition available for all ${b.name} subjects?`,
-      answer: `Yes — core subjects across Classes 5 to 12 on the ${b.name} syllabus, taught one-to-one.`,
+      answer: `Yes — core subjects across Classes 3 to 12 on the ${b.name} syllabus, taught one-to-one.`,
     },
     {
       question: `How is ${b.name} tuition tailored to the board?`,

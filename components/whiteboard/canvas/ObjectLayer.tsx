@@ -9,6 +9,7 @@ import { ImageRenderer } from "./renderers/ImageRenderer";
 import { TextRenderer } from "./renderers/TextRenderer";
 import { useHandwritingFontReady } from "../fonts";
 import { useRemoteDraftStore } from "../state/remoteDraftStore";
+import { shouldRejectInput } from "../state/palmRejection";
 import type { WhiteboardOperationType } from "@/lib/whiteboard/protocol";
 
 type Props = {
@@ -53,6 +54,13 @@ export function ObjectLayer({ pageId, canEdit, sendOp, onEditText, editingTextId
 
   function handlePointerDown(id: string, e: KonvaEventObject<MouseEvent> | KonvaEventObject<TouchEvent>) {
     if (!canEdit) return;
+    if (shouldRejectInput(e.evt, tool)) {
+      // A palm on a shape must not erase/select it — nor start dragging it
+      // (Konva arms the drag on this same touchstart; stopDrag with this
+      // event only cancels this touch's drag, never the pen's).
+      e.currentTarget.stopDrag(e.evt);
+      return;
+    }
     if (tool === "text" && objects[id]?.type === "TEXT") {
       e.cancelBubble = true; // don't also start a new text box on the stage
       onEditText?.(id);

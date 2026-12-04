@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { invert, toBatch, type UndoableAction, type WhiteboardObjectRecord } from "./undoRedoStack";
 
-export type WhiteboardTool = "select" | "pan" | "pen" | "highlighter" | "eraser" | "rectangle" | "line" | "text" | "laser";
+export type WhiteboardTool = "select" | "pan" | "pen" | "highlighter" | "eraser" | "rectangle" | "line" | "arrow" | "text" | "laser";
 
 type WhiteboardStoreState = {
   objects: Record<string, WhiteboardObjectRecord>;

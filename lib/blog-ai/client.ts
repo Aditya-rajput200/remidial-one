@@ -58,7 +58,7 @@ function modelName(endpoint: Endpoint): string {
 // then confirm each with a tiny chat request (a listed model can still return
 // 404 "not found for account" or 410 "Gone"). This default is the flagship
 // current Nemotron; swap it for whatever your account serves reliably.
-const DEFAULT_MODEL = "nvidia/nemotron-3-super-120b-a12b";
+const DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
 
 const TIMEOUT_MS = 120_000;
 const MAX_RETRIES = 3;

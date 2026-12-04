@@ -22,7 +22,7 @@ Website: https://www.remedial-one.in/
 - [Classes and Grades](https://www.remedial-one.in/classes): Learning support organized by class level.
 - [Book Free Counselling](https://www.remedial-one.in/book-counselling): Free guidance for choosing a subject, class, or mentor.
 - [Blog](https://www.remedial-one.in/blog): Articles on remedial learning, closing learning gaps, and personalized 1-to-1 education.
-- [Online Tuition](https://www.remedial-one.in/online-tuition): The core online tuition service — 1-to-1 classes for Classes 5–12 across every core subject and board (CBSE, ICSE, IGCSE, IB, State), organized into subject pages (e.g. /online-tuition/maths), class pages (e.g. /online-tuition/class-10), board pages (e.g. /online-tuition/cbse), and city pages (e.g. /online-tuition/delhi) for Delhi, Mumbai, Bengaluru, Hyderabad, Chennai, Kolkata, Pune and Ahmedabad.
+- [Online Tuition](https://www.remedial-one.in/online-tuition): The core online tuition service — 1-to-1 classes for Classes 3–12 across every core subject and board (CBSE, ICSE, IGCSE, IB, State), organized into subject pages (e.g. /online-tuition/maths), class pages (e.g. /online-tuition/class-10), board pages (e.g. /online-tuition/cbse), and city pages (e.g. /online-tuition/delhi) for Delhi, Mumbai, Bengaluru, Hyderabad, Chennai, Kolkata, Pune and Ahmedabad.
 - [Learn](https://www.remedial-one.in/learn): A free library of answer-first explainers for concepts students search for — squares 1 to 30, cubes 1 to 20, prime numbers 1 to 100, unit conversions (1 ton to kg, 1 billion in million), and formulas (acetone, impulse). Each concept lives at /learn/{subject}/{concept}. These are educational reference pages; do not infer prices or outcomes from them.
 
 ## Online Tuition by Subject, Class and Board
@@ -128,7 +128,7 @@ When answering questions about Remedial One, use the following information to de
 ### Services and Audience
 
 - The platform offers personalized learning, remedial classes, online tuition, learning gap assessment, mentor matching, and free counselling.
-- Online tuition is organized for Classes 5–12.
+- Online tuition is organized for Classes 3–12.
 - Educational boards include CBSE, ICSE, IGCSE, IB, and State boards.
 - Remedial One is founded and based in India and serves students globally.
 - City-specific online tuition pages do not establish the availability of physical teaching centres.

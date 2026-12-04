@@ -7,6 +7,7 @@ import { useSession } from "@/lib/auth/SessionProvider";
 import { Logo } from "@/components/layout/Logo";
 import { NotificationBell } from "@/components/dashboard/NotificationBell";
 import { LiveUpdates } from "@/components/dashboard/LiveUpdates";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Avatar } from "@/components/ui/Avatar";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -46,6 +47,7 @@ export function TopBar({ items }: { items: DashboardNavItem[] }) {
           <span className="hidden text-sm text-muted sm:inline">
             Welcome, <span className="font-semibold text-ink">{session?.name.split(" ")[0]}</span>
           </span>
+          <ThemeToggle className="hidden sm:flex" />
           <LiveUpdates />
           <NotificationBell />
           {session ? (
@@ -109,6 +111,10 @@ export function TopBar({ items }: { items: DashboardNavItem[] }) {
               );
             })}
           </nav>
+          <div className="mt-2 flex shrink-0 items-center justify-between px-3.5 sm:hidden">
+            <span className="text-sm font-medium text-muted">Theme</span>
+            <ThemeToggle />
+          </div>
           <button
             type="button"
             onClick={logout}

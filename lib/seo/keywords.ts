@@ -449,7 +449,7 @@ export function keywordHref(keyword: string): string | undefined {
   for (const [re, slug] of CITY_ALIASES) if (re.test(k)) return `/online-tuition/${slug}`;
 
   const classN = k.match(/\bclass (\d{1,2})\b(?! to)/);
-  if (classN && Number(classN[1]) >= 5 && Number(classN[1]) <= 12) return `/online-tuition/class-${classN[1]}`;
+  if (classN && Number(classN[1]) >= 3 && Number(classN[1]) <= 12) return `/online-tuition/class-${classN[1]}`;
 
   for (const [re, slug] of BOARD_ALIASES) if (re.test(k)) return `/online-tuition/${slug}`;
   for (const [re, slug] of SUBJECT_ALIASES) if (re.test(k)) return `/online-tuition/${slug}`;

@@ -133,7 +133,7 @@ export default function RemedialClassesPage() {
           dateModified: PAGE_LASTMOD.remedial,
           keywords: keywordsFor("/remedial-classes"),
           about: ["Remedial teaching", "Learning gaps"],
-          educationalLevel: "Classes 5–12",
+          educationalLevel: "Classes 3–12",
           faqs,
         })}
       />
@@ -280,7 +280,7 @@ export default function RemedialClassesPage() {
       <Section>
         <SectionHeading
           eyebrow="Who It's For"
-          title="Remedial teaching across classes 5–12 and every core subject."
+          title="Remedial teaching across classes 3–12 and every core subject."
           description="Remedial classes work the same way whether the gap is in one chapter of one subject or spread across a term — the assessment finds it, the mentor closes it."
         />
         <div className="mt-10">

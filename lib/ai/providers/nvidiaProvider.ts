@@ -2,8 +2,8 @@ import "server-only";
 import type { AIProvider, AIResult } from "@/lib/ai/provider";
 
 const CHAT_COMPLETIONS_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
-const DEFAULT_TEXT_MODEL = "meta/llama-3.1-8b-instruct";
-const DEFAULT_VISION_MODEL = "meta/llama-3.2-11b-vision-instruct";
+const DEFAULT_TEXT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
+const DEFAULT_VISION_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b";
 
 // Separate env vars from lib/ai/nvidia.ts's NVIDIA_MODEL/NVIDIA_VISION_MODEL
 // so the assessment engine can be pointed at a different model/account

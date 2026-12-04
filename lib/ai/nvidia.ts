@@ -1,13 +1,13 @@
 import "server-only";
 
 const NVIDIA_CHAT_COMPLETIONS_URL = "https://integrate.api.nvidia.com/v1/chat/completions";
-const DEFAULT_MODEL = "meta/llama-3.1-8b-instruct";
+const DEFAULT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b";
 // A vision-capable NIM model — text-only DEFAULT_MODEL above can't read the
 // whiteboard snapshot image generateClassNotes() sends it. Configurable
 // since the exact model IDs available on a given NVIDIA account can differ;
 // this default hasn't been live-verified yet (see the plan's flagged gap —
 // NVIDIA_API_KEY isn't set in this environment).
-const DEFAULT_VISION_MODEL = "meta/llama-3.2-11b-vision-instruct";
+const DEFAULT_VISION_MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b";
 
 const SYSTEM_PROMPT =
   "You are a warm, encouraging learning coach writing for a student's progress dashboard. " +
@@ -122,7 +122,11 @@ export async function generateClassNotes(input: {
       }),
     });
 
-    if (!response.ok) return { ok: false, reason: "request_failed" };
+    if (!response.ok) {
+      // Surface the provider's reason (e.g. a retired model returns 410 "end of life").
+      console.error(`[nvidia] ${model} -> HTTP ${response.status}: ${(await response.text().catch(() => "")).slice(0, 300)}`);
+      return { ok: false, reason: "request_failed" };
+    }
 
     const body = await response.json();
     const content = body?.choices?.[0]?.message?.content?.trim();

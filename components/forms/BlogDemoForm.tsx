@@ -131,8 +131,8 @@ export function BlogDemoForm() {
           {[1, 2].map((item) => <span key={item} className={`h-1.5 w-8 rounded-full ${step >= item ? "bg-[#213f91]" : "bg-slate-200"}`} />)}
         </div>
       </div>
-      <h3 className="mt-3 text-[21px] font-bold tracking-tight text-slate-900">Book a Free Demo Class</h3>
-      <p className="mt-2 text-[14px] leading-[1.6] text-slate-600">Get a 1:1 free demo with a verified tutor — no payment required.</p>
+      <h3 className="mt-3 text-[21px] font-bold tracking-tight text-slate-900">Book a Free Counselling Call</h3>
+      <p className="mt-2 text-[14px] leading-[1.6] text-slate-600">Talk 1:1 with a counsellor about your child&apos;s learning gaps and the right tutor. The call is free.</p>
       <p className="mt-3 text-[13px] font-semibold text-[#213f91]">{step === 1 ? "Student and contact details" : "Class and learning details"}</p>
 
       <div className="mt-4 rounded-xl border p-3.5 transition-colors duration-500" style={{ borderColor: `${progressColor}55`, backgroundColor: completeness === 100 ? "#ecfdf4" : `${progressColor}0d` }}>
@@ -192,7 +192,7 @@ export function BlogDemoForm() {
 
       <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[11px] leading-[1.55] text-slate-600">
         <input className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-blue-800" type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-        <span>I agree to be contacted about this demo request and have read the <a className="font-semibold text-blue-800 underline" href="/privacy-policy" target="_blank" rel="noreferrer">Privacy Policy</a>. I understand all communication and payments must flow only through Remedial One.</span>
+        <span>I agree to be contacted about this request and have read the <a className="font-semibold text-blue-800 underline" href="/privacy-policy" target="_blank" rel="noreferrer">Privacy Policy</a>. I understand all communication and payments must flow only through Remedial One.</span>
       </label>
       </>}
 
@@ -200,7 +200,7 @@ export function BlogDemoForm() {
       <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-4 flex gap-2 border-t border-slate-100 bg-white/95 px-5 pb-5 pt-3 backdrop-blur sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6 lg:-mx-7 lg:-mb-7 lg:px-7 lg:pb-7">
         {step === 2 ? <button type="button" onClick={() => { setError(""); setStep(1); }} className="h-12 rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">Back</button> : null}
         <button type="submit" disabled={submitting} className="h-12 flex-1 rounded-xl bg-[#213f91] px-4 text-[14px] font-bold text-white transition hover:bg-[#193579] disabled:opacity-60">
-          {submitting ? "Booking your demo…" : step === 1 ? "Continue" : "Book Free Demo Class"}
+          {submitting ? "Booking your call…" : step === 1 ? "Continue" : "Book Free Counselling Call"}
         </button>
       </div>
     </form>

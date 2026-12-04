@@ -134,12 +134,9 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         <div className="mt-6 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.82fr)] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_minmax(390px,0.72fr)]">
           <aside className="order-2 lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-2rem)] lg:flex-col">
             <div className="mb-4 px-1 lg:shrink-0">
-              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-lime-ink">Free demo class</p>
-              <h2 className="mt-2 text-xl font-semibold tracking-tight text-ink">Book your demo</h2>
-              <p className="mt-2 flex items-center gap-1.5 text-xs text-muted">
-                <span className="text-amber-500" aria-hidden>★</span>
-                4.8/5 across 1200+ verified parent reviews
-              </p>
+              <p className="text-xs font-semibold uppercase tracking-[0.16em] text-lime-ink">Free counselling call</p>
+              <h2 className="mt-2 text-xl font-semibold tracking-tight text-ink">Find your child&apos;s learning gaps</h2>
+              <p className="mt-2 text-xs text-muted">Every mentor passes an interview and a scored teaching demo before they teach.</p>
             </div>
             <BlogDemoForm />
           </aside>

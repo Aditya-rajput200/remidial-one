@@ -37,7 +37,7 @@ export const generalFaqs: Faq[] = [
   {
     question: "Which classes and subjects are covered?",
     answer:
-      "We currently support Classes 5 through 12 across core academic subjects, along with communication and life skills. The platform is built to expand into more classes, subjects, and skill areas over time.",
+      "We currently support Classes 3 through 12 across core academic subjects, along with communication and life skills. The platform is built to expand into more classes, subjects, and skill areas over time.",
   },
   {
     question: "How is Remedial One different from BYJU'S or other learning apps?",

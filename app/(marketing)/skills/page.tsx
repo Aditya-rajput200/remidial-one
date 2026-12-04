@@ -42,7 +42,7 @@ export default function SkillsPage() {
           />
           <div className="mt-8 flex flex-wrap gap-3">
             <Button href="/book-counselling" variant="primary-lime" size="lg">
-              Book a Demo
+              Book Free Counselling
             </Button>
             <Button href="/learn" variant="secondary-outline" size="lg">
               Explore the Learn Library
@@ -84,10 +84,10 @@ export default function SkillsPage() {
             Not sure which skill to start with?
           </h2>
           <p className="max-w-lg text-base leading-relaxed text-white/70">
-            A free demo is the quickest way to work out where 1-to-1 sessions would help most.
+            A free counselling call is the quickest way to work out where 1-to-1 sessions would help most.
           </p>
           <Button href="/book-counselling" variant="primary-lime" size="lg">
-            Book a Demo
+            Book Free Counselling
           </Button>
         </div>
       </Section>

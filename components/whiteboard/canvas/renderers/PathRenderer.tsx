@@ -3,6 +3,7 @@
 import { Line } from "react-konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import type { WhiteboardObjectRecord } from "../../state/undoRedoStack";
+import { compositeFor, inkFor, useBoardThemeStore } from "../../state/boardTheme";
 
 type Props = {
   object: WhiteboardObjectRecord;
@@ -16,13 +17,15 @@ type Props = {
 
 export function PathRenderer({ object, draggable, onMouseDown, onTouchStart, onDragStart, onDragMove, onDragEnd }: Props) {
   const points = (object.data.points as number[]) ?? [];
-  const stroke = (object.data.stroke as string) ?? "#111111";
+  const dark = useBoardThemeStore((s) => s.dark);
+  const stroke = inkFor((object.data.stroke as string) ?? "#111111", dark);
   const strokeWidth = (object.data.strokeWidth as number) ?? 4;
   const opacity = (object.data.opacity as number) ?? 1;
-  const composite = object.data.composite as GlobalCompositeOperation | undefined;
+  const composite = compositeFor(object.data.composite as GlobalCompositeOperation | undefined, dark);
 
   return (
     <Line
+      id={object.id}
       x={object.x}
       y={object.y}
       points={points}

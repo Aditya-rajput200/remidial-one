@@ -11,6 +11,7 @@ import { MegaPanel } from "@/components/layout/MegaMenu";
 import { useSession } from "@/lib/auth/SessionProvider";
 import { dashboardPathForRole } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
+import { ThemeIconButton } from "@/components/theme/ThemeToggle";
 
 export function Header() {
   const [scrolled, setScrolled] = useState(false);
@@ -206,6 +207,8 @@ export function Header() {
                 </Button>
               </>
             )}
+
+            <ThemeIconButton />
 
             <button
               type="button"

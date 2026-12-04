@@ -8,6 +8,7 @@ import { Logo } from "@/components/layout/Logo";
 import { useSession } from "@/lib/auth/SessionProvider";
 import { dashboardPathForRole } from "@/lib/auth/session";
 import { cn } from "@/lib/cn";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 export function MobileNav({
   open,
@@ -143,6 +144,10 @@ export function MobileNav({
         </nav>
 
         <div className="mt-auto flex flex-col gap-3 pt-2">
+          <div className="flex items-center justify-between px-2">
+            <span className="text-sm font-medium text-muted">Theme</span>
+            <ThemeToggle />
+          </div>
           {showDashboard ? (
             <Button href={dashboardHref} variant="primary-lime" size="lg" className="w-full" onClick={onClose}>
               Go to Dashboard

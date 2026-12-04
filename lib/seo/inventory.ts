@@ -131,7 +131,7 @@ const TUITION_INDEX: InventoryPage[] = [
     conversion: "student-lead",
     primaryKeyword: coreServicePage.primaryKeyword,
   }),
-  page("/online-tuition/all-classes-and-subjects", "tuition-index", "tuition", "Online Tuition for Every Class, Subject, Board and City", "Every Remedial One online tuition page in one place — by class, subject, board and city. 1-to-1, assessment-led tuition for Classes 5–12.", LASTMOD.tuition, 0.7, { intent: "navigational" }),
+  page("/online-tuition/all-classes-and-subjects", "tuition-index", "tuition", "Online Tuition for Every Class, Subject, Board and City", "Every Remedial One online tuition page in one place — by class, subject, board and city. 1-to-1, assessment-led tuition for Classes 3–12.", LASTMOD.tuition, 0.7, { intent: "navigational" }),
 ];
 
 const SERVICE_FAMILY: Record<ServicePage["kind"], PageFamily> = {

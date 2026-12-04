@@ -12,6 +12,8 @@ import { bookingWhiteboardSource, type WhiteboardSource } from "./source";
 import type { WhiteboardOperationType } from "@/lib/whiteboard/protocol";
 import type { WhiteboardTool } from "./state/whiteboardStore";
 import { toast, toastError } from "@/lib/toast";
+import clsx from "clsx";
+import { BOARD_BG, useBoardThemeStore } from "./state/boardTheme";
 
 type Props = (
   | { bookingId: string; source?: undefined }
@@ -33,12 +35,14 @@ const SHORTCUT_TOOLS: Record<string, WhiteboardTool> = {
   e: "eraser",
   r: "rectangle",
   l: "line",
+  a: "arrow",
   t: "text",
   k: "laser", // matches Excalidraw's own laser-pointer shortcut
 };
 
 export function WhiteboardPanel({ bookingId, source: sourceProp, active = true }: Props) {
   const source = useMemo(() => sourceProp ?? bookingWhiteboardSource(bookingId as string), [sourceProp, bookingId]);
+  const darkBoard = useBoardThemeStore((s) => s.dark);
   const {
     status,
     userId,
@@ -188,7 +192,9 @@ export function WhiteboardPanel({ bookingId, source: sourceProp, active = true }
         toast.error(body?.error ?? "Could not generate class notes.");
         return;
       }
-      toast.success("Class notes generated", { description: "Visible under Resources → Class Notes." });
+      toast.success("Class notes generated", {
+        description: "Visible under Resources → Class Notes. After class, use “Share notes PDF” to send them to the student.",
+      });
     } catch {
       toast.error("Could not generate class notes. Check your connection and try again.");
     } finally {
@@ -227,6 +233,8 @@ export function WhiteboardPanel({ bookingId, source: sourceProp, active = true }
         return;
       }
 
+      // Single-key tool shortcuts only — Ctrl+A / Ctrl+P etc. belong to the browser.
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       const tool = SHORTCUT_TOOLS[event.key.toLowerCase()];
       if (tool && canEdit) setTool(tool);
     }
@@ -241,7 +249,10 @@ export function WhiteboardPanel({ bookingId, source: sourceProp, active = true }
     // h-full/percentage never gets a definite height there (it has no
     // flex-grow, so it shrinks to auto/content, which is 0 here), the exact
     // failure mode already documented on that page's video wrapper.
-    <div className="relative flex min-h-0 w-full flex-1 flex-col bg-white">
+    <div
+      className="relative flex min-h-0 w-full flex-1 flex-col transition-colors"
+      style={{ backgroundColor: darkBoard ? BOARD_BG.dark : BOARD_BG.light }}
+    >
       <BoardStage
         ref={boardStageRef}
         pageId={activePageId}
@@ -265,7 +276,12 @@ export function WhiteboardPanel({ bookingId, source: sourceProp, active = true }
       />
 
       {status !== "open" && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-white/90 text-black/60">
+        <div
+          className={clsx(
+            "absolute inset-0 flex flex-col items-center justify-center gap-2",
+            darkBoard ? "bg-neutral-900/90 text-white/60" : "bg-white/90 text-black/60",
+          )}
+        >
           {status === "connecting" ? (
             <Loader2 className="h-6 w-6 animate-spin" aria-hidden />
           ) : (

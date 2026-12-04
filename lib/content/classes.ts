@@ -11,8 +11,8 @@ export type ClassBand = {
 export const classBands: ClassBand[] = [
   {
     slug: "classes-5-8",
-    name: "Classes 5–8",
-    range: "5–8",
+    name: "Classes 3–8",
+    range: "3–8",
     tagline: "Foundation learning",
     description:
       "The years where curiosity and confidence get built. Sessions focus on strong fundamentals, clear concepts, and a genuine comfort with learning — the base everything later depends on.",

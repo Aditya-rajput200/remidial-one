@@ -18,7 +18,7 @@ const PATH = "/online-tuition/all-classes-and-subjects";
 export const metadata = buildMetadata({
   title: "Online Tuition for Every Class, Subject, Board and City",
   description:
-    "Every Remedial One online tuition page in one place — by class, subject, board and city. 1-to-1, assessment-led tuition for Classes 5–12.",
+    "Every Remedial One online tuition page in one place — by class, subject, board and city. 1-to-1, assessment-led tuition for Classes 3–12.",
   path: PATH,
 });
 

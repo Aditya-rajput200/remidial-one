@@ -4,7 +4,10 @@ import type { WhiteboardObjectRecord } from "../state/undoRedoStack";
  * with an explicit width/height (RECTANGLE) use those directly; point-based
  * shapes (PATH, LINE) compute it from their (origin-relative) points. */
 export function getObjectBounds(object: WhiteboardObjectRecord): { x: number; y: number; width: number; height: number } {
-  if (object.width != null && object.height != null) {
+  // LINE/ARROW keep width/height as absolute values but their points can run
+  // left/up from the origin, so for those the points are the truth.
+  const isSegment = object.type === "LINE" || object.type === "ARROW";
+  if (!isSegment && object.width != null && object.height != null) {
     return { x: object.x, y: object.y, width: object.width, height: object.height };
   }
 

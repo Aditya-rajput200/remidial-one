@@ -15,12 +15,10 @@ import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
-import { Avatar } from "@/components/ui/Avatar";
 import { ImageSlot } from "@/components/ui/ImageSlot";
 import { VideoHero } from "@/components/ui/VideoHero";
 import { SubjectCard } from "@/components/ui/SubjectCard";
 import { ClassBandCard } from "@/components/ui/ClassBandCard";
-import { MentorCard } from "@/components/ui/MentorCard";
 import { StepsList } from "@/components/ui/StepsList";
 import { FaqAccordion } from "@/components/ui/FaqAccordion";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
@@ -34,13 +32,14 @@ import { iconMap } from "@/lib/icon-map";
 import { subjects } from "@/lib/content/subjects";
 import { classBands } from "@/lib/content/classes";
 import { skills } from "@/lib/content/skills";
-import { mentorPreviews } from "@/lib/content/mentors";
 import { generalFaqs } from "@/lib/content/faqs";
 import { buildMetadata } from "@/lib/seo";
 import { publicAsset } from "@/lib/assets";
 import { prisma } from "@/lib/db/prisma";
 import { BlogPostCard, type BlogPostPreview } from "@/components/ui/BlogPostCard";
 import { KeywordCluster } from "@/components/content/KeywordCluster";
+import { getDemoPricing } from "@/lib/enrollment/settings";
+import { formatMinorAmount } from "@/lib/demo-bookings/pricing";
 
 export const metadata = buildMetadata({
   title: "Personalized 1-to-1 Learning, Remedial Classes & Mentorship",
@@ -143,18 +142,18 @@ const tuitionHighlights = [
 
 const steps = [
   {
-    title: "Tell us what you want to learn",
-    description: "Share your subject, class, and learning goals.",
+    title: "Book a free counselling call",
+    description: "Tell us your child's class, board, subject and what's worrying you.",
     icon: publicAsset("landing-page/how-it-works/one.png"),
   },
   {
-    title: "Discover the right mentor",
-    description: "Browse mentors matched to your needs and pace.",
+    title: "Get matched with a mentor",
+    description: "We pick a verified mentor for your child's subject, board and pace.",
     icon: publicAsset("landing-page/how-it-works/two.png"),
   },
   {
-    title: "Book your session",
-    description: "Pick a time that fits your schedule, not a fixed batch.",
+    title: "Try a demo class",
+    description: "Meet the mentor live at a time that suits you before you enrol.",
     icon: publicAsset("landing-page/how-it-works/third.png"),
   },
   {
@@ -168,6 +167,33 @@ const steps = [
     icon: publicAsset("landing-page/how-it-works/fifth.png"),
   },
 ];
+
+// How a mentor gets onto the platform — mirrors the teacher-onboarding
+// pipeline (application → interview → scored demo → super-admin verification).
+const mentorVetting = [
+  { title: "Application review", description: "Qualifications, subject knowledge and teaching experience are checked first." },
+  { title: "Interview", description: "Our team talks to every applicant about how they teach and who they teach best." },
+  { title: "Scored teaching demo", description: "Each mentor teaches a live demo lesson that our reviewers score." },
+  { title: "Final verification", description: "Only mentors who clear every step are approved to teach students." },
+];
+
+/**
+ * The demo offer line shown under the hero and final CTAs, read from
+ * Admin → Enrollment & demos so the homepage never shows a stale price.
+ * Returns null when demo booking is paused (the demo CTA is hidden then).
+ */
+async function getDemoOffer(): Promise<string | null> {
+  try {
+    const { config } = await getDemoPricing();
+    if (!config.active) return null;
+    const n = config.includedDemos;
+    if (config.initialFeeMinor <= 0) return n > 1 ? `First ${n} demo classes free` : "First demo class free";
+    const price = formatMinorAmount(config.initialFeeMinor, config.currency);
+    return n > 1 ? `First ${n} demo classes for ${price} in total` : `Demo class for ${price}`;
+  } catch {
+    return null;
+  }
+}
 
 const trustStatements = [
   {
@@ -188,7 +214,7 @@ const trustStatements = [
 ];
 
 export default async function HomePage() {
-  const latestPosts = await getLatestPosts();
+  const [latestPosts, demoOffer] = await Promise.all([getLatestPosts(), getDemoOffer()]);
 
   return (
     <>
@@ -249,18 +275,24 @@ export default async function HomePage() {
               </span>
             </h1>
             <p className="max-w-[520px] text-sm leading-relaxed text-muted sm:text-base">
-              Personalized learning that identifies your learning gaps and adapts to you. Learn better. Grow smarter. Achieve more.
+              Live online tuition where one mentor teaches one student. A short assessment finds the exact topics
+              your child is stuck on, and every session works on those. For CBSE, ICSE, IGCSE, IB and State boards.
             </p>
             <div className="flex w-full flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap">
               <Button href="/book-counselling" variant="primary-black" size="lg" className="w-full gap-2 sm:w-auto">
-                Book Counselling
+                Book a Free Counselling Call
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </Button>
-              <Button href="/enroll" variant="secondary-outline" size="lg" className="w-full gap-2 sm:w-auto">
-                Enroll Now
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </Button>
+              {demoOffer ? (
+                <Button href="/enroll?src=web-hero" variant="secondary-outline" size="lg" className="w-full gap-2 sm:w-auto">
+                  Book a Demo Class
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </Button>
+              ) : null}
             </div>
+            <p className="-mt-1 text-xs text-muted">
+              Counselling is free with no obligation{demoOffer ? ` · ${demoOffer}` : ""}
+            </p>
 
             <div className="grid w-full grid-cols-2 gap-x-4 gap-y-3.5 pt-1 sm:grid-cols-4">
               {heroFeatures.map((feature) => (
@@ -286,18 +318,11 @@ export default async function HomePage() {
             </div>
 
             <div className="flex items-center gap-3 border-t border-border pt-4">
-              <div className="flex -space-x-3">
-                {[1, 2, 3].map((n) => (
-                  <Avatar
-                    key={n}
-                    src={publicAsset(`images/hero/avatar-${n}.jpg`)}
-                    alt=""
-                    size="sm"
-                  />
-                ))}
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-lime-soft text-ink">
+                <ShieldCheck className="h-[18px] w-[18px]" strokeWidth={1.75} aria-hidden />
               </div>
-              <p className="max-w-[10rem] text-xs leading-snug text-muted">
-                Trusted by students across India and beyond
+              <p className="max-w-[22rem] text-xs leading-snug text-muted">
+                Every mentor passes an interview and a scored teaching demo before they teach.
               </p>
             </div>
           </div>
@@ -475,14 +500,14 @@ export default async function HomePage() {
             />
             <p className="mt-6 text-sm leading-relaxed text-muted sm:text-base">
               Our <Link href="/online-tuition" className="font-medium text-ink underline underline-offset-4">online tuition</Link> covers
-              Classes 5–12 for CBSE, ICSE, IGCSE, IB and State boards, with a personal online tutor for every student.
+              Classes 3–12 for CBSE, ICSE, IGCSE, IB and State boards, with a personal online tutor for every student.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Button href="/one-to-one-tuition" variant="primary-black" size="lg">
                 Explore 1-to-1 Tuition
               </Button>
               <Button href="/online-tuition" variant="secondary-outline" size="lg">
-                Online Tuition, Classes 5–12
+                Online Tuition, Classes 3–12
               </Button>
             </div>
           </ScrollReveal>
@@ -558,20 +583,26 @@ export default async function HomePage() {
         <ScrollReveal>
           <SectionHeading
             eyebrow="Mentors"
-            title="Meet Your Mentors"
-            description="Mentor applications are open. Here's a preview of how mentor profiles will look once they go live."
+            title="How we choose your child's mentor"
+            description="Every mentor clears four checks before teaching. After your counselling call, we match your child with a mentor for their subject, class and board."
           />
         </ScrollReveal>
-        <div className="mt-10 grid gap-6 sm:grid-cols-2">
-          {mentorPreviews.map((mentor, index) => (
-            <ScrollReveal key={mentor.slug} delay={index * 80}>
-              <MentorCard mentor={mentor} />
+        <ol className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {mentorVetting.map((step, index) => (
+            <ScrollReveal key={step.title} delay={index * 80}>
+              <li className="flex h-full flex-col gap-3 rounded-2xl bg-white p-6 shadow-card">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-lime-soft text-sm font-semibold text-ink">
+                  {index + 1}
+                </span>
+                <p className="text-base font-semibold text-ink">{step.title}</p>
+                <p className="text-sm leading-relaxed text-muted">{step.description}</p>
+              </li>
             </ScrollReveal>
           ))}
-        </div>
+        </ol>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Button href="/mentors" variant="secondary-outline" size="lg">
-            View All Mentors
+          <Button href="/book-counselling" variant="primary-black" size="lg">
+            Book a Free Counselling Call
           </Button>
           <Button href="/become-a-mentor" variant="ghost" size="lg">
             Become a Mentor
@@ -791,25 +822,28 @@ export default async function HomePage() {
       <Section tone="ink">
         <div className="flex flex-col items-center gap-6 text-center">
           <h2 className="max-w-2xl text-3xl font-semibold tracking-tight text-white sm:text-4xl lg:text-5xl">
-            Your Learning Journey Starts With One Step.
+            Find out exactly where your child is stuck.
           </h2>
           <p className="max-w-xl text-base leading-relaxed text-white/70 sm:text-lg">
-            Find the right mentor, learn at your own pace, and build the skills that take
-            you further.
+            Tell us the class, board and subject. A counsellor will call you, explain the gap assessment and
+            suggest the right mentor to start with.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
-            <Button href="/enroll?src=web" variant="primary-lime" size="lg">
-              Get Started
+            <Button href="/book-counselling" variant="primary-lime" size="lg">
+              Book a Free Counselling Call
             </Button>
-            <Button
-              href="/mentors"
-              variant="secondary-outline"
-              size="lg"
-              className="border-white/20 text-white hover:border-white/40"
-            >
-              Explore Mentors
-            </Button>
+            {demoOffer ? (
+              <Button
+                href="/enroll?src=web"
+                variant="secondary-outline"
+                size="lg"
+                className="border-white/20 text-white hover:border-white/40"
+              >
+                Book a Demo Class
+              </Button>
+            ) : null}
           </div>
+          {demoOffer ? <p className="text-sm text-white/60">{demoOffer}</p> : null}
         </div>
       </Section>
     </>

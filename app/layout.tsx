@@ -4,6 +4,8 @@ import "./globals.css";
 import { SessionProvider } from "@/lib/auth/SessionProvider";
 import { JsonLd } from "@/components/ui/JsonLd";
 import { Toaster } from "@/components/ui/Toaster";
+import { ThemeController } from "@/components/theme/ThemeController";
+import { THEME_INIT_SCRIPT } from "@/lib/theme/theme";
 import { SITE_NAME, SITE_TAGLINE, SITE_URL, organizationJsonLd, websiteJsonLd } from "@/lib/seo";
 
 const geist = Geist({
@@ -32,12 +34,18 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${geist.variable} ${caveat.variable} h-full antialiased`}>
+    // suppressHydrationWarning: the inline theme script may add `dark` to
+    // <html> before React hydrates (dashboards only — see lib/theme/theme.ts).
+    <html lang="en" className={`${geist.variable} ${caveat.variable} h-full antialiased`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="flex min-h-full flex-col bg-white text-ink">
         <JsonLd data={organizationJsonLd()} />
         <JsonLd data={websiteJsonLd()} />
         <SessionProvider>{children}</SessionProvider>
         <Toaster />
+        <ThemeController />
       </body>
     </html>
   );

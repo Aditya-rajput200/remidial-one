@@ -63,7 +63,7 @@ export const subjects: Subject[] = [
     shortDescription:
       "Move from memorized steps to genuine number sense and problem-solving.",
     icon: "sigma",
-    classesCovered: ["Classes 5–8", "Classes 9–10", "Classes 11–12"],
+    classesCovered: ["Classes 3–8", "Classes 9–10", "Classes 11–12"],
     whatYouLearn: [
       "Foundational arithmetic and algebra",
       "Geometry, trigonometry, and coordinate systems",
@@ -101,7 +101,7 @@ export const subjects: Subject[] = [
     shortDescription:
       "Strengthen reading, writing, grammar, and expression with focused practice.",
     icon: "book-open",
-    classesCovered: ["Classes 5–8", "Classes 9–10", "Classes 11–12"],
+    classesCovered: ["Classes 3–8", "Classes 9–10", "Classes 11–12"],
     whatYouLearn: [
       "Grammar fundamentals and usage",
       "Reading comprehension and analysis",
@@ -158,7 +158,7 @@ export const subjects: Subject[] = [
     shortDescription:
       "Build the confidence and clarity to express yourself well in any setting.",
     icon: "message-circle",
-    classesCovered: ["Classes 5–8", "Classes 9–10", "Classes 11–12"],
+    classesCovered: ["Classes 3–8", "Classes 9–10", "Classes 11–12"],
     whatYouLearn: [
       "Verbal and non-verbal communication",
       "Public speaking and presentation skills",

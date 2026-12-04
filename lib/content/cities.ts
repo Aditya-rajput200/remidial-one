@@ -101,7 +101,7 @@ function buildCityPage(seed: CitySeed): CityPage {
     navLabel: name,
     h1: `Online Tuition Classes in ${name}`,
     title: `Online Tuition in ${name} — 1-to-1 Classes`,
-    metaDescription: `Online tuition in ${name} with a personal 1-to-1 mentor for Classes 5–12. Assessment-led sessions matched to CBSE, ICSE, IGCSE, IB and State boards. Book a free assessment.`,
+    metaDescription: `Online tuition in ${name} with a personal 1-to-1 mentor for Classes 3–12. Assessment-led sessions matched to CBSE, ICSE, IGCSE, IB and State boards. Book a free assessment.`,
     primaryKeyword: `online tuition in ${name}`,
     intro: `${context} Sessions are 1-to-1 and live, and every plan starts from a learning-gap assessment matched to the student's own board.`,
     usp: `Online tuition for ${name} students on CBSE, ICSE, IGCSE, IB and the state board, with one mentor per student.`,
@@ -135,7 +135,7 @@ function buildCityPage(seed: CitySeed): CityPage {
     faqs: [
       {
         question: `Is online tuition available in ${name} for all classes and boards?`,
-        answer: `Yes — Classes 5 to 12, across CBSE, ICSE, IGCSE, IB and State boards, with a mentor matched to your child's exact syllabus.`,
+        answer: `Yes — Classes 3 to 12, across CBSE, ICSE, IGCSE, IB and State boards, with a mentor matched to your child's exact syllabus.`,
       },
       {
         question: `Is online tuition better than home tuition in ${name}?`,

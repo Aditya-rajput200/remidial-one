@@ -1,8 +1,8 @@
 import type { DepthContent } from "@/lib/content/depth/types";
 import { CURRICULUM_INDEX_URL } from "@/lib/content/curriculum";
 
-// Deep content for /online-tuition/class-{5..12}. Classes 9–12 pull their
-// marks charts from lib/content/curriculum.ts; Classes 5–8 have no board exam,
+// Deep content for /online-tuition/class-{3..12}. Classes 9–12 pull their
+// marks charts from lib/content/curriculum.ts; Classes 3–8 have no board exam,
 // so their syllabus blocks describe the subjects and the NEP stage instead.
 
 const NEP_STAGES = {
@@ -11,6 +11,154 @@ const NEP_STAGES = {
 };
 
 export const classDepth: Record<string, DepthContent> = {
+  "class-3": {
+    answer: {
+      question: "What should a Class 3 student be able to do?",
+      answer:
+        "By the end of Class 3 a child should read simple stories on their own and say what happened, add and subtract numbers up to 999 with carrying and borrowing, understand multiplication as repeated addition, and write a few connected sentences. Class 3 is the first year of the Preparatory stage under NEP 2020, so it is when reading and number sense should become secure before the work gets heavier.",
+    },
+    syllabus: {
+      heading: "What Class 3 covers",
+      intro:
+        "Class 3 moves children from learning to read towards reading to learn. CBSE schools use the new NCERT textbooks written to the National Curriculum Framework 2023, including Maths Mela for maths and Santoor for English. ICSE, State-board and other schools follow their own books, and sessions follow whichever your child uses.",
+      areas: [
+        { heading: "Mathematics", items: ["Numbers up to 999 and place value (hundreds, tens, ones)", "Addition and subtraction with carrying and borrowing", "Multiplication as repeated addition and early times tables", "Sharing and grouping as a first idea of division", "Measuring length, weight and capacity", "Telling time, reading a calendar and handling money", "Shapes, patterns and simple tally charts"] },
+        { heading: "English", items: ["Reading short stories and poems with expression", "Answering questions about what was read", "Nouns, verbs, adjectives and simple sentence order", "Capital letters, full stops and question marks", "Writing three to five connected sentences"] },
+        { heading: "Environmental studies (EVS)", items: ["Family, friends and the people around us", "Plants and animals in our surroundings", "Food, water and shelter", "Travel, work and our neighbourhood"] },
+      ],
+    },
+    ladder: { ...NEP_STAGES, rungs: ["Foundational: pre-school to Class 2", "Preparatory: Classes 3–5 (Class 3 starts it)", "Middle: Classes 6–8", "Secondary: Classes 9–12"] },
+    gaps: {
+      heading: "Class 3 gaps worth catching early",
+      intro: "At this age a gap is usually one missing step, and it is quick to fix once someone spots it.",
+      items: [
+        { title: "Decoding without meaning", detail: "Reading every word correctly but not being able to retell the story. This is the gap most worth catching before Class 4." },
+        { title: "Place value", detail: "Not seeing that the 3 in 352 means three hundreds, which makes carrying and borrowing feel like a trick instead of a method." },
+        { title: "Counting on fingers", detail: "Still counting on fingers for basic addition facts, which slows every longer sum." },
+        { title: "Multiplication as a list to memorise", detail: "Reciting tables without understanding them as groups, so a word problem about equal groups feels unrelated." },
+        { title: "Writing a sentence", detail: "Spoken English is fine, but written sentences miss capital letters, full stops or a clear order." },
+        { title: "Time and money", detail: "Reading a clock face and working with coins and notes need practice at home as well as in class." },
+      ],
+    },
+    approach: {
+      heading: "How Class 3 tuition works",
+      intro: "Short, playful sessions with lots of talking, drawing and objects, because an eight-year-old learns by doing.",
+      steps: [
+        { title: "Friendly check-in", description: "A relaxed look at reading, number skills and writing that feels like a game, not a test." },
+        { title: "One gap at a time", description: "Fix the single step that is blocking progress, then move on." },
+        { title: "Hands-on first", description: "Use counters, drawings, coins and clocks before written methods." },
+        { title: "Parent in the loop", description: "A short note after each session on what to practise for ten minutes a day." },
+      ],
+    },
+    examFacts: {
+      heading: "Class 3 at a glance",
+      facts: [
+        { label: "NEP 2020 stage", value: "Preparatory stage (Classes 3–5). Class 3 is its first year" },
+        { label: "Board exam", value: "None. Class 3 is assessed by the school" },
+        { label: "CBSE / NCERT textbooks", value: "New NCF 2023 textbooks, including Maths Mela (Maths) and Santoor (English)" },
+        { label: "What comes next", value: "Class 4 builds on the same skills with bigger numbers and longer texts" },
+      ],
+      sourceUrl: "https://ncert.nic.in/textbook.php",
+      sourceLabel: "NCERT textbooks",
+    },
+    guide: {
+      heading: "Does a Class 3 child need tuition?",
+      paragraphs: [
+        "Most Class 3 children don't need tuition in every subject. But if your child avoids reading aloud, guesses answers in maths, or takes much longer than classmates over homework, there is often one specific gap underneath. At this age it is usually small, such as place value, reading for meaning or a few addition facts, and one-to-one help closes it quickly.",
+        "The benefit of starting early is that nothing has piled up yet. A gap fixed in Class 3 never becomes the reason a child decides they are 'bad at maths' in Class 6. A short assessment tells you whether help is needed at all, and our free Learn library has simple practice pages such as naming words and action words.",
+      ],
+    },
+    faqs: [
+      { question: "Is online tuition suitable for a Class 3 child?", answer: "Yes, if the sessions are short and interactive and a parent helps with the setup. One-to-one sessions keep a young child far more engaged than a group video class, because the mentor responds to them all the time." },
+      { question: "How long are Class 3 sessions?", answer: "Shorter than for older students, so attention stays high. Length and frequency are agreed with you after the assessment." },
+      { question: "Which boards are covered for Class 3?", answer: "CBSE, ICSE, IGCSE, IB and State boards. Sessions follow your child's own school books." },
+    ],
+    keywords: {
+      secondary: ["class 3 tuition", "class 3 online classes", "tuition for class 3 maths", "class 3 english tuition", "online tutor for class 3"],
+      related: [
+        { label: "Class 4 online tuition", href: "/online-tuition/class-4" },
+        { label: "Online maths tuition", href: "/online-tuition/maths" },
+        { label: "Online English tuition", href: "/online-tuition/english" },
+        { label: "Naming words for kids", href: "/learn/english/naming-words" },
+        { label: "Action words for kids", href: "/learn/english/action-words" },
+      ],
+    },
+  },
+
+  "class-4": {
+    answer: {
+      question: "What should a Class 4 student be secure in?",
+      answer:
+        "By the end of Class 4 a student should read longer passages and answer questions about them, work with numbers up to 10,000, multiply and divide with confidence, recognise simple fractions such as halves and quarters, and write a short paragraph with a beginning and an end. Class 4 is the middle year of the Preparatory stage under NEP 2020, which makes it the best time to firm up foundations before Class 5.",
+    },
+    syllabus: {
+      heading: "What Class 4 covers",
+      intro:
+        "Class 4 stretches the skills from Class 3 into bigger numbers, longer texts and more independent work. CBSE schools use the new NCERT textbooks written to the National Curriculum Framework 2023, including Maths Mela for maths and Santoor for English. Other boards use their own books, and sessions follow your child's.",
+      areas: [
+        { heading: "Mathematics", items: ["Numbers up to 10,000 and place value", "Multiplying and dividing larger numbers", "Times tables recalled quickly, not counted out", "Halves, quarters and other simple fractions", "Measurement, including converting metres and centimetres", "Time, the calendar and money in word problems", "Shapes, symmetry, patterns and simple data"] },
+        { heading: "English", items: ["Reading longer stories, poems and short non-fiction", "Finding the main idea and details in a passage", "Tenses, pronouns and joining words", "Punctuation, including commas and speech marks", "Writing paragraphs, short letters and descriptions"] },
+        { heading: "Environmental studies (EVS)", items: ["Plants, animals and how they depend on each other", "Food, water and keeping healthy", "Homes, families and communities", "Maps of our surroundings and simple directions"] },
+      ],
+    },
+    ladder: { ...NEP_STAGES, rungs: ["Foundational: pre-school to Class 2", "Preparatory: Classes 3–5 (Class 4 is here)", "Middle: Classes 6–8", "Secondary: Classes 9–12"] },
+    gaps: {
+      heading: "Class 4 gaps we look for",
+      intro: "Class 4 is where small Class 3 gaps start to cost time and confidence.",
+      items: [
+        { title: "Slow times tables", detail: "Counting up in steps instead of recalling facts, which makes long multiplication and division tiring and error-prone." },
+        { title: "Division steps", detail: "Losing track of where to write each digit in a division, usually because place value is shaky." },
+        { title: "Fractions as pictures only", detail: "Shading half a shape but not knowing that two quarters make a half." },
+        { title: "Reading longer passages", detail: "Following a short story but losing the thread in a longer passage or a page of information." },
+        { title: "Organising a paragraph", detail: "Writing good sentences that don't add up to a paragraph with a clear order." },
+        { title: "Working independently", detail: "Needing an adult to start every homework task, which becomes a bigger problem in Class 5." },
+      ],
+    },
+    approach: {
+      heading: "How Class 4 tuition is planned",
+      intro: "Two jobs at once: close any Class 3 gaps and keep up with the Class 4 chapters.",
+      steps: [
+        { title: "Assess both years", description: "Check Class 3 foundations alongside the Class 4 chapters your child is on now." },
+        { title: "Fix the blocking gap", description: "Short, focused work on the earlier step, then straight back to current topics." },
+        { title: "Build fluency", description: "Regular quick practice of tables and reading so they become automatic." },
+        { title: "Grow independence", description: "Teach the child to start and check their own work, with a clear note for parents." },
+      ],
+    },
+    examFacts: {
+      heading: "Class 4 at a glance",
+      facts: [
+        { label: "NEP 2020 stage", value: "Preparatory stage (Classes 3–5). Class 4 is its middle year" },
+        { label: "Board exam", value: "None. Class 4 is assessed by the school" },
+        { label: "CBSE / NCERT textbooks", value: "New NCF 2023 textbooks, including Maths Mela (Maths) and Santoor (English)" },
+        { label: "Next stage", value: "Class 5 ends the Preparatory stage, then the Middle stage begins in Class 6" },
+      ],
+      sourceUrl: "https://ncert.nic.in/textbook.php",
+      sourceLabel: "NCERT textbooks",
+    },
+    guide: {
+      heading: "When to get help in Class 4",
+      paragraphs: [
+        "Class 4 is often the first year parents notice homework taking much longer than it should. That is usually not a lack of ability. It is one or two foundation skills, such as times tables, place value or reading longer passages, that haven't become automatic yet, so every task takes extra effort.",
+        "One-to-one tuition at this stage is about fluency and confidence more than marks. If the assessment shows no real gap, you have peace of mind. If it finds one, it can usually be closed well before Class 5, when the last year of the Preparatory stage leads into separate subjects in Class 6.",
+      ],
+    },
+    faqs: [
+      { question: "My Class 4 child is weak in maths. Where do we start?", answer: "Start by finding the exact topic, not by redoing the whole book. In Class 4 the usual culprits are times tables, place value or division steps, and a short assessment shows which one it is." },
+      { question: "How often should a Class 4 child have tuition?", answer: "It depends on the gap. Frequency is agreed with you after the assessment and reduced once the gap is closed." },
+      { question: "Which boards are covered for Class 4?", answer: "CBSE, ICSE, IGCSE, IB and State boards. Sessions follow your child's own textbooks." },
+    ],
+    keywords: {
+      secondary: ["class 4 tuition", "class 4 online classes", "class 4 maths tuition", "class 4 english tuition", "online tutor for class 4"],
+      related: [
+        { label: "Class 3 online tuition", href: "/online-tuition/class-3" },
+        { label: "Class 5 online tuition", href: "/online-tuition/class-5" },
+        { label: "Online maths tuition", href: "/online-tuition/maths" },
+        { label: "Online English tuition", href: "/online-tuition/english" },
+        { label: "Naming words for kids", href: "/learn/english/naming-words" },
+      ],
+    },
+  },
+
   "class-5": {
     answer: {
       question: "What should a Class 5 student be secure in?",
@@ -76,6 +224,7 @@ export const classDepth: Record<string, DepthContent> = {
     keywords: {
       secondary: ["class 5 tuition", "class 5 online classes", "tuition for class 5 maths", "class 5 english tuition", "primary school tutor online"],
       related: [
+        { label: "Class 4 online tuition", href: "/online-tuition/class-4" },
         { label: "Class 6 online tuition", href: "/online-tuition/class-6" },
         { label: "Online maths tuition", href: "/online-tuition/maths" },
         { label: "Online English tuition", href: "/online-tuition/english" },

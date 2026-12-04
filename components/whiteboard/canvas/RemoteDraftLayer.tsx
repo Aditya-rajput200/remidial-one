@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { Line, Rect, Text } from "react-konva";
 import { useRemoteDraftStore } from "../state/remoteDraftStore";
 import { HANDWRITING_FONT, TEXT_LINE_HEIGHT } from "../fonts";
+import { inkFor, useBoardThemeStore } from "../state/boardTheme";
 
 /**
  * Other participants' strokes/shapes while they are still being drawn
@@ -14,6 +15,7 @@ import { HANDWRITING_FONT, TEXT_LINE_HEIGHT } from "../fonts";
 export function RemoteDraftLayer({ pageId }: { pageId: string | null }) {
   const drafts = useRemoteDraftStore((s) => s.drafts);
   const prune = useRemoteDraftStore((s) => s.prune);
+  const dark = useBoardThemeStore((s) => s.dark);
 
   useEffect(() => {
     const timer = setInterval(() => prune(Date.now()), 2000);
@@ -29,10 +31,10 @@ export function RemoteDraftLayer({ pageId }: { pageId: string | null }) {
             <Line
               key={id}
               points={d.points}
-              stroke={d.style.stroke}
+              stroke={inkFor(d.style.stroke, dark)}
               strokeWidth={d.style.strokeWidth}
               opacity={d.style.opacity}
-              globalCompositeOperation={d.style.opacity < 1 ? "multiply" : undefined}
+              globalCompositeOperation={d.style.opacity < 1 && !dark ? "multiply" : undefined}
               lineCap="round"
               lineJoin="round"
               listening={false}
@@ -50,7 +52,7 @@ export function RemoteDraftLayer({ pageId }: { pageId: string | null }) {
               fontSize={d.fontSize ?? 28}
               fontFamily={HANDWRITING_FONT}
               lineHeight={TEXT_LINE_HEIGHT}
-              fill={d.style.stroke}
+              fill={inkFor(d.style.stroke, dark)}
               listening={false}
             />
           );
@@ -65,7 +67,7 @@ export function RemoteDraftLayer({ pageId }: { pageId: string | null }) {
               y={Math.min(y1, y2)}
               width={Math.abs(x2 - x1)}
               height={Math.abs(y2 - y1)}
-              stroke={d.style.stroke}
+              stroke={inkFor(d.style.stroke, dark)}
               strokeWidth={d.style.strokeWidth}
               listening={false}
             />
@@ -75,7 +77,7 @@ export function RemoteDraftLayer({ pageId }: { pageId: string | null }) {
           <Line
             key={id}
             points={[x1, y1, x2, y2]}
-            stroke={d.style.stroke}
+            stroke={inkFor(d.style.stroke, dark)}
             strokeWidth={d.style.strokeWidth}
             lineCap="round"
             listening={false}

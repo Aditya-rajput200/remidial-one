@@ -9,6 +9,7 @@ import {
   FileText,
   History,
   Lock,
+  Sparkles,
   Star,
   Video,
 } from "lucide-react";
@@ -131,6 +132,18 @@ export function SessionCard({
           >
             <ClipboardEdit className="h-4 w-4" aria-hidden />
             {session.hasReport ? "Edit class report" : "File class report"}
+          </Button>
+        ) : null}
+
+        {viewer === "mentor" && session.status !== "cancelled" && (hasStarted || !isUpcoming) ? (
+          <Button
+            href={`/mentor/classes/${session.id}/report#class-notes`}
+            size="sm"
+            variant="secondary-outline"
+            className="gap-1.5"
+          >
+            <Sparkles className="h-4 w-4" aria-hidden />
+            Share notes PDF
           </Button>
         ) : null}
 

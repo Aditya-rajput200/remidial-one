@@ -8,9 +8,9 @@ import { CounsellingForm } from "@/components/forms/CounsellingForm";
 import { buildMetadata, serviceJsonLd } from "@/lib/seo";
 
 export const metadata = buildMetadata({
-  title: "Book a Free Demo",
+  title: "Book a Free Counselling Call",
   description:
-    "Book a free demo with the Remedial One team. We'll talk through your child's learning gaps and show how personalized 1-to-1 sessions work — including the right subject, class, and mentor to start with.",
+    "Book a free counselling call with the Remedial One team. A counsellor talks through your child's learning gaps and suggests the right subject, plan and mentor to start 1-to-1 tuition with.",
   path: "/book-counselling",
 });
 
@@ -25,21 +25,21 @@ export default function BookCounsellingPage() {
     <>
       <JsonLd
         data={serviceJsonLd({
-          name: "Free Demo Session",
+          name: "Free Counselling Call",
           description:
-            "A free demo for parents and students to discuss learning gaps, see how personalized 1-to-1 sessions work, and find the right subject or mentor to start with on Remedial One.",
+            "A free call for parents and students to discuss learning gaps, understand how personalized 1-to-1 sessions work, and find the right subject, plan and mentor to start with on Remedial One.",
           path: "/book-counselling",
         })}
       />
 
       <Section className="pb-10 pt-10 sm:pt-14">
-        <Breadcrumbs items={[{ name: "Home", path: "/" }, { name: "Book a Demo", path: "/book-counselling" }]} />
+        <Breadcrumbs items={[{ name: "Home", path: "/" }, { name: "Book Counselling", path: "/book-counselling" }]} />
         <div className="mt-6">
           <SectionHeading
             as="h1"
-            eyebrow="Free Demo"
-            title="Not sure where to start? Book a free demo."
-            description="We'll walk you through your child's learning gaps and show how personalized 1-to-1 sessions would work — including the right subject, class, and mentor to start with. No pressure, no cost."
+            eyebrow="Free Counselling"
+            title="Not sure where to start? Book a free counselling call."
+            description="A counsellor will call you, talk through your child's learning gaps and suggest the right subject, plan and mentor to start with. If you'd like to see a session first, they can also arrange a demo class. The call itself is free, with no obligation."
           />
         </div>
         <ul className="mt-8 flex flex-wrap gap-x-8 gap-y-3">

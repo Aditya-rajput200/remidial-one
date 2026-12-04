@@ -51,6 +51,7 @@ export function ImageRenderer({ object, draggable, onMouseDown, onTouchStart, on
 
   return (
     <KonvaImage
+      id={object.id}
       image={image}
       x={object.x}
       y={object.y}
