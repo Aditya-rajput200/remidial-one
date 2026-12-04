@@ -184,7 +184,7 @@ export default function FinanceOverviewPage() {
       ))}
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <SplitPanel o={data} />
-        <Panel title="Expense mix" description={`Accrued operating expenses, ${data.range.label.toLowerCase()}.`} index={3}>
+        <Panel title="Expense mix" description={`Accrued operating expenses · ${data.range.label}`} index={3}>
           <BarList rows={data.expenseMix.map((e) => ({ label: e.label, value: e.value }))} unit="money" empty="No expenses recorded in this range." />
         </Panel>
       </div>

@@ -56,7 +56,7 @@ export function Delta({ c, unit, compact = false }: { c: Comparison | null; unit
   if (!c) return null;
   const tone = c.tone === "good" ? "bg-success-soft text-success" : c.tone === "bad" ? "bg-error-soft text-error" : "bg-surface-alt text-muted";
   const Icon = c.direction === "up" ? ArrowUpRight : c.direction === "down" ? ArrowDownRight : Minus;
-  const pct = c.label ?? (c.pct === null ? "N/A" : `${c.pct > 0 ? "+" : ""}${c.pct.toLocaleString("en-IN", { maximumFractionDigits: 1 })}%`);
+  const pct = c.label ?? (c.pct === null ? "N/A" : c.diff === 0 ? "No change" : `${c.pct > 0 ? "+" : ""}${c.pct.toLocaleString("en-IN", { maximumFractionDigits: 1 })}%`);
   const diff = unit === "pct" ? `${c.diff > 0 ? "+" : ""}${c.diff.toFixed(1)} pts` : `${c.diff > 0 ? "+" : c.diff < 0 ? "−" : ""}${fmtValue(Math.abs(c.diff), unit, { compact: true })}`;
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 text-xs">

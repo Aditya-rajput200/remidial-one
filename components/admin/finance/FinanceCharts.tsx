@@ -72,8 +72,21 @@ function makeTooltip(series: Series[], unit: Unit) {
   };
 }
 
+/** Every month is a gap (no records yet): say so instead of drawing empty axes. */
+function NoHistory({ height }: { height: number }) {
+  return (
+    <div style={{ height }} className="flex w-full flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-border text-center">
+      <p className="text-sm font-medium text-ink">No records in these months yet</p>
+      <p className="max-w-xs text-xs text-muted">The chart fills in as payments, classes and expenses are recorded.</p>
+    </div>
+  );
+}
+
+const allGaps = (data: Row[]) => data.length > 0 && data.every((d) => d.hasData === false);
+
 /** Bars and/or lines on one axis. `stacked` stacks the bar series. */
 export function TrendChart({ data, series, unit = "money", stacked = false, height = 260, target }: { data: Row[]; series: Series[]; unit?: Unit; stacked?: boolean; height?: number; target?: number | null }) {
+  if (allGaps(data)) return <NoHistory height={height} />;
   const rows = data.map((d) => (d.hasData === false ? { ...Object.fromEntries(series.map((s) => [s.key, null])), label: d.label, hasData: false } : d));
   return (
     <div style={{ height }} className="w-full">
@@ -99,6 +112,7 @@ export function TrendChart({ data, series, unit = "money", stacked = false, heig
 
 /** Single-series bars where negative values (a loss) are drawn in the negative tone. */
 export function SignedBars({ data, dataKey, label, unit = "money", height = 260, target }: { data: Row[]; dataKey: string; label: string; unit?: Unit; height?: number; target?: number | null }) {
+  if (allGaps(data)) return <NoHistory height={height} />;
   const series: Series[] = [{ key: dataKey, label, color: FIN_VIZ.lime }];
   const rows = data.map((d) => (d.hasData === false ? { ...d, [dataKey]: null } : d));
   return (

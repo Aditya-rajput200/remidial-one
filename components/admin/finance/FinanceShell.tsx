@@ -93,9 +93,9 @@ function RangePicker() {
         className="inline-flex h-10 items-center gap-2 rounded-full border border-ink/15 bg-white pl-3 pr-2.5 text-sm font-medium text-ink shadow-sm transition-colors hover:border-ink/40"
       >
         <CalendarDays className="h-4 w-4 text-lime-deep" aria-hidden />
-        <span>{current.label}</span>
+        <span className="whitespace-nowrap">{current.label}</span>
         {current.fromKey ? (
-          <span className="hidden text-xs font-normal text-muted-2 sm:inline">
+          <span className="hidden whitespace-nowrap text-xs font-normal text-muted-2 md:inline">
             {fmtDate(current.fromKey)} – {fmtDate(current.toKey)}
           </span>
         ) : null}
@@ -151,7 +151,7 @@ function TabNav({ tabs }: { tabs: typeof FINANCE_TABS }) {
   const sp = useSearchParams();
   const refs = useRef<Record<string, HTMLAnchorElement | null>>({});
   const scroller = useRef<HTMLDivElement>(null);
-  const [bar, setBar] = useState<{ left: number; width: number } | null>(null);
+  const [bar, setBar] = useState<{ left: number; width: number; animate: boolean } | null>(null);
   const active = useMemo(() => {
     const exact = tabs.find((t) => t.href === pathname);
     if (exact) return exact.href;
@@ -160,7 +160,9 @@ function TabNav({ tabs }: { tabs: typeof FINANCE_TABS }) {
   const measure = useCallback(() => {
     const el = refs.current[active];
     if (el) {
-      setBar({ left: el.offsetLeft, width: el.offsetWidth });
+      // Slide only between tabs; the first placement (and the one after the
+      // tab list fills in) snaps, so the bar never sweeps in from the left.
+      setBar((prev) => ({ left: el.offsetLeft, width: el.offsetWidth, animate: prev !== null && prev.width > 0 }));
       el.scrollIntoView({ block: "nearest", inline: "nearest" });
     }
   }, [active]);
@@ -194,7 +196,7 @@ function TabNav({ tabs }: { tabs: typeof FINANCE_TABS }) {
             {t.label}
           </Link>
         ))}
-        {bar ? <span className="absolute -bottom-px h-0.5 rounded-full bg-lime transition-[left,width] duration-300 ease-out" style={{ left: bar.left, width: bar.width }} aria-hidden /> : null}
+        {bar ? <span className={cn("absolute -bottom-px h-0.5 rounded-full bg-lime", bar.animate && "transition-[left,width] duration-300 ease-out")} style={{ left: bar.left, width: bar.width }} aria-hidden /> : null}
       </nav>
     </div>
   );
