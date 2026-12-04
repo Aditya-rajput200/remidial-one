@@ -217,7 +217,7 @@ async function main() {
   // --- Class completion: deduction + 70:30 earnings ------------------------
   const lotId = pRow.studentPackageId!;
   const past = (i: number) => new Date(Date.now() - (30 - i) * 3_600_000);
-  const bookings = [];
+  const bookings: Awaited<ReturnType<typeof prisma.booking.create>>[] = [];
   for (let i = 0; i < 9; i += 1) {
     bookings.push(await prisma.booking.create({ data: { studentId: student.id, mentorId: mentor.id, subjectId: subject.id, scheduledAt: past(i), status: "CONFIRMED", studentPackageId: lotId } }));
   }
