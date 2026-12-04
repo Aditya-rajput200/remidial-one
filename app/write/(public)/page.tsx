@@ -28,7 +28,7 @@ const STEPS = [
   { icon: BadgeCheck, title: "Build your author profile", body: "Your experience, qualifications and public links — shown on every article you write." },
   { icon: ShieldCheck, title: "Get approved", body: "An editor reviews your application and emails you the outcome." },
   { icon: PenLine, title: "Write & submit", body: "Draft in the studio editor. Paste from Google Docs works fine." },
-  { icon: FileEdit, title: "Editor review, then live", body: "An editor reviews every submission, may suggest changes, and publishes it under your name." },
+  { icon: FileEdit, title: "Publish under your name", body: "Once you're approved, publish your articles straight to the blog under your own byline." },
 ];
 
 export default async function WriteLandingPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {

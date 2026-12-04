@@ -7,7 +7,7 @@ import { notifyPermissionHolders } from "@/lib/notifications/create";
 import { sanitizeBlogHtml } from "@/lib/blog/sanitize";
 import { uniqueBlogSlug } from "@/lib/blog/slugify";
 import { requireApprovedWriter } from "@/lib/writers/auth";
-import { countWords, MIN_SUBMISSION_WORDS, WRITER_POST_SELECT, writerPostUpdateSchema } from "@/lib/writers/posts";
+import { canPublishDirectly, countWords, MIN_SUBMISSION_WORDS, WRITER_POST_SELECT, writerPostUpdateSchema } from "@/lib/writers/posts";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -27,10 +27,10 @@ export async function GET(_request: NextRequest, { params }: Ctx) {
 }
 
 /**
- * Rules: drafts, submissions, and sent-back posts are editable. A published
- * post is locked unless the writer is trusted (otherwise edits would go live
- * without review). Only trusted writers may publish directly; everyone else
- * submits (IN_REVIEW) and an editor publishes.
+ * Rules: drafts, submissions, and sent-back posts are editable. Writers who
+ * can publish directly (all approved writers — see canPublishDirectly) can
+ * publish and edit their live posts; otherwise a published post is locked and
+ * posts go through IN_REVIEW for an editor to publish.
  */
 export async function PATCH(request: NextRequest, { params }: Ctx) {
   try {
@@ -41,10 +41,10 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
     const existing = await ownPost(id, user.id);
     if (!existing) return NextResponse.json({ error: "Post not found" }, { status: 404 });
 
-    if (existing.status === "PUBLISHED" && !profile.trusted) {
+    if (existing.status === "PUBLISHED" && !canPublishDirectly(profile)) {
       throw new ForbiddenError("This post is live. Ask an editor if it needs changes.");
     }
-    if (body.status === "PUBLISHED" && !profile.trusted) {
+    if (body.status === "PUBLISHED" && !canPublishDirectly(profile)) {
       throw new ForbiddenError("Submit your post for review — an editor will publish it.");
     }
 
@@ -91,6 +91,15 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
         resourceType: "BlogPost",
         resourceId: id,
         metadata: { from: existing.status, to: post.status },
+      });
+    }
+    if (publishing) {
+      // No review step any more — keep editors in the loop on what went live.
+      await notifyPermissionHolders("cms.publish", {
+        type: "GENERAL",
+        title: "Writer published a blog post",
+        body: `${profile.displayName}: "${post.title}"`,
+        linkUrl: `/admin/blog/${id}/edit`,
       });
     }
     if (submitting) {

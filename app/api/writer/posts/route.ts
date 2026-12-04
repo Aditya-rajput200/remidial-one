@@ -7,7 +7,7 @@ import { notifyPermissionHolders } from "@/lib/notifications/create";
 import { sanitizeBlogHtml } from "@/lib/blog/sanitize";
 import { uniqueBlogSlug } from "@/lib/blog/slugify";
 import { requireApprovedWriter } from "@/lib/writers/auth";
-import { countWords, MIN_SUBMISSION_WORDS, writerPostSchema } from "@/lib/writers/posts";
+import { countWords, MIN_SUBMISSION_WORDS, writerPostSchema, canPublishDirectly } from "@/lib/writers/posts";
 
 export async function GET() {
   try {
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     const { user, profile } = await requireApprovedWriter();
     const body = writerPostSchema.parse(await request.json());
 
-    if (body.status === "PUBLISHED" && !profile.trusted) {
+    if (body.status === "PUBLISHED" && !canPublishDirectly(profile)) {
       throw new ForbiddenError("Submit your post for review — an editor will publish it.");
     }
     const content = sanitizeBlogHtml(body.content);
@@ -79,6 +79,15 @@ export async function POST(request: NextRequest) {
       resourceId: post.id,
       metadata: { status: post.status },
     });
+    if (post.status === "PUBLISHED") {
+      // No review step any more — keep editors in the loop on what went live.
+      await notifyPermissionHolders("cms.publish", {
+        type: "GENERAL",
+        title: "Writer published a blog post",
+        body: `${profile.displayName}: "${post.title}"`,
+        linkUrl: `/admin/blog/${post.id}/edit`,
+      });
+    }
     if (post.status === "IN_REVIEW") {
       await notifyPermissionHolders("cms.publish", {
         type: "GENERAL",

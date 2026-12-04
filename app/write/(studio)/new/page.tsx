@@ -10,7 +10,11 @@ export default function WriterNewPostPage() {
     <div>
       <PageHeader
         title="New post"
-        description="Drafts autosave. When it's ready (300+ words), submit it for review — an editor will publish it under your name."
+        description={
+          trusted
+            ? "Drafts autosave. When it's ready (300+ words), press Publish and it goes live under your name."
+            : "Drafts autosave. When it's ready (300+ words), submit it for review — an editor will publish it under your name."
+        }
       />
       <BlogEditor mode="writer" trustedWriter={trusted} />
     </div>

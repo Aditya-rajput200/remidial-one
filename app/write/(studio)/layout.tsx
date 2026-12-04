@@ -8,6 +8,7 @@ import { DashboardShellSkeleton } from "@/components/dashboard/DashboardShellSke
 import { WriterStudioProvider } from "@/components/writer/WriterStudioContext";
 import { WriterShell } from "@/components/writer/WriterShell";
 import { getWriterContext, writerHomePath } from "@/lib/writers/auth";
+import { canPublishDirectly } from "@/lib/writers/posts";
 
 export const metadata: Metadata = {
   title: "Writer Studio",
@@ -41,7 +42,7 @@ async function WriterGate({ children }: { children: ReactNode }) {
 
   return (
     <SessionProvider initialSession={initialSession}>
-      <WriterStudioProvider value={{ displayName: profile.displayName, slug: profile.slug, trusted: profile.trusted }}>
+      <WriterStudioProvider value={{ displayName: profile.displayName, slug: profile.slug, trusted: canPublishDirectly(profile) }}>
         <WriterShell>{children}</WriterShell>
       </WriterStudioProvider>
     </SessionProvider>

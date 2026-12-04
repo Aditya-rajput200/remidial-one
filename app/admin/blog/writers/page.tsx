@@ -97,9 +97,7 @@ function WriterCard({ writer, onChanged }: { writer: WriterRow; onChanged: () =>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-lg font-semibold text-ink">{writer.displayName}</h2>
-            {writer.trusted ? (
-              <span className="rounded-full bg-lime-soft px-2 py-0.5 text-[11px] font-semibold uppercase text-ink">Trusted</span>
-            ) : null}
+
             {writer.user.role !== "WRITER" ? (
               <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold uppercase text-muted">
                 {writer.user.role.toLowerCase()} account
@@ -229,19 +227,9 @@ function WriterCard({ writer, onChanged }: { writer: WriterRow; onChanged: () =>
           ) : null}
           {writer.status === "APPROVED" ? (
             <>
-              <Button
-                size="sm"
-                variant="secondary-outline"
-                disabled={busy}
-                onClick={() =>
-                  act(
-                    { action: "set_trusted", trusted: !writer.trusted },
-                    writer.trusted ? "Posts will need review again" : "Writer can now publish directly",
-                  )
-                }
-              >
-                {writer.trusted ? "Require review" : "Mark trusted (publish directly)"}
-              </Button>
+              {/* Every approved writer publishes directly now (lib/writers/posts.ts
+                  WRITERS_PUBLISH_DIRECTLY), so the per-writer "trusted" switch
+                  is hidden — it only matters if the review loop is turned back on. */}
               <Button size="sm" variant="ghost" disabled={busy} onClick={() => setReasonFor("suspend")}>
                 Suspend
               </Button>

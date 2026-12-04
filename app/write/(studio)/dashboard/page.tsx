@@ -38,7 +38,7 @@ export default function WriterDashboardPage() {
         title={`Hi, ${studio.displayName.split(" ")[0]}`}
         description={
           studio.trusted
-            ? "You're a trusted writer — your posts publish straight away."
+            ? "Write and publish — your posts go live on the blog straight away."
             : "Write, submit for review, and track your published articles."
         }
         action={

@@ -7,6 +7,18 @@ export const writerPostSchema = createBlogPostSchema
   .extend({ status: writerPostStatusSchema.default("DRAFT") });
 export const writerPostUpdateSchema = writerPostSchema.partial();
 
+/**
+ * Approved writers publish straight to the blog — no editor review step
+ * (decision 2026-12-05). Flip to false to bring back the review loop for
+ * everyone except writers an editor has marked "trusted".
+ */
+export const WRITERS_PUBLISH_DIRECTLY = true;
+
+/** Whether this approved writer may publish (and edit live posts) without review. */
+export function canPublishDirectly(profile: { trusted: boolean }): boolean {
+  return WRITERS_PUBLISH_DIRECTLY || profile.trusted;
+}
+
 /** Submissions below this length are thin content — bounce them before an editor sees them. */
 export const MIN_SUBMISSION_WORDS = 300;
 
