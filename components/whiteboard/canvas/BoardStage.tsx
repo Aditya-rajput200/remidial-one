@@ -129,12 +129,32 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
   const isFollowingPresenter = useWhiteboardStore((s) => s.isFollowingPresenter);
   const dark = useBoardThemeStore((s) => s.dark);
 
+  // Auto-rotate: when the board's box changes size — a tablet turned between
+  // portrait and landscape, a window resize, the mobile URL bar showing —
+  // keep the point that was in the middle of the screen in the middle. On a
+  // real orientation flip also zoom so the same WIDTH of board stays visible,
+  // so writing that filled the screen isn't cut off at the sides.
+  const prevSizeRef = useRef({ width: 0, height: 0 });
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
     const observer = new ResizeObserver((entries) => {
       const entry = entries[0];
-      if (entry) setSize({ width: entry.contentRect.width, height: entry.contentRect.height });
+      if (!entry) return;
+      const { width, height } = entry.contentRect;
+      const prev = prevSizeRef.current;
+      prevSizeRef.current = { width, height };
+      setSize({ width, height });
+      // Hidden (display:none → 0×0) or first measurement: nothing to keep.
+      if (!prev.width || !prev.height || !width || !height) return;
+      if (prev.width === width && prev.height === height) return;
+      const rotated = prev.width > prev.height !== width > height;
+      setStageTransform((t) => {
+        const centreX = (prev.width / 2 - t.x) / t.scale;
+        const centreY = (prev.height / 2 - t.y) / t.scale;
+        const scale = rotated ? clamp(t.scale * (width / prev.width), MIN_ZOOM, MAX_ZOOM) : t.scale;
+        return { scale, x: width / 2 - centreX * scale, y: height / 2 - centreY * scale };
+      });
     });
     observer.observe(el);
     return () => observer.disconnect();

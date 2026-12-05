@@ -168,7 +168,7 @@ export function DemoClassroom({
                 style={{ display: "flex", flexDirection: "column", flex: "1 1 0%", minHeight: 0 }}
                 onDisconnected={onLeave}
               >
-                <VideoStage compact={isBoardActive} />
+                <VideoStage compact={isBoardActive} onUseWhiteboard={() => setBoardActive(true)} />
                 <RoomAudioRenderer />
                 <SessionSoundCues />
               </LiveKitRoom>

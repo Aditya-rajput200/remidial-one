@@ -14,6 +14,7 @@ import { Track, type Participant } from "livekit-client";
 import { MicOff } from "lucide-react";
 import clsx from "clsx";
 import { Avatar } from "@/components/ui/Avatar";
+import { ScreenShareButton } from "@/components/session/ScreenShareButton";
 
 function getAvatarUrl(participant: Participant): string | undefined {
   if (!participant.metadata) return undefined;
@@ -77,6 +78,8 @@ type Props = {
   compact?: boolean;
   /** An invisible observer can't publish anything, so the mic/camera/share controls would only fail. */
   observer?: boolean;
+  /** Opens the whiteboard — offered as the fallback where screen sharing isn't possible (tablets). */
+  onUseWhiteboard?: () => void;
 };
 
 /** Identifies a track for React keys — participant + source is unique across
@@ -95,7 +98,7 @@ function trackKey(trackRef: TrackReferenceOrPlaceholder): string {
  * for use as the floating PiP while the whiteboard is active (see
  * app/session/[id]/room/page.tsx) — full mode is the default main view.
  */
-export function VideoStage({ compact = false, observer = false }: Props) {
+export function VideoStage({ compact = false, observer = false, onUseWhiteboard }: Props) {
   const tracks = useTracks([
     { source: Track.Source.Camera, withPlaceholder: true },
     { source: Track.Source.ScreenShare, withPlaceholder: false },
@@ -155,11 +158,14 @@ export function VideoStage({ compact = false, observer = false }: Props) {
         </div>
       )}
       {!compact && !observer && (
-        <div className="border-t border-white/10 bg-ink/95 px-2 py-1.5">
+        <div className="flex items-center justify-center gap-2 border-t border-white/10 bg-ink/95 px-2 py-1.5">
+          {/* LiveKit's own share button hides itself on tablets — ours stays
+              and explains (see ScreenShareButton). */}
           <ControlBar
             variation="minimal"
-            controls={{ microphone: true, camera: true, screenShare: true, leave: false, chat: false, settings: false }}
+            controls={{ microphone: true, camera: true, screenShare: false, leave: false, chat: false, settings: false }}
           />
+          <ScreenShareButton onUseWhiteboard={onUseWhiteboard} />
         </div>
       )}
     </div>

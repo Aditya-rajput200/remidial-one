@@ -249,7 +249,7 @@ export default function SessionRoomPage(props: PageProps<"/session/[id]/room">) 
                   router.push(dashboardHref);
                 }}
               >
-                <VideoStage compact={isBoardActive} observer={isHiddenObserver} />
+                <VideoStage compact={isBoardActive} observer={isHiddenObserver} onUseWhiteboard={() => setBoardActive(true)} />
                 <RoomAudioRenderer />
                 <SessionSoundCues />
               </LiveKitRoom>
