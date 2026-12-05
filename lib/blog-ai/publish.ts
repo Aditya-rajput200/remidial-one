@@ -2,6 +2,7 @@ import "server-only";
 import { revalidatePath } from "next/cache";
 import { SITE_URL } from "@/lib/seo";
 import { pingIndexNow } from "@/lib/blog-ai/indexnow";
+import { releasePathForLivePage } from "@/lib/seo/urlRedirects";
 
 /**
  * Post-publish side effects shared by the approve route (and any future
@@ -11,6 +12,8 @@ import { pingIndexNow } from "@/lib/blog-ai/indexnow";
  */
 export async function propagatePublishedPost(slug: string): Promise<{ liveUrl: string; indexNow: string }> {
   const liveUrl = `${SITE_URL}/blog/${slug}`;
+  // The post is live at this URL now — a redirect parked there would hide it.
+  await releasePathForLivePage(`/blog/${slug}`);
 
   try {
     // The public pages use time-based ISR (revalidate = 60); nudge them so

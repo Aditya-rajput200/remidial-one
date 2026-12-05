@@ -6,6 +6,7 @@ import { recordAuditLog } from "@/lib/audit/log";
 import { sanitizeBlogHtml } from "@/lib/blog/sanitize";
 import { contentUpdatedPatch } from "@/lib/blog/contentUpdate";
 import { uniqueBlogSlug } from "@/lib/blog/slugify";
+import { recordUrlChange, releasePathForLivePage } from "@/lib/seo/urlRedirects";
 import { updateBlogPostSchema } from "@/lib/validation/blog";
 import { createNotification } from "@/lib/notifications/create";
 
@@ -97,6 +98,15 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         ...contentStamp,
       },
     });
+
+    // URL bookkeeping: a live post moved → old URL 301s to the new one (and
+    // older redirects are re-pointed, no chains); a post going live at a
+    // URL → any redirect parked on that URL is removed.
+    if (existing.status === "PUBLISHED" && slug !== existing.slug) {
+      await recordUrlChange(`/blog/${existing.slug}`, `/blog/${slug}`, user.id, `Post renamed: "${post.title}"`);
+    } else if (post.status === "PUBLISHED") {
+      await releasePathForLivePage(`/blog/${slug}`);
+    }
 
     await recordAuditLog({
       actorId: user.id,

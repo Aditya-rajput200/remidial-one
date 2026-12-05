@@ -7,6 +7,7 @@ import { notifyPermissionHolders } from "@/lib/notifications/create";
 import { sanitizeBlogHtml } from "@/lib/blog/sanitize";
 import { uniqueBlogSlug } from "@/lib/blog/slugify";
 import { requireApprovedWriter } from "@/lib/writers/auth";
+import { releasePathForLivePage } from "@/lib/seo/urlRedirects";
 import { canPublishDirectly, countWords, MIN_SUBMISSION_WORDS, WRITER_POST_SELECT, writerPostUpdateSchema } from "@/lib/writers/posts";
 import { contentUpdatedPatch } from "@/lib/blog/contentUpdate";
 
@@ -105,6 +106,7 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
         metadata: { from: existing.status, to: post.status },
       });
     }
+    if (publishing) await releasePathForLivePage(`/blog/${post.slug}`);
     if (publishing) {
       // No review step any more — keep editors in the loop on what went live.
       await notifyPermissionHolders("cms.publish", {

@@ -1660,6 +1660,38 @@ enum BlogStatus {
   CHANGES_REQUESTED
 }
 
+// Runtime URL redirects (2026-12-05), managed at /admin/redirects and
+// applied by proxy.ts — no deploy needed. MANUAL rows are created by an
+// editor (301 permanent or 302 temporary); AUTO_URL_CHANGE rows are written
+// automatically when a live URL changes (e.g. a published post's slug), so
+// the old URL keeps its links and rankings. Hard-coded consolidations still
+// live in lib/seo/redirects.ts (next.config.ts) and win over these.
+enum RedirectKind {
+  MANUAL
+  AUTO_URL_CHANGE
+}
+
+model UrlRedirect {
+  id          String       @id @default(cuid())
+  /// Path only, normalised: leading "/", no trailing "/", no query/hash.
+  source      String       @unique
+  /// A site path ("/blog/new-slug") or an absolute https:// URL.
+  destination String
+  /// 301 (permanent — passes SEO value) or 302 (temporary).
+  statusCode  Int          @default(301)
+  kind        RedirectKind @default(MANUAL)
+  note        String?
+  active      Boolean      @default(true)
+  hits        Int          @default(0)
+  lastHitAt   DateTime?
+  createdById String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([active])
+  @@index([destination])
+}
+
 // A marketing blog post, authored via the admin CMS editor. Gated by the
 // existing cms.read/cms.update/cms.publish permissions (see
 // lib/auth/permissions.ts) rather than a new permission set — publishing

@@ -1,4 +1,5 @@
 import {
+  Shuffle,
   LayoutDashboard,
   BookOpen,
   UsersRound,
@@ -131,6 +132,8 @@ export const adminNav: DashboardNavItem[] = [
   { label: "Question Coverage", href: "/admin/question-coverage", icon: BarChart3, permission: "questions.review" },
   // Guest blog writers (2026-12-02), appended per the note above.
   { label: "Blog Writers", href: "/admin/blog/writers", icon: BadgeCheck, permission: "cms.read" },
+  // Runtime 301/302 redirects (2026-12-05), appended per the note above.
+  { label: "Redirects", href: "/admin/redirects", icon: Shuffle, permission: "cms.read" },
   // Learning plans (Plan A / A+) & class-wise fees (2026-12-03), appended per the note above.
   { label: "Learning Plans", href: "/admin/plans", icon: Layers, permission: "packages.manage" },
   // Public enrollment + paid demos (2026-12-03), appended per the note above.

@@ -4,6 +4,7 @@ import { SITE_URL } from "@/lib/seo";
 import { sitemapEntries, type SitemapGroup } from "@/lib/seo/inventory";
 import { isRedirectedPath } from "@/lib/seo/redirects";
 import { contentModifiedAt } from "@/lib/blog/contentUpdate";
+import { activeRedirectSources } from "@/lib/seo/urlRedirects";
 
 // Split sitemaps, one per page family, behind a sitemap index at /sitemap.xml.
 // Splitting matters for the plan's batch-publishing gate: Search Console
@@ -17,6 +18,13 @@ export const SITEMAP_FILES: SitemapFile[] = ["pages", "tuition", "learn", "skill
 export type SitemapUrl = { loc: string; lastmod: string; priority?: number };
 
 export async function sitemapUrls(file: SitemapFile): Promise<SitemapUrl[]> {
+  // A URL with a runtime redirect (/admin/redirects) must never be listed.
+  const redirected = await activeRedirectSources();
+  const urls = await collectSitemapUrls(file);
+  return urls.filter((u) => !redirected.has(u.loc.replace(SITE_URL, "") || "/"));
+}
+
+async function collectSitemapUrls(file: SitemapFile): Promise<SitemapUrl[]> {
   if (file === "blog") {
     const posts = await prisma.blogPost.findMany({
       where: { status: "PUBLISHED" },

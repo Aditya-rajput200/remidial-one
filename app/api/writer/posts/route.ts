@@ -8,6 +8,7 @@ import { sanitizeBlogHtml } from "@/lib/blog/sanitize";
 import { uniqueBlogSlug } from "@/lib/blog/slugify";
 import { requireApprovedWriter } from "@/lib/writers/auth";
 import { countWords, MIN_SUBMISSION_WORDS, writerPostSchema, canPublishDirectly } from "@/lib/writers/posts";
+import { releasePathForLivePage } from "@/lib/seo/urlRedirects";
 
 export async function GET() {
   try {
@@ -80,6 +81,7 @@ export async function POST(request: NextRequest) {
       resourceId: post.id,
       metadata: { status: post.status },
     });
+    if (post.status === "PUBLISHED") await releasePathForLivePage(`/blog/${post.slug}`);
     if (post.status === "PUBLISHED") {
       // No review step any more — keep editors in the loop on what went live.
       await notifyPermissionHolders("cms.publish", {

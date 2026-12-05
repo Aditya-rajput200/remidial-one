@@ -11,6 +11,7 @@ const disallow = [
   "/session/",
   "/assessment/",
   "/book/",
+  "/seo-pages",
 ];
 
 // Named explicitly (rather than relying only on the "*" rule) so AI Overviews,

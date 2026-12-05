@@ -21,6 +21,11 @@ const nextConfig: NextConfig = {
       static: 300,
     },
   },
+  // /seo-pages lists every route by reading app/**/page.tsx at request time
+  // (lib/seo/routeScan.ts) — ship those files with that one route.
+  outputFileTracingIncludes: {
+    "/seo-pages": ["./app/**/page.tsx", "./app/**/page.ts"],
+  },
   poweredByHeader: false,
   async headers() {
     return [
