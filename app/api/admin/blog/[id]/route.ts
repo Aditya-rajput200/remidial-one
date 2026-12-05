@@ -4,6 +4,7 @@ import { requirePermission } from "@/lib/auth/rbac";
 import { errorResponse } from "@/lib/api/respond";
 import { recordAuditLog } from "@/lib/audit/log";
 import { sanitizeBlogHtml } from "@/lib/blog/sanitize";
+import { contentUpdatedPatch } from "@/lib/blog/contentUpdate";
 import { uniqueBlogSlug } from "@/lib/blog/slugify";
 import { updateBlogPostSchema } from "@/lib/validation/blog";
 import { createNotification } from "@/lib/notifications/create";
@@ -68,6 +69,14 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     // A title edit alone doesn't change the slug — leave it alone so
     // published links don't silently break; only an explicit slug edit does.
     const slug = body.slug && body.slug !== existing.slug ? await uniqueBlogSlug(body.slug, id) : existing.slug;
+    const content = body.content !== undefined ? sanitizeBlogHtml(body.content) : undefined;
+    // Public "Updated" date moves only on first publish or a material text edit.
+    const contentStamp = contentUpdatedPatch(existing, {
+      status: body.status ?? existing.status,
+      title: body.title,
+      excerpt: body.excerpt,
+      content,
+    });
 
     const post = await prisma.blogPost.update({
       where: { id },
@@ -75,7 +84,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         ...(body.title !== undefined ? { title: body.title } : {}),
         slug,
         ...(body.excerpt !== undefined ? { excerpt: body.excerpt } : {}),
-        ...(body.content !== undefined ? { content: sanitizeBlogHtml(body.content) } : {}),
+        ...(content !== undefined ? { content } : {}),
         ...(body.coverImageUrl !== undefined ? { coverImageUrl: body.coverImageUrl } : {}),
         ...(body.category !== undefined ? { category: body.category } : {}),
         ...(body.tags !== undefined ? { tags: body.tags } : {}),
@@ -85,6 +94,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         ...(isPublishing ? { publishedAt: new Date(), reviewNote: null } : {}),
         ...(reviewingOthers ? { reviewedById: user.id, reviewedAt: new Date() } : {}),
         ...(requestingChanges ? { reviewNote: body.reviewNote } : {}),
+        ...contentStamp,
       },
     });
 

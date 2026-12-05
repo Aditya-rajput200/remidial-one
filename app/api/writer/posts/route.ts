@@ -68,6 +68,7 @@ export async function POST(request: NextRequest) {
         status: body.status,
         submittedAt: body.status === "DRAFT" ? null : now,
         publishedAt: body.status === "PUBLISHED" ? now : null,
+        contentUpdatedAt: body.status === "PUBLISHED" ? now : null,
         authorId: user.id,
       },
     });

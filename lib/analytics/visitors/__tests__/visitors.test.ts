@@ -39,6 +39,13 @@ describe("classifySource", () => {
     });
     expect(classifySource({})).toEqual({ channel: "direct", source: "(direct) / (none)" });
   });
+  it("labels Android Google app referrals (Discover's home) separately, still organic", () => {
+    expect(classifySource({ referrerHost: "com.google.android.googlequicksearchbox" })).toEqual({
+      channel: "organic",
+      source: "google app / discover",
+    });
+    expect(classifySource({ referrerHost: "www.google.com" })).toEqual({ channel: "organic", source: "google / organic" });
+  });
   it("treats self-referrals as direct", () => {
     expect(classifySource({ referrerHost: "remedial-one.in", ownHost: "www.remedial-one.in" }).channel).toBe("direct");
   });

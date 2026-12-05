@@ -1,11 +1,32 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ImageUp, Loader2, X } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ImageUp, Loader2, X } from "lucide-react";
 import { toast } from "@/lib/toast";
+import { MIN_COVER_WIDTH, coverTooSmallMessage, readImageSize } from "@/lib/blog/coverSize";
 
 const ACCEPTED_TYPES = "image/png,image/jpeg,image/webp";
+
+type Size = { width: number; height: number };
+
+/** Natural size of an already-uploaded cover (the raw URL, not a next/image variant). */
+function useRemoteImageSize(url: string | null): Size | null {
+  const [size, setSize] = useState<{ url: string; size: Size } | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    let cancelled = false;
+    const img = new window.Image();
+    img.onload = () => {
+      if (!cancelled) setSize({ url, size: { width: img.naturalWidth, height: img.naturalHeight } });
+    };
+    img.src = url;
+    return () => {
+      cancelled = true;
+    };
+  }, [url]);
+  return size && size.url === url ? size.size : null;
+}
 
 export function BlogCoverUploader({
   coverImageUrl,
@@ -19,11 +40,20 @@ export function BlogCoverUploader({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const coverSize = useRemoteImageSize(coverImageUrl);
 
   async function handleFile(file: File) {
+    // Fast client-side check; the upload API enforces the same rule.
+    const size = await readImageSize(file);
+    if (size && size.width < MIN_COVER_WIDTH) {
+      toast.error(coverTooSmallMessage(size.width));
+      return;
+    }
+
     setBusy(true);
     const formData = new FormData();
     formData.append("file", file);
+    formData.append("purpose", "cover");
     const response = await fetch(uploadUrl, { method: "POST", body: formData });
     const body = await response.json().catch(() => ({}));
     setBusy(false);
@@ -34,6 +64,8 @@ export function BlogCoverUploader({
     onChange(body.url);
     toast.success("Cover image uploaded");
   }
+
+  const discoverReady = coverSize ? coverSize.width >= MIN_COVER_WIDTH : null;
 
   return (
     <div className="flex flex-col gap-2">
@@ -74,6 +106,21 @@ export function BlogCoverUploader({
           }}
         />
       </div>
+      {coverImageUrl && coverSize ? (
+        discoverReady ? (
+          <p className="inline-flex items-center gap-1.5 text-xs text-muted">
+            <CheckCircle2 className="h-3.5 w-3.5 text-lime-ink" aria-hidden />
+            Discover-ready · {coverSize.width}×{coverSize.height}px
+          </p>
+        ) : (
+          <p className="inline-flex items-center gap-1.5 text-xs text-warning">
+            <AlertTriangle className="h-3.5 w-3.5" aria-hidden />
+            {coverSize.width}px wide — too small for Google Discover. Replace with an image at least {MIN_COVER_WIDTH}px wide.
+          </p>
+        )
+      ) : !coverImageUrl ? (
+        <p className="text-xs text-muted-2">At least {MIN_COVER_WIDTH}px wide (1600×900 works best). No text or logos in the image.</p>
+      ) : null}
     </div>
   );
 }

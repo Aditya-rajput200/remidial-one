@@ -18,13 +18,30 @@ import { buildMetadata, articleJsonLd, faqJsonLd } from "@/lib/seo";
 import { BYLINE_AUTHOR_SELECT, bylineToPerson, resolveByline, writerProfileToByline } from "@/lib/blog/byline";
 import { addHeadingAnchors } from "@/lib/blog/headings";
 import { getRelatedPosts } from "@/lib/blog/listing";
+import { contentModifiedAt } from "@/lib/blog/contentUpdate";
+import { COVER_RATIOS, blogCoverImageUrl, blogCoverImageUrls } from "@/lib/blog/coverImages";
 
 export const revalidate = 60;
 
-// Nothing is built ahead of time, but returning a list (even empty) makes each
-// post render once and be cached: <title>/canonical go in <head>, not streamed.
-export function generateStaticParams() {
-  return [];
+// The newest published posts are prerendered at build so the first visitor
+// (and Googlebot) after a deploy gets cached HTML — rendering a post on demand
+// took 3–9 s cold. Older posts still render once on first request and are then
+// cached. Returning a list (even empty) also keeps <title>/canonical in <head>.
+// If the database can't be reached at build time, nothing is prerendered.
+const PRERENDER_POSTS = 100;
+
+export async function generateStaticParams() {
+  try {
+    const posts = await prisma.blogPost.findMany({
+      where: { status: "PUBLISHED" },
+      orderBy: { publishedAt: "desc" },
+      take: PRERENDER_POSTS,
+      select: { slug: true },
+    });
+    return posts.map((p) => ({ slug: p.slug }));
+  } catch {
+    return [];
+  }
 }
 
 // Edits within a day of publishing are just launch polish — don't show
@@ -59,19 +76,27 @@ export async function generateMetadata({
     description: post.seoDescription || post.excerpt,
     path: `/blog/${post.slug}`,
     ogType: "article",
+    // The post's own cover cropped to 1200x675 (or a branded title card when
+    // there's no cover) — what Google Discover and social shares pick up.
+    image: { url: blogCoverImageUrl(post.slug, "16x9", post.updatedAt), alt: post.title, ...COVER_RATIOS["16x9"] },
   });
   return {
     ...metadata,
     authors: [{ name: byline.name, ...(byline.path ? { url: byline.path } : {}) }],
+    // og/twitter title = the human headline (what Discover cards and shares
+    // show); <title> keeps the keyword-led SEO title. Site name is carried by
+    // og:site_name, so no " | Remedial One" suffix here.
     openGraph: {
       ...metadata.openGraph,
+      title: post.title,
       type: "article",
       publishedTime: (post.publishedAt ?? post.createdAt).toISOString(),
-      modifiedTime: post.updatedAt.toISOString(),
+      modifiedTime: contentModifiedAt(post).toISOString(),
       authors: [byline.name],
       section: post.category ?? undefined,
       tags: post.tags,
     },
+    twitter: { ...metadata.twitter, title: post.title },
   };
 }
 
@@ -83,7 +108,10 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
   const wordCount = post.content.replace(/<[^>]+>/g, " ").trim().split(/\s+/).filter(Boolean).length;
   const readTimeMinutes = Math.max(1, Math.ceil(wordCount / 200));
   const publishedAt = post.publishedAt ?? post.createdAt;
-  const wasUpdated = post.updatedAt.getTime() - publishedAt.getTime() > MEANINGFUL_UPDATE_MS;
+  // contentUpdatedAt moves only on material text edits (lib/blog/contentUpdate.ts);
+  // updatedAt also moves on tag/cover/SEO tweaks, so it only versions the og image URLs.
+  const modifiedAt = contentModifiedAt(post);
+  const wasUpdated = modifiedAt.getTime() - publishedAt.getTime() > MEANINGFUL_UPDATE_MS;
   const fmt = (d: Date) => d.toLocaleDateString("en-IN", { month: "short", day: "numeric", year: "numeric" });
 
   const byline = resolveByline(post);
@@ -121,8 +149,8 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           author: bylineToPerson(byline),
           reviewer: reviewer ? { name: reviewer.name, path: reviewer.path } : null,
           publishedAt: publishedAt.toISOString(),
-          updatedAt: post.updatedAt.toISOString(),
-          imageUrl: post.coverImageUrl,
+          updatedAt: modifiedAt.toISOString(),
+          imageUrls: blogCoverImageUrls(post.slug, post.updatedAt),
           section: post.category,
           keywords: post.tags,
           wordCount,
@@ -175,7 +203,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                   {wasUpdated ? (
                     <span className="inline-flex items-center gap-1.5">
                       <RefreshCw className="h-3.5 w-3.5" aria-hidden />
-                      Updated <time dateTime={post.updatedAt.toISOString()}>{fmt(post.updatedAt)}</time>
+                      Updated <time dateTime={modifiedAt.toISOString()}>{fmt(modifiedAt)}</time>
                     </span>
                   ) : null}
                   <span className="inline-flex items-center gap-1.5">
@@ -223,7 +251,7 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
               authorKind={byline.kind}
               reviewerName={reviewer?.name ?? null}
               reviewedAt={post.reviewedAt}
-              updatedAt={wasUpdated ? post.updatedAt : null}
+              updatedAt={wasUpdated ? modifiedAt : null}
             />
 
             <AuthorBox byline={byline} postCount={authorPostCount} />

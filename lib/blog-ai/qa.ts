@@ -5,6 +5,7 @@ import { serializeDraft, type SerializedDraft } from "@/lib/blog-ai/serialize";
 import { normalizeSourcedFacts } from "@/lib/blog-ai/facts";
 import type { QaReport } from "@/lib/validation/blog-ai";
 import { Prisma } from "@/lib/generated/prisma/client";
+import { headlineChecklist } from "@/lib/blog/headline";
 
 export type QaForDraftResult =
   | { ok: true; draft: SerializedDraft; report: QaReport; tokensUsed: number }
@@ -40,6 +41,14 @@ export async function runQaForDraft(draftId: string, contentOverride?: string): 
     metaDescription: draft.metaDescription ?? "",
     sourcedFacts,
   });
+
+  if (result.ok) {
+    // Deterministic Google Discover headline checks ride along with the AI
+    // review; a failed one (click-bait, ALL CAPS, guarantees) blocks "ready".
+    const headlineRows = headlineChecklist(draft.title || draft.topic);
+    result.report.checklist = [...headlineRows, ...result.report.checklist.filter((c) => !c.check.startsWith("Headline (Google Discover)"))];
+    if (headlineRows.some((r) => r.status === "fail")) result.report.verdict = "NEEDS_REVISION";
+  }
 
   if (!result.ok) {
     // Still bill the tokens the failed call consumed, if any.

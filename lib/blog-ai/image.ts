@@ -118,12 +118,18 @@ export function buildCoverPrompt(input: {
   industry: string;
   city: string;
 }): string {
+  // Tuned for Google Discover: Discover favours real-looking, high-resolution
+  // photos of people and scenes, and demotes text-heavy or logo images. The
+  // subject sits in the centre so the 16:9, 4:3 and 1:1 crops served by
+  // /og/blog/[slug]/[ratio] all keep it in frame.
   return [
-    `Editorial hero illustration for a blog article titled "${input.title}".`,
+    `Editorial photograph for a blog article titled "${input.title}".`,
     `Theme: ${input.primaryKeyword}, in the context of ${input.industry}.`,
-    "Style: modern flat vector illustration, soft depth, calm and trustworthy, education-focused,",
-    "generous negative space, cohesive limited palette with a fresh green accent.",
-    "Absolutely no text, no words, no letters, no logos, no watermarks.",
-    "Wide 3:2 composition suitable for a website header.",
+    `Setting: ${input.city || "India"}${/india/i.test(input.city) ? "" : ", India"}.`,
+    "Show a natural, candid scene, e.g. an Indian student studying at home or a parent and child working through a lesson,",
+    "warm natural light, shallow depth of field, authentic everyday setting, realistic skin tones, calm and hopeful mood.",
+    "Main subject centred with space around it so the image can be cropped to wide, 4:3 or square.",
+    "Absolutely no text, no words, no letters, no numbers, no logos, no watermarks, no borders.",
+    "High resolution, sharp focus, wide landscape composition.",
   ].join(" ");
 }

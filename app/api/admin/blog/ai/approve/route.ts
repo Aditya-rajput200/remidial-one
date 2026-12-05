@@ -15,6 +15,7 @@ import {
 import { propagatePublishedPost } from "@/lib/blog-ai/publish";
 import { normalizeSourcedFacts, sourcesMarkdownBlock } from "@/lib/blog-ai/facts";
 import { computeReviewDueAt } from "@/lib/blog-ai/freshness";
+import { contentUpdatedPatch } from "@/lib/blog/contentUpdate";
 import { Prisma } from "@/lib/generated/prisma/client";
 
 export const maxDuration = 60;
@@ -70,6 +71,15 @@ export async function POST(request: NextRequest) {
       : Prisma.DbNull;
 
     // Create the BlogPost (or update it, if this draft was published before).
+    // A re-publish only moves the public "Updated" date for a material edit.
+    const previous = draft.blogPostId
+      ? await prisma.blogPost.findUnique({
+          where: { id: draft.blogPostId },
+          select: { status: true, title: true, excerpt: true, content: true },
+        })
+      : null;
+    const now = new Date();
+    const contentStamp = contentUpdatedPatch(previous, { status: "PUBLISHED", title, excerpt, content: html }, now);
     const post = draft.blogPostId
       ? await prisma.blogPost.update({
           where: { id: draft.blogPostId },
@@ -83,6 +93,7 @@ export async function POST(request: NextRequest) {
             seoDescription: metaDescription || null,
             faqSchema,
             status: "PUBLISHED",
+            ...contentStamp,
           },
         })
       : await prisma.blogPost.create({
@@ -98,7 +109,8 @@ export async function POST(request: NextRequest) {
             seoDescription: metaDescription || null,
             faqSchema,
             status: "PUBLISHED",
-            publishedAt: new Date(),
+            publishedAt: now,
+            contentUpdatedAt: now,
             authorId: user.id,
           },
         });

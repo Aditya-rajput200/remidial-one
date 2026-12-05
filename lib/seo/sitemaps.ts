@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db/prisma";
 import { SITE_URL } from "@/lib/seo";
 import { sitemapEntries, type SitemapGroup } from "@/lib/seo/inventory";
 import { isRedirectedPath } from "@/lib/seo/redirects";
+import { contentModifiedAt } from "@/lib/blog/contentUpdate";
 
 // Split sitemaps, one per page family, behind a sitemap index at /sitemap.xml.
 // Splitting matters for the plan's batch-publishing gate: Search Console
@@ -19,8 +20,9 @@ export async function sitemapUrls(file: SitemapFile): Promise<SitemapUrl[]> {
   if (file === "blog") {
     const posts = await prisma.blogPost.findMany({
       where: { status: "PUBLISHED" },
-      select: { slug: true, updatedAt: true },
-      orderBy: { updatedAt: "desc" },
+      // lastmod = last material text change, not every save (honest freshness).
+      select: { slug: true, contentUpdatedAt: true, publishedAt: true, createdAt: true },
+      orderBy: { publishedAt: "desc" },
     });
     // Author pages (E-E-A-T) — only approved writers with at least one live post.
     const authors = await prisma.writerProfile.findMany({
@@ -30,7 +32,7 @@ export async function sitemapUrls(file: SitemapFile): Promise<SitemapUrl[]> {
     return [
       ...posts
         .filter((p) => !isRedirectedPath(`/blog/${p.slug}`))
-        .map((p) => ({ loc: `${SITE_URL}/blog/${p.slug}`, lastmod: p.updatedAt.toISOString().slice(0, 10), priority: 0.5 })),
+        .map((p) => ({ loc: `${SITE_URL}/blog/${p.slug}`, lastmod: contentModifiedAt(p).toISOString().slice(0, 10), priority: 0.5 })),
       ...authors.map((a) => ({
         loc: `${SITE_URL}/blog/authors/${a.slug}`,
         lastmod: a.updatedAt.toISOString().slice(0, 10),

@@ -75,6 +75,7 @@ export const blogAiApi = {
   uploadCover: async (id: string, file: File) => {
     const form = new FormData();
     form.append("file", file);
+    form.append("purpose", "cover"); // server enforces the 1200px Discover minimum
     const up = await fetch("/api/admin/blog/upload", { method: "POST", body: form });
     const upJson = await up.json().catch(() => ({}));
     if (!up.ok) throw new Error(upJson?.error || `Upload failed (${up.status})`);

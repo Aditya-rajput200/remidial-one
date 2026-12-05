@@ -9,6 +9,7 @@ import { cn } from "@/lib/cn";
 import { Button } from "@/components/ui/Button";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SkeletonTable } from "@/components/dashboard/DashboardSkeletons";
+import { DiscoverReadinessCard } from "@/components/admin/blog/DiscoverReadinessCard";
 import { confirmToast, toast, toastResponseError } from "@/lib/toast";
 
 type PostRow = {
@@ -75,6 +76,8 @@ export default function AdminBlogPage() {
           </div>
         }
       />
+
+      <DiscoverReadinessCard />
 
       <div className="flex flex-wrap gap-2">
         {FILTERS.map((f) => (

@@ -28,6 +28,10 @@ const OG_IMAGE = {
   alt: `${SITE_NAME} — ${SITE_TAGLINE}`,
 };
 
+// RSS feed of blog posts (app/(marketing)/blog/feed.xml). Linked from every
+// indexable page so Chrome "Follow" / Discover's Following feed can find it.
+export const BLOG_FEED_URL = `${SITE_URL}/blog/feed.xml`;
+
 type BuildMetadataInput = {
   title: string;
   description: string;
@@ -37,8 +41,11 @@ type BuildMetadataInput = {
   // pages so social and AI parsers treat them as standalone articles rather
   // than the site itself; everything else stays "website".
   ogType?: "website" | "article";
-  /** Absolute URL of a page-specific 1200x630 social image (defaults to the site card). */
-  image?: { url: string; alt: string };
+  /**
+   * Absolute URL of a page-specific social image (defaults to the site card).
+   * Google Discover needs it ≥1200px wide; pass the real size when known.
+   */
+  image?: { url: string; alt: string; width?: number; height?: number };
   /** Keyword cluster for <meta name="keywords">; defaults to keywordsFor(path) from lib/seo/keywords.ts. */
   keywords?: string[];
 };
@@ -54,7 +61,9 @@ export function buildMetadata({
 }: BuildMetadataInput): Metadata {
   const keywordList = keywords ?? keywordsFor(path);
   const url = `${SITE_URL}${path}`;
-  const ogImage = image ? { url: image.url, width: 1200, height: 630, alt: image.alt } : OG_IMAGE;
+  const ogImage = image
+    ? { url: image.url, width: image.width ?? 1200, height: image.height ?? 630, alt: image.alt }
+    : OG_IMAGE;
 
   // The root layout appends " | Remedial One". Leave it off when the result
   // would pass ~60 characters and be cut off in search results.
@@ -66,6 +75,7 @@ export function buildMetadata({
     ...(keywordList.length ? { keywords: keywordList } : {}),
     alternates: {
       canonical: url,
+      ...(noIndex ? {} : { types: { "application/rss+xml": [{ url: BLOG_FEED_URL, title: `${SITE_NAME} Blog` }] } }),
     },
     openGraph: {
       title: `${title} | ${SITE_NAME}`,
@@ -84,16 +94,38 @@ export function buildMetadata({
     },
     robots: noIndex
       ? { index: false, follow: false }
-      : { index: true, follow: true },
+      : { index: true, follow: true, ...LARGE_PREVIEW_ROBOTS, googleBot: { index: true, follow: true, ...LARGE_PREVIEW_ROBOTS } },
   };
 }
+
+/**
+ * Lets Google show large image previews and full snippets. Without
+ * max-image-preview:large, Google Discover only shows a small thumbnail (or
+ * skips the page) — see docs/seo/google-discover-plan.md.
+ */
+export const LARGE_PREVIEW_ROBOTS = {
+  "max-image-preview": "large",
+  "max-snippet": -1,
+  "max-video-preview": -1,
+} as const;
+
+// Square PNG logo (≥112px) for Organization / Article publisher markup —
+// Google uses it in Discover and article rich results.
+export const SITE_LOGO = {
+  "@type": "ImageObject",
+  url: `${SITE_URL}/web-app-manifest-512x512.png`,
+  width: 512,
+  height: 512,
+} as const;
 
 export function organizationJsonLd() {
   return {
     "@context": "https://schema.org",
     "@type": "EducationalOrganization",
+    "@id": ORGANIZATION_ID,
     name: SITE_NAME,
     url: SITE_URL,
+    logo: SITE_LOGO,
     description:
       "Remedial One is a global 1-to-1 personalized learning and mentorship platform that helps students close learning gaps through assessment-led, remedial education with qualified mentors.",
     slogan: SITE_TAGLINE,
@@ -229,6 +261,8 @@ export function articleJsonLd(input: {
   publishedAt: string;
   updatedAt: string;
   imageUrl?: string | null;
+  /** Several crops of the same image (16:9, 4:3, 1:1 — Google's Article/Discover guidance); wins over imageUrl. */
+  imageUrls?: string[];
   authorTitle?: string | null;
   authorBio?: string | null;
   /** Richer author entity; when present it replaces authorName/Title/Bio. */
@@ -255,13 +289,18 @@ export function articleJsonLd(input: {
     mainEntityOfPage: { "@type": "WebPage", "@id": url, ...(input.reviewer ? { reviewedBy: personJsonLd(input.reviewer) } : {}) },
     datePublished: input.publishedAt,
     dateModified: input.updatedAt,
-    image: input.imageUrl ?? undefined,
+    image: input.imageUrls?.length ? input.imageUrls : (input.imageUrl ?? undefined),
     inLanguage: "en-IN",
     articleSection: input.section ?? undefined,
     keywords: input.keywords?.length ? input.keywords.join(", ") : undefined,
     wordCount: input.wordCount,
     author: personJsonLd(author),
-    publisher: { "@type": "EducationalOrganization", "@id": ORGANIZATION_ID, name: SITE_NAME, url: SITE_URL },
+    publisher: { "@type": "EducationalOrganization", "@id": ORGANIZATION_ID, name: SITE_NAME, url: SITE_URL, logo: SITE_LOGO },
+    isAccessibleForFree: true,
+    audience: [
+      { "@type": "EducationalAudience", educationalRole: "parent" },
+      { "@type": "EducationalAudience", educationalRole: "student" },
+    ],
   };
 }
 
@@ -304,6 +343,8 @@ export function learnArticleJsonLd(input: {
   path: string;
   publishedAt: string;
   updatedAt: string;
+  /** 16:9 / 4:3 / 1:1 preview images (≥1200px wide) for Discover. */
+  imageUrls?: string[];
 }) {
   return {
     "@context": "https://schema.org",
@@ -314,11 +355,14 @@ export function learnArticleJsonLd(input: {
     mainEntityOfPage: `${SITE_URL}${input.path}`,
     datePublished: input.publishedAt,
     dateModified: input.updatedAt,
+    image: input.imageUrls?.length ? input.imageUrls : undefined,
     author: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
     publisher: {
       "@type": "EducationalOrganization",
+      "@id": ORGANIZATION_ID,
       name: SITE_NAME,
       url: SITE_URL,
+      logo: SITE_LOGO,
     },
     about: { "@type": "EducationalAudience", educationalRole: "student" },
     isAccessibleForFree: true,

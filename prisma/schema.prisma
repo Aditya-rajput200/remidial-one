@@ -1693,6 +1693,11 @@ model BlogPost {
   reviewNote     String?
   submittedAt    DateTime?
   publishedAt    DateTime?
+  // Last *material* change to the published text (title/excerpt/content —
+  // see lib/blog/contentUpdate.ts). Drives the public "Updated" date,
+  // dateModified and sitemap lastmod; `updatedAt` moves on every save (tag
+  // tweaks, typo fixes) and would fake freshness to Google Discover.
+  contentUpdatedAt DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 

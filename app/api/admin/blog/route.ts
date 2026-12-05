@@ -71,6 +71,7 @@ export async function POST(request: NextRequest) {
         // Staff posts don't go through the writer review loop.
         status: body.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
         publishedAt: body.status === "PUBLISHED" ? new Date() : null,
+        contentUpdatedAt: body.status === "PUBLISHED" ? new Date() : null,
         authorId: user.id,
       },
     });

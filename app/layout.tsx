@@ -6,7 +6,7 @@ import { JsonLd } from "@/components/ui/JsonLd";
 import { Toaster } from "@/components/ui/Toaster";
 import { ThemeController } from "@/components/theme/ThemeController";
 import { THEME_INIT_SCRIPT } from "@/lib/theme/theme";
-import { SITE_NAME, SITE_TAGLINE, SITE_URL, organizationJsonLd, websiteJsonLd } from "@/lib/seo";
+import { LARGE_PREVIEW_ROBOTS, SITE_NAME, SITE_TAGLINE, SITE_URL, organizationJsonLd, websiteJsonLd } from "@/lib/seo";
 
 const geist = Geist({
   variable: "--font-geist",
@@ -30,6 +30,9 @@ export const metadata: Metadata = {
   },
   description:
     "Remedial One is a global 1-to-1 personalized learning platform that identifies learning gaps through assessment and connects students with qualified mentors for remedial education, exam preparation, and skills beyond the classroom.",
+  // Preview-size directives only (no index/follow) so pages that skip
+  // buildMetadata still allow large images in Search / Google Discover.
+  robots: { ...LARGE_PREVIEW_ROBOTS, googleBot: LARGE_PREVIEW_ROBOTS },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

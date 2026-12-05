@@ -8,6 +8,7 @@ import { sanitizeBlogHtml } from "@/lib/blog/sanitize";
 import { uniqueBlogSlug } from "@/lib/blog/slugify";
 import { requireApprovedWriter } from "@/lib/writers/auth";
 import { canPublishDirectly, countWords, MIN_SUBMISSION_WORDS, WRITER_POST_SELECT, writerPostUpdateSchema } from "@/lib/writers/posts";
+import { contentUpdatedPatch } from "@/lib/blog/contentUpdate";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -64,6 +65,16 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
         ? await uniqueBlogSlug(body.slug, id)
         : existing.slug;
     const now = new Date();
+    const contentStamp = contentUpdatedPatch(
+      existing,
+      {
+        status: body.status ?? existing.status,
+        title: body.title,
+        excerpt: body.excerpt,
+        content: body.content !== undefined ? content : undefined,
+      },
+      now,
+    );
 
     const post = await prisma.blogPost.update({
       where: { id },
@@ -80,6 +91,7 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
         ...(body.status !== undefined ? { status: body.status } : {}),
         ...(submitting ? { submittedAt: now } : {}),
         ...(publishing ? { publishedAt: now, submittedAt: existing.submittedAt ?? now } : {}),
+        ...contentStamp,
       },
       select: WRITER_POST_SELECT,
     });

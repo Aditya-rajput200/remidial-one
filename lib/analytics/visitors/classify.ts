@@ -38,6 +38,9 @@ const SOCIAL_HOSTS: Record<string, string> = {
   "threads.net": "threads",
 };
 
+const GOOGLE_APP_HOSTS = new Set(["com.google.android.googlequicksearchbox", "com.google.android.apps.searchlite"]);
+export const GOOGLE_APP_SOURCE = "google app / discover";
+
 function socialName(host: string): string | undefined {
   for (const [needle, name] of Object.entries(SOCIAL_HOSTS)) {
     if (host === needle || host.endsWith(`.${needle}`)) return name;
@@ -66,6 +69,13 @@ export function classifySource(input: {
   });
   if (input.utmSource) return { channel: "campaign", source };
   if (source === "(direct) / (none)") return { channel: "direct", source };
+  // Android Google app (referrer android-app://com.google.android.googlequicksearchbox)
+  // — where Google Discover's feed lives, so most of these visits are Discover
+  // clicks (some are in-app searches). Discover in Chrome/iOS arrives as plain
+  // google.com and can't be told apart; Search Console's Discover report is the
+  // full count. Visitor analytics only: lead attribution (deriveSource) still
+  // says "google / organic" so CRM reports don't shift.
+  if (referrerHost && GOOGLE_APP_HOSTS.has(referrerHost)) return { channel: "organic", source: GOOGLE_APP_SOURCE };
   if (source.endsWith(" / ai-referral")) return { channel: "ai", source };
   if (source.endsWith(" / organic")) return { channel: "organic", source };
   const social = referrerHost ? socialName(referrerHost) : undefined;

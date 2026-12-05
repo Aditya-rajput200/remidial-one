@@ -13,6 +13,7 @@ import { CoverImagePanel } from "./CoverImagePanel";
 import { blogAiApi } from "./api";
 import type { SerializedDraft, QaReport, DraftResponse } from "./api";
 import { toast, toastError } from "@/lib/toast";
+import { HeadlineHints } from "@/components/blog/HeadlineHints";
 
 export function DraftReview({
   draft,
@@ -194,6 +195,7 @@ export function DraftReview({
                 Title
               </label>
               <Input id="final-title" value={title} onChange={(e) => setTitle(e.target.value)} className="h-10" />
+              <HeadlineHints title={title} />
             </div>
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between">

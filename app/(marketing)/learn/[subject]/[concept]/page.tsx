@@ -12,8 +12,13 @@ import {
   qaPageJsonLd,
   howToJsonLd,
   faqJsonLd,
+  SITE_URL,
 } from "@/lib/seo";
 import { concepts, getConcept, getLearnSubject } from "@/lib/content/learn";
+import { OG_RATIOS, OG_RATIO_KEYS, type OgRatio } from "@/lib/og/ratios";
+
+// Branded preview cards from app/og/learn/[subject]/[concept]/[ratio].
+const conceptImage = (subject: string, concept: string, ratio: OgRatio) => `${SITE_URL}/og/learn/${subject}/${concept}/${ratio}`;
 
 // Content is authored, not live — a fixed publish date keeps Article schema
 // stable. Bump when a concept page is materially revised.
@@ -36,6 +41,7 @@ export async function generateMetadata(props: PageProps<"/learn/[subject]/[conce
     description: data.metaDescription,
     path: `/learn/${data.subjectSlug}/${data.slug}`,
     ogType: "article",
+    image: { url: conceptImage(data.subjectSlug, data.slug, "16x9"), alt: data.heading, ...OG_RATIOS["16x9"] },
   });
 }
 
@@ -57,6 +63,7 @@ export default async function ConceptPage(props: PageProps<"/learn/[subject]/[co
           path,
           publishedAt: PUBLISHED_AT,
           updatedAt: UPDATED_AT,
+          imageUrls: OG_RATIO_KEYS.map((r) => conceptImage(concept.subjectSlug, concept.slug, r)),
         })}
       />
       <JsonLd data={qaPageJsonLd({ question: concept.heading, answer: concept.answer, path })} />

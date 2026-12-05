@@ -357,6 +357,17 @@
   }
 }
 
+/* Blog posts' bottom bar (components/blog/BlogDemoJumpCta) shows up to lg,
+   so its padding / floating-button rule reaches tablets too. */
+@media (max-width: 1023px) {
+  body[data-sticky-bar="wide"] {
+    padding-bottom: calc(5rem + env(safe-area-inset-bottom));
+  }
+  body[data-sticky-bar="wide"] [data-floating-contact] {
+    display: none;
+  }
+}
+
 /* Business & Finance dashboard (components/admin/finance). Short, eased,
    transform/opacity-only motion; the prefers-reduced-motion block above
    neutralises all of it. */

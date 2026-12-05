@@ -10,6 +10,7 @@ import { Textarea } from "@/components/ui/Textarea";
 import { Button } from "@/components/ui/Button";
 import { RichTextEditor } from "@/components/admin/RichTextEditor";
 import { BlogCoverUploader } from "@/components/admin/BlogCoverUploader";
+import { HeadlineHints } from "@/components/blog/HeadlineHints";
 import { slugify } from "@/lib/blog/slugify-client";
 import { useSession } from "@/lib/auth/SessionProvider";
 import { toast } from "@/lib/toast";
@@ -275,6 +276,7 @@ export function BlogEditor({
                   placeholder="e.g. Five Habits of Students Who Close Learning Gaps Fast"
                   required
                 />
+                <HeadlineHints title={value.title} />
               </FormField>
               <FormField label="URL slug" htmlFor="post-slug" hint={`/blog/${value.slug || "your-post-slug"}`}>
                 <Input
