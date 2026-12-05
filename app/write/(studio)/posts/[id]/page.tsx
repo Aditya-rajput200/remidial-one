@@ -1,6 +1,6 @@
 "use client";
 
-import { use } from "react";
+import { use, useState } from "react";
 import { Clock, ExternalLink, FileWarning, Lock, MessageSquareWarning } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { SkeletonForm } from "@/components/dashboard/DashboardSkeletons";
@@ -16,8 +16,15 @@ type WriterPost = BlogPostFormValue & { id: string; reviewNote: string | null; s
 export default function WriterEditPostPage(props: PageProps<"/write/posts/[id]">) {
   const { id } = use(props.params);
   const { trusted } = useWriterStudio();
-  const { data, error } = useApi<{ post: WriterPost }>(`/api/writer/posts/${id}`);
+  const { data, error, isValidating } = useApi<{ post: WriterPost }>(`/api/writer/posts/${id}`);
   const post = data?.post;
+  // The editor copies the post into its own state once, when it mounts — so
+  // it must mount from FRESH data, never from a cached copy that is still
+  // being revalidated (that copy may predate the last autosave, and editing
+  // it would save the old text back over the new). Captured once; later
+  // background refreshes don't remount the editor mid-edit.
+  const [editorPost, setEditorPost] = useState<WriterPost | null>(null);
+  if (!editorPost && post && !isValidating) setEditorPost(post);
 
   if (error && !post) {
     return <EmptyState icon={FileWarning} title="Post not found" description="It may have been deleted." />;
@@ -52,7 +59,7 @@ export default function WriterEditPostPage(props: PageProps<"/write/posts/[id]">
         </div>
       ) : null}
 
-      {post === undefined ? (
+      {post === undefined || (!editorPost && !locked) ? (
         <SkeletonForm fields={5} />
       ) : locked ? (
         <div className="flex flex-col items-start gap-4 rounded-3xl border border-border bg-white p-8">
@@ -69,7 +76,7 @@ export default function WriterEditPostPage(props: PageProps<"/write/posts/[id]">
           </Button>
         </div>
       ) : (
-        <BlogEditor key={post.id} initial={post} mode="writer" trustedWriter={trusted} />
+        editorPost && <BlogEditor key={editorPost.id} initial={editorPost} mode="writer" trustedWriter={trusted} />
       )}
     </div>
   );

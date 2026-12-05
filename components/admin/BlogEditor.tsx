@@ -153,6 +153,10 @@ export function BlogEditor({
         const body = await res.json();
         lastSavedRef.current = snapshot;
         setAutosaveStatus("saved");
+        // Cached copies of this post (and the list) are now stale — without
+        // this, reopening the post could load the pre-autosave version from
+        // the client cache and the next edit would save it back over this.
+        invalidateApi(config.api);
         if (!value.id && body?.post?.id) {
           skipNextAutosaveRef.current = true;
           setValue((prev) => ({ ...prev, id: body.post.id, slug: body.post.slug }));

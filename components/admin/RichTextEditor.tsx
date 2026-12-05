@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ClipboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type ClipboardEvent } from "react";
 import {
   Bold,
   Italic,
@@ -63,12 +63,18 @@ export function RichTextEditor({
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<"edit" | "preview">("edit");
   const [uploading, setUploading] = useState(false);
-  const lastEmitted = useRef(value);
+  // What the DOM currently holds, as far as React knows. Starts as null —
+  // NOT `value` — so the first run below always writes the saved content
+  // into the (initially empty) contentEditable. Seeding it with `value` made
+  // the edit page open blank for existing posts, and the next keystroke
+  // would then autosave just that keystroke over the whole article.
+  const lastEmitted = useRef<string | null>(null);
 
   // Only push `value` into the DOM when it changed from outside this editor
-  // (e.g. loading a post into the edit form) — never on every keystroke,
-  // which would fight the browser's own cursor position.
-  useEffect(() => {
+  // (first load, or a post loaded into the form) — never on every
+  // keystroke, which would fight the browser's own cursor position.
+  // Layout effect: the content is in place before the first paint.
+  useLayoutEffect(() => {
     if (editorRef.current && value !== lastEmitted.current) {
       editorRef.current.innerHTML = value;
       lastEmitted.current = value;
