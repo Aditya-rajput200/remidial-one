@@ -137,7 +137,7 @@ export function formatDemoWhen(d: Date): string {
 }
 
 /** Emails the applicant their personal classroom link. Used on schedule and "Resend invite". */
-export async function sendDemoInvite(demoId: string, opts: { reminder?: boolean } = {}) {
+export async function sendDemoInvite(demoId: string, opts: { reminder?: boolean; rescheduled?: boolean } = {}) {
   const demo = await loadDemoForRoom(demoId);
   if (!demo) throw new Error("Demo not found");
   const mail = teacherDemoScheduledEmail({
@@ -149,6 +149,7 @@ export async function sendDemoInvite(demoId: string, opts: { reminder?: boolean 
     topic: demo.topic,
     durationMinutes: demo.durationMinutes,
     reminder: opts.reminder,
+    rescheduled: opts.rescheduled,
   });
   await sendEmail({ to: demo.mentorProfile.user.email, subject: mail.subject, html: mail.html });
   return demo;

@@ -276,6 +276,8 @@ export function teacherDemoScheduledEmail(input: {
   topic?: string | null;
   durationMinutes?: number | null;
   reminder?: boolean;
+  /** The time changed — say so up front; the join link stays the same. */
+  rescheduled?: boolean;
 }): EmailTemplate {
   const details = [
     input.subject ? `<tr><td style="padding:4px 0;color:#6B7280;">Subject</td><td style="padding:4px 0;text-align:right;"><strong>${escapeHtml(input.subject)}</strong></td></tr>` : "",
@@ -284,11 +286,15 @@ export function teacherDemoScheduledEmail(input: {
     input.durationMinutes ? `<tr><td style="padding:4px 0;color:#6B7280;">Duration</td><td style="padding:4px 0;text-align:right;"><strong>${input.durationMinutes} min</strong></td></tr>` : "",
   ].join("");
   return {
-    subject: input.reminder ? "Reminder: your Remedial One demo class link" : "Your Remedial One demo class is scheduled",
+    subject: input.rescheduled
+      ? "Your Remedial One demo class has been rescheduled"
+      : input.reminder
+        ? "Reminder: your Remedial One demo class link"
+        : "Your Remedial One demo class is scheduled",
     html: layout(
-      "Your demo class is scheduled — join from our online classroom.",
+      input.rescheduled ? "Your demo class has a new time." : "Your demo class is scheduled — join from our online classroom.",
       `<p style="font-size:15px;line-height:1.5;">Hi ${escapeHtml(input.name)},</p>
-       <p style="font-size:15px;line-height:1.5;">Your demo class is scheduled for <strong>${escapeHtml(input.when)}</strong> (IST). You'll teach it live in the Remedial One online classroom — the same one our students use — while our team joins to evaluate.</p>
+       <p style="font-size:15px;line-height:1.5;">${input.rescheduled ? "Your demo class has been <strong>rescheduled</strong>. The new time is" : "Your demo class is scheduled for"} <strong>${escapeHtml(input.when)}</strong> (IST). You'll teach it live in the Remedial One online classroom — the same one our students use — while our team joins to evaluate.</p>
        ${details ? `<table role="presentation" width="100%" style="margin-top:8px;font-size:14px;border-top:1px solid #E5E7EB;border-bottom:1px solid #E5E7EB;">${details}</table>` : ""}
        ${button("Join the demo classroom", input.joinUrl)}
        <p style="margin-top:20px;font-size:13px;line-height:1.5;color:#374151;"><strong>Before you join:</strong></p>
@@ -298,6 +304,17 @@ export function teacherDemoScheduledEmail(input: {
          <li>The room opens 15 minutes before the start time. It has the same whiteboard our classes use — you can write, draw and add your PDF or images to it — and you can share your screen for slides.</li>
        </ul>
        <p style="margin-top:20px;font-size:12px;color:#6B7280;">This link is personal to you — please don't forward it. If the button doesn't work, paste this into your browser:<br/><span style="word-break:break-all;">${escapeHtml(input.joinUrl)}</span></p>`,
+    ),
+  };
+}
+
+export function teacherDemoCancelledEmail(input: { name: string; when: string }): EmailTemplate {
+  return {
+    subject: "Your Remedial One demo class has been cancelled",
+    html: layout(
+      "Your demo class has been cancelled.",
+      `<p style="font-size:15px;line-height:1.5;">Hi ${escapeHtml(input.name)},</p>
+       <p style="font-size:15px;line-height:1.5;">Your demo class planned for <strong>${escapeHtml(input.when)}</strong> (IST) has been cancelled, and its classroom link no longer works. Our team will be in touch to arrange a new time.</p>`,
     ),
   };
 }

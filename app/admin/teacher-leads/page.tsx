@@ -14,6 +14,7 @@ import { SkeletonTable } from "@/components/dashboard/DashboardSkeletons";
 import { TEACHER_LEAD_STATUSES } from "@/lib/validation/teacher";
 import { confirmToast, toast, toastResponseError } from "@/lib/toast";
 import { useLiveRefresh } from "@/lib/client/liveUpdates";
+import { platformInputToIso } from "@/lib/time/datetimeInput";
 
 type LeadRow = {
   id: string;
@@ -134,7 +135,7 @@ export default function AdminTeacherLeadsPage() {
     const res = await fetch(`/api/teacher-leads/${selectedId}/activities`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ outcome, note: note || undefined, nextFollowUpAt: followUp || undefined }),
+      body: JSON.stringify({ outcome, note: note || undefined, nextFollowUpAt: platformInputToIso(followUp) ?? undefined }),
     });
     setBusy(false);
     if (!res.ok) {

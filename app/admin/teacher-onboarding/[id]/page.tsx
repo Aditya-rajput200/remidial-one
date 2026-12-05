@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Check, Copy, Download, FileText, Mail, Video } from "lucide-react";
+import { ArrowLeft, CalendarClock, Check, Copy, Download, FileText, Mail, Trash2, Video } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { OnboardingTimeline } from "@/components/dashboard/OnboardingTimeline";
 import { ProgressBar } from "@/components/dashboard/ProgressBar";
@@ -15,15 +15,18 @@ import { Textarea } from "@/components/ui/Textarea";
 import { FormField } from "@/components/ui/FormField";
 import { cn } from "@/lib/cn";
 import { DEMO_RATING_CATEGORIES, TECH_ASSESSMENT_ITEMS, TECH_ASSESSMENT_STATES } from "@/lib/teacher/constants";
-import { toast, toastError } from "@/lib/toast";
+import { confirmToast, toast, toastError } from "@/lib/toast";
+import { formatPlatformDateTime, isoToPlatformInput, platformInputToIso } from "@/lib/time/datetimeInput";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Detail = any;
 
 const TABS = ["Overview", "Personal", "Professional", "Documents", "Counseling", "Demo", "Tech", "Timeline"] as const;
 
+// Always shown in IST (the business timezone), labelled, whatever the
+// admin's own computer is set to.
 function fmt(v: string | null | undefined) {
-  return v ? new Date(v).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—";
+  return formatPlatformDateTime(v);
 }
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
@@ -362,7 +365,8 @@ function CounselingTab({ p, canManage, busy, call, id }: any) {
   async function submit(e: FormEvent, complete: boolean) {
     e.preventDefault();
     const ok = await call(`/api/teacher-onboarding/${id}/counseling`, "POST", {
-      scheduledAt: f.scheduledAt || undefined,
+      // datetime-local has no timezone — pin it to IST (see lib/time/datetimeInput.ts).
+      scheduledAt: platformInputToIso(f.scheduledAt) ?? undefined,
       mode: f.mode || undefined,
       notes: f.notes || undefined,
       teacherExpectations: f.teacherExpectations || undefined,
@@ -390,7 +394,7 @@ function CounselingTab({ p, canManage, busy, call, id }: any) {
         <form onSubmit={(e) => submit(e, false)} className="flex flex-col gap-3 rounded-2xl border border-border bg-white p-5">
           <h3 className="text-sm font-semibold text-ink">Record a counseling session</h3>
           <div className="grid gap-3 sm:grid-cols-2">
-            <FormField label="Scheduled at" htmlFor="c-when"><Input id="c-when" type="datetime-local" value={f.scheduledAt ?? ""} onChange={(e) => set("scheduledAt", e.target.value)} /></FormField>
+            <FormField label="Scheduled at (IST)" htmlFor="c-when"><Input id="c-when" type="datetime-local" value={f.scheduledAt ?? ""} onChange={(e) => set("scheduledAt", e.target.value)} /></FormField>
             <FormField label="Mode" htmlFor="c-mode"><Input id="c-mode" value={f.mode ?? ""} onChange={(e) => set("mode", e.target.value)} placeholder="Video / Phone" /></FormField>
           </div>
           <FormField label="Notes" htmlFor="c-notes"><Textarea id="c-notes" value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} /></FormField>
@@ -422,10 +426,19 @@ function DemoTab({ p, canManage, busy, call, id }: any) {
   const [ratings, setRatings] = useState<Record<string, number>>({});
   const set = (k: string, v: string) => setF((s) => ({ ...s, [k]: v }));
 
+  const [editingId, setEditingId] = useState<string | null>(null);
+
   async function schedule(e: FormEvent) {
     e.preventDefault();
+    // datetime-local has no timezone — pin it to IST, or the server reads it
+    // as UTC and the demo lands 5½ hours late.
+    const scheduledAt = platformInputToIso(f.scheduledAt);
+    if (!scheduledAt) {
+      toast.error("Pick the demo date and time.");
+      return;
+    }
     const ok = await call(`/api/teacher-onboarding/${id}/demo`, "POST", {
-      scheduledAt: f.scheduledAt,
+      scheduledAt,
       subject: f.subject || undefined,
       topic: f.topic || undefined,
       gradeLabel: f.gradeLabel || undefined,
@@ -453,6 +466,17 @@ function DemoTab({ p, canManage, busy, call, id }: any) {
           <Row label="Result" value={d.result} />
           {d.meetingLink ? <Row label="External link (old)" value={<a className="text-lime-ink underline" href={d.meetingLink} target="_blank" rel="noreferrer">Link</a>} /> : null}
           <DemoRoomActions id={id} demo={d} canManage={canManage} />
+          {canManage && !d.result ? (
+            <DemoManage
+              id={id}
+              demo={d}
+              busy={busy}
+              call={call}
+              editing={editingId === d.id}
+              onEdit={() => setEditingId(editingId === d.id ? null : d.id)}
+              onDone={() => setEditingId(null)}
+            />
+          ) : null}
           {d.evaluatorComments ? <p className="mt-2 text-muted">{d.evaluatorComments}</p> : null}
           {canManage && !d.result ? (
             <div className="mt-3 border-t border-border pt-3">
@@ -491,7 +515,7 @@ function DemoTab({ p, canManage, busy, call, id }: any) {
         <form onSubmit={schedule} className="flex flex-col gap-3 rounded-2xl border border-border bg-white p-5">
           <h3 className="text-sm font-semibold text-ink">Schedule a demo class</h3>
           <div className="grid gap-3 sm:grid-cols-2">
-            <FormField label="Scheduled at" htmlFor="d-when"><Input id="d-when" type="datetime-local" value={f.scheduledAt ?? ""} onChange={(e) => set("scheduledAt", e.target.value)} /></FormField>
+            <FormField label="Date & time (IST)" htmlFor="d-when"><Input id="d-when" type="datetime-local" value={f.scheduledAt ?? ""} onChange={(e) => set("scheduledAt", e.target.value)} /></FormField>
             <FormField label="Duration (min)" htmlFor="d-dur"><Input id="d-dur" type="number" value={f.durationMinutes ?? ""} onChange={(e) => set("durationMinutes", e.target.value)} /></FormField>
             <FormField label="Subject" htmlFor="d-sub"><Input id="d-sub" value={f.subject ?? ""} onChange={(e) => set("subject", e.target.value)} /></FormField>
             <FormField label="Topic" htmlFor="d-top"><Input id="d-top" value={f.topic ?? ""} onChange={(e) => set("topic", e.target.value)} /></FormField>
@@ -503,6 +527,123 @@ function DemoTab({ p, canManage, busy, call, id }: any) {
             The demo runs in the Remedial One classroom, not Google Meet. The teacher gets their personal join link by email as soon as you schedule. You join from &ldquo;Join demo room&rdquo; on the demo card.
           </p>
           <Button type="submit" variant="primary-lime" size="sm" disabled={busy}>Schedule demo</Button>
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
+/** Reschedule / edit and delete for a demo that hasn't been evaluated yet. */
+function DemoManage({
+  id,
+  demo,
+  busy,
+  call,
+  editing,
+  onEdit,
+  onDone,
+}: {
+  id: string;
+  demo: any;
+  busy: boolean;
+  call: (url: string, method: string, body?: unknown, successMessage?: string) => Promise<boolean>;
+  editing: boolean;
+  onEdit: () => void;
+  onDone: () => void;
+}) {
+  const base = `/api/teacher-onboarding/${id}/demo/${demo.id}`;
+  const [f, setF] = useState(() => ({
+    when: isoToPlatformInput(demo.scheduledAt),
+    durationMinutes: demo.durationMinutes ? String(demo.durationMinutes) : "",
+    subject: demo.subject ?? "",
+    topic: demo.topic ?? "",
+    gradeLabel: demo.gradeLabel ?? "",
+    notes: demo.notes ?? "",
+  }));
+  const set = (k: keyof typeof f, v: string) => setF((s) => ({ ...s, [k]: v }));
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const scheduledAt = platformInputToIso(f.when);
+    if (!scheduledAt) {
+      toast.error("Pick the new date and time.");
+      return;
+    }
+    const timeChanged = new Date(scheduledAt).getTime() !== new Date(demo.scheduledAt).getTime();
+    const ok = await call(
+      base,
+      "PUT",
+      {
+        scheduledAt,
+        durationMinutes: f.durationMinutes ? Number(f.durationMinutes) : undefined,
+        subject: f.subject.trim() || undefined,
+        topic: f.topic.trim() || undefined,
+        gradeLabel: f.gradeLabel.trim() || undefined,
+        notes: f.notes.trim() || undefined,
+      },
+      timeChanged ? "Demo rescheduled · new time emailed to the teacher" : "Demo updated",
+    );
+    if (ok) onDone();
+  }
+
+  async function remove() {
+    const upcoming = new Date(demo.scheduledAt).getTime() > Date.now();
+    const confirmed = await confirmToast("Delete this demo?", {
+      description: upcoming
+        ? "The teacher's classroom link stops working and they're emailed that it was cancelled."
+        : "This removes the demo and its classroom.",
+      confirmLabel: "Delete demo",
+      destructive: true,
+    });
+    if (!confirmed) return;
+    await call(base, "DELETE", undefined, "Demo deleted");
+  }
+
+  return (
+    <div className="mt-3 border-t border-border pt-3">
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="secondary-outline" size="sm" disabled={busy} onClick={onEdit}>
+          <CalendarClock className="h-4 w-4" aria-hidden />
+          {editing ? "Close" : "Reschedule / edit"}
+        </Button>
+        <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={remove} className="text-error">
+          <Trash2 className="h-4 w-4" aria-hidden />
+          Delete
+        </Button>
+      </div>
+      {editing ? (
+        <form onSubmit={save} className="mt-3 flex flex-col gap-3 rounded-xl bg-surface p-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <FormField label="Date & time (IST)" htmlFor={`e-when-${demo.id}`}>
+              <Input id={`e-when-${demo.id}`} type="datetime-local" value={f.when} onChange={(e) => set("when", e.target.value)} required />
+            </FormField>
+            <FormField label="Duration (min)" htmlFor={`e-dur-${demo.id}`}>
+              <Input id={`e-dur-${demo.id}`} type="number" value={f.durationMinutes} onChange={(e) => set("durationMinutes", e.target.value)} />
+            </FormField>
+            <FormField label="Subject" htmlFor={`e-sub-${demo.id}`}>
+              <Input id={`e-sub-${demo.id}`} value={f.subject} onChange={(e) => set("subject", e.target.value)} />
+            </FormField>
+            <FormField label="Topic" htmlFor={`e-top-${demo.id}`}>
+              <Input id={`e-top-${demo.id}`} value={f.topic} onChange={(e) => set("topic", e.target.value)} />
+            </FormField>
+            <FormField label="Grade / class" htmlFor={`e-grd-${demo.id}`}>
+              <Input id={`e-grd-${demo.id}`} value={f.gradeLabel} onChange={(e) => set("gradeLabel", e.target.value)} />
+            </FormField>
+          </div>
+          <FormField label="Notes for the evaluator" htmlFor={`e-notes-${demo.id}`}>
+            <Textarea id={`e-notes-${demo.id}`} value={f.notes} onChange={(e) => set("notes", e.target.value)} />
+          </FormField>
+          <p className="text-xs text-muted">
+            Changing the time emails the teacher the new time — their classroom link stays the same.
+          </p>
+          <div className="flex gap-2">
+            <Button type="submit" variant="primary-lime" size="sm" disabled={busy}>
+              Save changes
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={onDone}>
+              Cancel
+            </Button>
+          </div>
         </form>
       ) : null}
     </div>
