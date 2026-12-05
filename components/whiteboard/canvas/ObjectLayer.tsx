@@ -32,7 +32,6 @@ export function ObjectLayer({ pageId, canEdit, sendOp, onEditText, editingTextId
   const setSelected = useWhiteboardStore((s) => s.setSelected);
   const toggleSelected = useWhiteboardStore((s) => s.toggleSelected);
   const updateObjectLocal = useWhiteboardStore((s) => s.updateObjectLocal);
-  const deleteObjectLocal = useWhiteboardStore((s) => s.deleteObjectLocal);
   const translateObjectsLocal = useWhiteboardStore((s) => s.translateObjectsLocal);
   const commitMove = useWhiteboardStore((s) => s.commitMove);
 
@@ -77,10 +76,8 @@ export function ObjectLayer({ pageId, canEdit, sendOp, onEditText, editingTextId
       }
       return;
     }
-    if (tool === "eraser") {
-      deleteObjectLocal(id);
-      sendOp("OBJECT_DELETE", pageId, { id });
-    }
+    // Eraser: handled by BoardStage (swipe + tap hit-testing, one undo step
+    // per swipe) — the press bubbles up to the stage.
   }
 
   function handleDragStart(id: string) {

@@ -81,6 +81,10 @@ type WhiteboardStoreState = {
    * deleted records so the caller can send one OBJECT_DELETE op each. */
   deleteSelectedLocal: () => WhiteboardObjectRecord[];
 
+  /** Books ONE undo step for objects already removed (via removeObjectLocal)
+   * during a single eraser swipe, so Ctrl+Z restores the whole swipe. */
+  recordDeletes: (objects: WhiteboardObjectRecord[]) => void;
+
   /** Pops the top of the undo/redo stack, applies the inverse locally, and
    * returns the action that was applied so the caller can translate it
    * into wire ops and send it. Returns null if the stack is empty. */
@@ -194,6 +198,11 @@ export const useWhiteboardStore = create<WhiteboardStoreState>((set, get) => ({
       }
       return { objects };
     }),
+
+  recordDeletes: (objects) => {
+    const batch = toBatch(objects.map((object) => ({ kind: "DELETE" as const, object })));
+    if (batch) set((state) => ({ undoStack: [...state.undoStack, batch], redoStack: [] }));
+  },
 
   commitMove: (before) => {
     const { objects } = get();

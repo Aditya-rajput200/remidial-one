@@ -2,7 +2,7 @@
 
 import { flushSync } from "react-dom";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
-import { Arrow, Layer, Line, Rect, Stage } from "react-konva";
+import { Arrow, Circle, Layer, Line, Rect, Stage } from "react-konva";
 import Konva from "konva";
 import type { KonvaEventObject } from "konva/lib/Node";
 import { useWhiteboardStore } from "../state/whiteboardStore";
@@ -20,6 +20,7 @@ import { HANDWRITING_FONT, TEXT_LINE_HEIGHT } from "../fonts";
 import { getObjectBounds } from "./bounds";
 import { arrowHeadSize } from "./arrowHead";
 import { beautifyStroke } from "./smartInk";
+import { eraserHits } from "./eraser";
 import { useSmartInkStore } from "../state/smartInkStore";
 import { BOARD_BG, inkFor, useBoardThemeStore } from "../state/boardTheme";
 import type { ObjectCreatePayload, WhiteboardOperationType } from "@/lib/whiteboard/protocol";
@@ -79,6 +80,9 @@ const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 4;
 const ZOOM_STEP = 1.05;
 
+/** Eraser circle radius in screen px (divided by zoom, so it feels the same at any zoom). */
+const ERASER_RADIUS_PX = 12;
+
 const LASER_SAMPLE_INTERVAL_MS = 35; // ~28 samples/sec on the wire — smooth trail without flooding the socket
 const VIEWPORT_SAMPLE_INTERVAL_MS = 80; // ~12/sec — panning/zoom doesn't need laser-trail smoothness
 const DRAFT_SAMPLE_INTERVAL_MS = 40; // ~25/sec live stroke streaming to everyone else
@@ -106,6 +110,10 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
   // The one pointer that owns the current gesture — every other pointer
   // (a resting palm, a second finger) is ignored until it lifts.
   const activePointerRef = useRef<{ id: number; kind: InputKind } | null>(null);
+  // One eraser swipe: everything it removed (booked as ONE undo step on
+  // release), where it started (a tap may erase an image), where it was last.
+  const eraseRef = useRef<{ start: { x: number; y: number }; last: { x: number; y: number }; erased: WhiteboardObjectRecord[]; moved: boolean } | null>(null);
+  const eraserCursorRef = useRef<Konva.Circle | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [stageTransform, setStageTransform] = useState({ x: 0, y: 0, scale: 1 });
   const [draft, setDraft] = useState<DraftShape>(null);
@@ -307,6 +315,10 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [canEdit, tool, editTextObject]);
 
+  useEffect(() => {
+    if (tool !== "eraser") moveEraserCursor(null);
+  }, [tool]);
+
   // Leaving the text/select tools or switching page closes the editor.
   useEffect(() => {
     if (tool !== "text" && tool !== "select") commitText();
@@ -325,6 +337,11 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
 
   /** Throws away the in-progress gesture without committing anything (palm/multi-touch). */
   const abortGesture = useCallback(() => {
+    // An interrupted eraser swipe already deleted things (and told everyone) —
+    // still book them as one undo step rather than dropping them.
+    const erase = eraseRef.current;
+    eraseRef.current = null;
+    if (erase?.erased.length) useWhiteboardStore.getState().recordDeletes(erase.erased);
     const current = draftRef.current;
     drawingRef.current = false;
     activePointerRef.current = null;
@@ -389,6 +406,17 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
       }
 
       if (tool === "pan") return;
+
+      if (tool === "eraser") {
+        const point = getWorldPointer();
+        if (!point) return;
+        drawingRef.current = true;
+        claimPointer(evt, kind);
+        eraseRef.current = { start: point, last: point, erased: [], moved: false };
+        eraseAlong(point, point, false);
+        return;
+      }
+
       // Laser has no draft/commit step (nothing is ever persisted), but it
       // still only draws click-and-drag, same press-driven gesture as pen —
       // handlePointerMove gates on drawingRef just like the other tools.
@@ -417,8 +445,49 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
       }
       setDraft(draftRef.current);
     },
-    [canEdit, pageId, tool, getWorldPointer, beginText, fontSize, strokeColor, abortGesture],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- eraseAlong reads canEdit/pageId/sendOp (listed) + refs
+    [canEdit, pageId, tool, getWorldPointer, beginText, fontSize, strokeColor, abortGesture, sendOp],
   );
+
+  /**
+   * Removes every object the eraser circle touches while moving a→b, tells
+   * everyone (OBJECT_DELETE), and returns what was removed. `topOnly` erases
+   * just the top-most hit (used for a tap on an image).
+   */
+  function eraseAt(a: { x: number; y: number }, b: { x: number; y: number }, images: boolean, topOnly = false): WhiteboardObjectRecord[] {
+    if (!canEdit || !pageId) return [];
+    const store = useWhiteboardStore.getState();
+    const radius = ERASER_RADIUS_PX / (stageRef.current?.scaleX() ?? 1);
+    let hits = Object.values(store.objects).filter((object) => eraserHits(object, a, b, radius, { images }));
+    if (!hits.length) return [];
+    if (topOnly) hits = [hits.reduce((top, o) => (o.zIndex > top.zIndex ? o : top))];
+    for (const object of hits) {
+      store.removeObjectLocal(object.id);
+      sendOp("OBJECT_DELETE", pageId, { id: object.id });
+    }
+    return hits;
+  }
+
+  function eraseAlong(a: { x: number; y: number }, b: { x: number; y: number }, images: boolean) {
+    const removed = eraseAt(a, b, images);
+    if (removed.length) eraseRef.current?.erased.push(...removed);
+  }
+
+  /** The eraser circle follows the pointer (drawn on its own tiny layer — no content redraw). */
+  function moveEraserCursor(point: { x: number; y: number } | null) {
+    const circle = eraserCursorRef.current;
+    if (!circle) return;
+    if (!point) {
+      circle.visible(false);
+    } else {
+      const scale = stageRef.current?.scaleX() ?? 1;
+      circle.position(point);
+      circle.radius(ERASER_RADIUS_PX / scale);
+      circle.strokeWidth(1.5 / scale);
+      circle.visible(true);
+    }
+    circle.getLayer()?.batchDraw();
+  }
 
   /** Locks the gesture to this pointer and keeps its events coming even if it strays off the canvas. */
   function claimPointer(evt: PointerEvent, kind: InputKind) {
@@ -438,6 +507,18 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
 
   const handlePointerMove = useCallback((e: KonvaEventObject<PointerEvent>) => {
     if (isForeignPointer(e.evt)) return;
+    if (tool === "eraser") {
+      const point = getWorldPointer();
+      if (!point) return;
+      moveEraserCursor(point);
+      const erase = eraseRef.current;
+      if (!drawingRef.current || !erase) return;
+      eraseAlong(erase.last, point, false);
+      const scale = stageRef.current?.scaleX() ?? 1;
+      if (Math.hypot(point.x - erase.start.x, point.y - erase.start.y) * scale > 4) erase.moved = true;
+      erase.last = point;
+      return;
+    }
     if (tool === "laser") {
       // Click-and-drag only, same gesture as pen — never touches
       // sendOp/createObjectLocal though: no undo entry, nothing persisted,
@@ -467,7 +548,7 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
     setDraft(next);
     streamDraft(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- streamDraft only reads refs + the stable props listed
-  }, [tool, pageId, userId, sendLaser, getWorldPointer, sendDraft, strokeColor, strokeWidth]);
+  }, [tool, pageId, userId, sendLaser, getWorldPointer, sendDraft, strokeColor, strokeWidth, canEdit, sendOp]);
 
   /**
    * Streams the in-progress stroke/shape to everyone else (throttled), so
@@ -503,6 +584,18 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
   const handlePointerUp = useCallback((e: KonvaEventObject<PointerEvent>) => {
     if (isForeignPointer(e.evt)) return;
     activePointerRef.current = null;
+    if (eraseRef.current) {
+      const erase = eraseRef.current;
+      eraseRef.current = null;
+      drawingRef.current = false;
+      // A plain tap that hit no ink may erase an image/PDF page under it —
+      // swipes never do, so a worksheet can't be wiped by accident.
+      if (!erase.moved && erase.erased.length === 0) {
+        erase.erased.push(...eraseAt(erase.start, erase.start, true, true));
+      }
+      if (erase.erased.length) useWhiteboardStore.getState().recordDeletes(erase.erased);
+      return;
+    }
     if (!drawingRef.current) return;
     drawingRef.current = false;
     const current = draftRef.current;
@@ -552,7 +645,7 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
       sendDraftEnd?.(current.id, !created);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- streamDraft only reads refs + the props listed
-  }, [pageId, tool, strokeColor, strokeWidth, createObjectLocal, sendOp, setSelected, setSelectedIds, clearSelection, sendDraft, sendDraftEnd]);
+  }, [pageId, tool, strokeColor, strokeWidth, createObjectLocal, sendOp, setSelected, setSelectedIds, clearSelection, sendDraft, sendDraftEnd, canEdit]);
 
   // The browser took the pointer away (palm turned into a system gesture,
   // tab switch, …). A finger stroke is thrown away; a pen/mouse stroke is
@@ -673,6 +766,7 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerCancel}
+        onPointerLeave={() => moveEraserCursor(null)}
         onMouseDown={keepTextFocus}
         onTouchStart={keepTextFocus}
         style={{ cursor: cursorFor(tool) }}
@@ -693,6 +787,17 @@ export const BoardStage = forwardRef<BoardStageHandle, Props>(function BoardStag
         {/* Its own layer so the ~60fps glow animation only redraws this,
             never the (potentially large) content layer above. */}
         <LaserLayer />
+        {/* Eraser size preview — its own layer so following the pointer
+            never redraws the board content. */}
+        <Layer listening={false}>
+          <Circle
+            ref={eraserCursorRef}
+            radius={ERASER_RADIUS_PX}
+            stroke={dark ? "rgba(255,255,255,0.75)" : "rgba(17,17,17,0.6)"}
+            fill={dark ? "rgba(255,255,255,0.08)" : "rgba(17,17,17,0.05)"}
+            visible={false}
+          />
+        </Layer>
       </Stage>
       {textEdit ? (
         <textarea
@@ -1018,7 +1123,8 @@ function rectsIntersect(
 function cursorFor(tool: string): string {
   if (tool === "pan") return "grab";
   if (tool === "select") return "default";
-  if (tool === "eraser") return "cell";
+  // The eraser circle (see moveEraserCursor) is the pointer.
+  if (tool === "eraser") return "none";
   // The glowing head dot (see LaserLayer) is the pointer while this tool is
   // active — an OS cursor on top of it would fight the "clean" laser look.
   if (tool === "laser") return "none";
