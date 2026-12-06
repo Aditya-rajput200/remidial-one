@@ -2,8 +2,7 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Ban, RotateCcw, Trash2, Star, GraduationCap } from "lucide-react";
+import { Ban, RotateCcw, Star, GraduationCap } from "lucide-react";
 import { useApi } from "@/lib/client/apiCache";
 import { AdminBreadcrumbs } from "@/components/admin/AdminBreadcrumbs";
 import { Badge } from "@/components/ui/Badge";
@@ -16,7 +15,8 @@ import { AvailabilityEditor } from "@/components/admin/teachers/AvailabilityEdit
 import { TeacherApplicationRecord } from "@/components/admin/teachers/TeacherApplicationRecord";
 import { classLabel } from "@/lib/matching/classes";
 import { formatSlot } from "@/lib/matching/slots";
-import { confirmToast, toast } from "@/lib/toast";
+import { toast } from "@/lib/toast";
+import { DeleteAccountPanel } from "@/components/admin/DeleteAccountPanel";
 
 type Overview = {
   mentor: {
@@ -129,7 +129,6 @@ export default function AdminTeacherDetailPage(props: PageProps<"/admin/mentors/
   // ?tab=application deep-links straight to the application & documents (Teachers table button).
   const search = use(props.searchParams);
   const requestedTab = Array.isArray(search.tab) ? search.tab[0] : search.tab;
-  const router = useRouter();
   const { data, error, refresh } = useApi<Overview>(`/api/admin/mentors/${id}/overview`);
   const [tab, setTab] = useState<Tab>(() => (TABS.some((t) => t.key === requestedTab) ? (requestedTab as Tab) : "overview"));
   const [suspending, setSuspending] = useState(false);
@@ -173,25 +172,6 @@ export default function AdminTeacherDetailPage(props: PageProps<"/admin/mentors/
     toast.success(success);
     await refresh();
     return true;
-  }
-
-  async function remove() {
-    const ok = await confirmToast(`Delete ${mentor.user.name}'s teacher account?`, {
-      description: "This cannot be undone. Only allowed for teachers with no classes or content — suspend them otherwise.",
-      confirmLabel: "Delete",
-      destructive: true,
-    });
-    if (!ok) return;
-    setBusy(true);
-    const res = await fetch(`/api/admin/mentors/${id}`, { method: "DELETE" });
-    setBusy(false);
-    if (!res.ok) {
-      const b = await res.json().catch(() => ({}));
-      toast.error(b?.error ?? "Could not delete this teacher.");
-      return;
-    }
-    toast.success("Teacher account deleted");
-    router.push("/admin/mentors");
   }
 
   return (
@@ -308,9 +288,7 @@ export default function AdminTeacherDetailPage(props: PageProps<"/admin/mentors/
                   <Button size="sm" variant="ghost" className="text-error hover:bg-error-soft" onClick={() => setSuspending(true)}>
                     <Ban className="h-4 w-4" aria-hidden /> Suspend
                   </Button>
-                  <Button size="sm" variant="ghost" className="text-error hover:bg-error-soft" onClick={remove} disabled={busy}>
-                    <Trash2 className="h-4 w-4" aria-hidden /> Delete account
-                  </Button>
+                  <DeleteAccountPanel userId={mentor.user.id} label="teacher" redirectTo="/admin/mentors" listKey="/api/admin/mentors" />
                 </div>
               )}
               <p className="mt-2 text-xs text-muted">

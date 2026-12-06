@@ -3,8 +3,9 @@
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Inbox, Plus, Search, ChevronLeft, ChevronRight, BookOpenCheck } from "lucide-react";
-import { useApi, useDebouncedValue } from "@/lib/client/apiCache";
+import { Inbox, Plus, Search, ChevronLeft, ChevronRight, BookOpenCheck, Trash2, Loader2 } from "lucide-react";
+import { invalidateApi, useApi, useDebouncedValue } from "@/lib/client/apiCache";
+import { confirmToast, toast, toastError } from "@/lib/toast";
 import { useUrlState } from "@/lib/client/useUrlState";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Button } from "@/components/ui/Button";
@@ -95,6 +96,55 @@ function LeadsView() {
   const leads = data?.leads ?? null;
   const totalPages = data ? Math.max(1, Math.ceil(data.total / PAGE_SIZE)) : 1;
   const filtered = ["stage", "leadType", "priority", "counselor", "demo", "ebook", "followUp", "source"].some((k) => url.get(k));
+
+  // --- Delete (single row + bulk) ------------------------------------------
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState(false);
+  // Only leads on the current page count as selected — paging/filtering
+  // never leaves hidden rows queued for deletion.
+  const visibleSelected = (leads ?? []).filter((l) => selected.has(l.id)).map((l) => l.id);
+  const allOnPageSelected = Boolean(leads?.length) && visibleSelected.length === leads!.length;
+
+  function toggle(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function runDelete(ids: string[], label: string) {
+    const ok = await confirmToast(`Delete ${label}?`, {
+      description: "This permanently removes the lead with its notes, history and demo bookings. Leads with a paid demo are kept.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (!ok) return;
+    setDeleting(true);
+    try {
+      const res = await fetch("/api/admin/leads/bulk-delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.error ?? "Could not delete.");
+      const skipped = (body.skippedPaid ?? []).length as number;
+      if (body.deleted) toast.success(`${body.deleted} lead${body.deleted === 1 ? "" : "s"} deleted`);
+      if (skipped) {
+        toast.warning(`${skipped} lead${skipped === 1 ? " was" : "s were"} kept`, {
+          description: "They have a paid demo booking, so the payment stays on record.",
+        });
+      }
+      setSelected(new Set());
+      invalidateApi("/api/admin/leads");
+    } catch (error) {
+      toastError(error, "Could not delete.");
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -221,7 +271,22 @@ function LeadsView() {
                       <div className="truncate font-semibold text-ink">{lead.studentName || lead.parentName}</div>
                       <div className="text-sm text-muted">{lead.phone}</div>
                     </div>
-                    <StageBadge stage={lead.stage} />
+                    <div className="flex items-center gap-1">
+                      <StageBadge stage={lead.stage} />
+                      <button
+                        type="button"
+                        aria-label="Delete lead"
+                        disabled={deleting}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          void runDelete([lead.id], `lead ${formatLeadNumber(lead.leadNumber)}`);
+                        }}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted hover:bg-error-soft hover:text-error"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden />
+                      </button>
+                    </div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
                     {lead.classBand ? <span>{lead.classBand}</span> : null}
@@ -235,11 +300,40 @@ function LeadsView() {
             ))}
           </ul>
 
+          {visibleSelected.length ? (
+            <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-error/30 bg-error-soft px-4 py-2.5 text-sm">
+              <span className="font-medium text-ink">{visibleSelected.length} selected</span>
+              <Button
+                size="sm"
+                className="gap-1.5 bg-error text-white hover:bg-error/90"
+                disabled={deleting}
+                onClick={() => runDelete(visibleSelected, `${visibleSelected.length} lead${visibleSelected.length === 1 ? "" : "s"}`)}
+              >
+                {deleting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Trash2 className="h-4 w-4" aria-hidden />}
+                Delete selected
+              </Button>
+              <button type="button" className="text-sm font-medium text-muted hover:text-ink" onClick={() => setSelected(new Set())}>
+                Clear selection
+              </button>
+            </div>
+          ) : null}
+
           {/* Tablet / desktop: table */}
           <div className="hidden overflow-x-auto rounded-2xl border border-border bg-white md:block">
             <table className="w-full min-w-[1280px] text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-2">
+                  <th className="w-10 px-3 py-3">
+                    <input
+                      type="checkbox"
+                      aria-label="Select all leads on this page"
+                      className="h-4 w-4 accent-[var(--color-error)]"
+                      checked={allOnPageSelected}
+                      onChange={() =>
+                        setSelected(allOnPageSelected ? new Set() : new Set((leads ?? []).map((l) => l.id)))
+                      }
+                    />
+                  </th>
                   <th className="px-3 py-3 font-medium">Lead</th>
                   <th className="px-3 py-3 font-medium">Contact</th>
                   <th className="px-3 py-3 font-medium">Type</th>
@@ -253,6 +347,7 @@ function LeadsView() {
                   <th className="px-3 py-3 font-medium">Stage</th>
                   <th className="px-3 py-3 font-medium">Priority</th>
                   <th className="px-3 py-3 font-medium">Created</th>
+                  <th className="w-12 px-3 py-3" />
                 </tr>
               </thead>
               <tbody>
@@ -264,6 +359,15 @@ function LeadsView() {
                       className="cursor-pointer border-b border-border align-top last:border-0 hover:bg-surface"
                       onClick={() => router.push(`/admin/leads/${lead.id}`)}
                     >
+                      <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${lead.studentName || lead.parentName || "lead"}`}
+                          className="h-4 w-4 accent-[var(--color-error)]"
+                          checked={selected.has(lead.id)}
+                          onChange={() => toggle(lead.id)}
+                        />
+                      </td>
                       <td className="px-3 py-3">
                         <Link
                           href={`/admin/leads/${lead.id}`}
@@ -324,6 +428,18 @@ function LeadsView() {
                         <PriorityLabel priority={lead.priority} />
                       </td>
                       <td className="whitespace-nowrap px-3 py-3 text-xs text-muted">{formatDate(lead.createdAt)}</td>
+                      <td className="px-3 py-3 text-right" onClick={(e) => e.stopPropagation()}>
+                        <button
+                          type="button"
+                          aria-label={`Delete ${lead.studentName || lead.parentName || "lead"}`}
+                          title="Delete lead"
+                          disabled={deleting}
+                          onClick={() => runDelete([lead.id], `lead ${formatLeadNumber(lead.leadNumber)}`)}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted transition-colors hover:bg-error-soft hover:text-error disabled:opacity-40"
+                        >
+                          <Trash2 className="h-4 w-4" aria-hidden />
+                        </button>
+                      </td>
                     </tr>
                   );
                 })}

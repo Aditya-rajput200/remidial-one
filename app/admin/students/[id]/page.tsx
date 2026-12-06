@@ -20,6 +20,7 @@ import { StudentPackagesPanel } from "@/components/admin/StudentPackagesPanel";
 import { QueryQueue } from "@/components/admin/QueryQueue";
 import { formatLeadNumber } from "@/lib/leads/stages";
 import { confirmToast, toast, toastError } from "@/lib/toast";
+import { DeleteAccountPanel } from "@/components/admin/DeleteAccountPanel";
 
 type StudentDetail = StudentEnrollment & {
   studentCode: string;
@@ -272,6 +273,11 @@ export default function AdminStudentDetailPage(props: PageProps<"/admin/students
       ) : null}
 
       {tab === "payments" ? <StudentPackagesPanel studentId={student.id} /> : null}
+
+      <section className="flex flex-col gap-2 border-t border-border pt-6">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Danger zone</h2>
+        <DeleteAccountPanel userId={student.user.id} label="student" redirectTo="/admin/students" listKey="/api/admin/students" />
+      </section>
     </div>
   );
 }
