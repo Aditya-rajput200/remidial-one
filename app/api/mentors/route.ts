@@ -35,6 +35,7 @@ export async function GET(request: NextRequest) {
 
     const where: Prisma.MentorProfileWhereInput = {
       status: "ACTIVE",
+      isPublicProfile: true,
       ...(subjectSlug ? { subjects: { some: { slug: subjectSlug } } } : {}),
       ...(gradeSlug ? { grades: { some: { slug: gradeSlug } } } : {}),
       ...(q ? { user: { name: { contains: q, mode: "insensitive" } } } : {}),

@@ -18,7 +18,7 @@ export const metadata = buildMetadata({
 
 export default async function MentorsPage() {
   const mentors = await prisma.mentorProfile.findMany({
-    where: { status: "ACTIVE" },
+    where: { status: "ACTIVE", isPublicProfile: true },
     select: {
       id: true,
       bio: true,

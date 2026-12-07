@@ -7,7 +7,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     const { id } = await params;
 
     const mentor = await prisma.mentorProfile.findFirst({
-      where: { id, status: "ACTIVE" },
+      where: { id, status: "ACTIVE", isPublicProfile: true },
       select: {
         id: true,
         bio: true,

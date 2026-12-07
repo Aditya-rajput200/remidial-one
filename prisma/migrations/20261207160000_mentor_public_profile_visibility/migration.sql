@@ -1,0 +1,2 @@
+ALTER TABLE "MentorProfile"
+ADD COLUMN "isPublicProfile" BOOLEAN NOT NULL DEFAULT TRUE;

@@ -30,9 +30,19 @@ function videoEmbedUrl(raw: string | null) {
   return null;
 }
 
+function directVideoUrl(raw: string | null) {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" && /\.(mp4|webm|mov)$/i.test(url.pathname) ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function generateMetadata(props: PageProps<"/mentors/[mentor]">) {
   const { mentor: id } = await props.params;
-  const mentor = await prisma.mentorProfile.findFirst({ where: { id, status: "ACTIVE" }, select: { user: { select: { name: true } }, bio: true } });
+  const mentor = await prisma.mentorProfile.findFirst({ where: { id, status: "ACTIVE", isPublicProfile: true }, select: { user: { select: { name: true } }, bio: true } });
   if (!mentor) return buildMetadata({ title: "Mentor profile", description: "Explore our verified mentors.", path: "/mentors", noIndex: true });
   return buildMetadata({
     title: `${mentor.user.name} | Mentor`,
@@ -44,7 +54,7 @@ export async function generateMetadata(props: PageProps<"/mentors/[mentor]">) {
 export default async function MentorProfilePage(props: PageProps<"/mentors/[mentor]">) {
   const { mentor: id } = await props.params;
   const mentor = await prisma.mentorProfile.findFirst({
-    where: { id, status: "ACTIVE" },
+    where: { id, status: "ACTIVE", isPublicProfile: true },
     select: {
       id: true,
       bio: true,
@@ -61,6 +71,7 @@ export default async function MentorProfilePage(props: PageProps<"/mentors/[ment
   if (!mentor) notFound();
 
   const embedUrl = videoEmbedUrl(mentor.profileVideoUrl);
+  const uploadedVideoUrl = directVideoUrl(mentor.profileVideoUrl);
   const specialties = mentor.subjects.map((subject) => subject.name);
   return (
     <>
@@ -88,6 +99,10 @@ export default async function MentorProfilePage(props: PageProps<"/mentors/[ment
               <div className="aspect-video">
                 <iframe src={embedUrl} title={`${mentor.user.name} introduction video`} className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
               </div>
+            </div>
+          ) : uploadedVideoUrl ? (
+            <div className="overflow-hidden rounded-3xl border border-border bg-ink shadow-sm">
+              <video src={uploadedVideoUrl} controls preload="metadata" className="aspect-video w-full" aria-label={`${mentor.user.name} introduction video`} />
             </div>
           ) : (
             <div className="relative flex min-h-64 items-center justify-center overflow-hidden rounded-3xl bg-brand-gradient p-8 text-center text-white sm:min-h-80">

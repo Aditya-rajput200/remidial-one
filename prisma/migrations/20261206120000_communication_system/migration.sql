@@ -1,47 +1,20 @@
--- CreateEnum
-CREATE TYPE "CommTemplateStatus" AS ENUM ('DRAFT', 'ACTIVE', 'INACTIVE');
-
--- CreateEnum
-CREATE TYPE "EmailPurpose" AS ENUM ('MARKETING', 'SERVICE');
-
--- CreateEnum
-CREATE TYPE "CommAudience" AS ENUM ('LEADS', 'STUDENTS', 'TEACHERS', 'ONBOARDED_TEACHERS');
-
--- CreateEnum
-CREATE TYPE "WhatsAppTemplateCategory" AS ENUM ('MARKETING', 'UTILITY', 'AUTHENTICATION');
-
--- CreateEnum
-CREATE TYPE "WhatsAppApprovalStatus" AS ENUM ('NOT_SUBMITTED', 'PENDING', 'APPROVED', 'REJECTED', 'PAUSED', 'DISABLED');
-
--- CreateEnum
-CREATE TYPE "EmailCampaignStatus" AS ENUM ('DRAFT', 'SCHEDULED', 'PROCESSING', 'COMPLETED', 'PAUSED', 'FAILED', 'CANCELLED');
-
--- CreateEnum
-CREATE TYPE "CampaignSendMode" AS ENUM ('IMMEDIATE', 'SCHEDULED');
-
--- CreateEnum
-CREATE TYPE "CampaignRecipientStatus" AS ENUM ('INCLUDED', 'EXCLUDED');
-
--- CreateEnum
-CREATE TYPE "EmailMessageStatus" AS ENUM ('QUEUED', 'SENDING', 'SENT', 'DELIVERED', 'BOUNCED', 'COMPLAINED', 'FAILED', 'CANCELLED');
-
--- CreateEnum
-CREATE TYPE "EmailSuppressionReason" AS ENUM ('UNSUBSCRIBED', 'HARD_BOUNCE', 'COMPLAINT', 'MANUAL', 'INVALID');
-
--- CreateEnum
-CREATE TYPE "EmailSuppressionScope" AS ENUM ('MARKETING', 'ALL');
-
--- CreateEnum
-CREATE TYPE "AutomationStatus" AS ENUM ('DRAFT', 'ACTIVE', 'PAUSED');
-
--- CreateEnum
-CREATE TYPE "AutomationTrigger" AS ENUM ('CONTACT_CREATED', 'STATUS_CHANGED', 'DEMO_BOOKED', 'STUDENT_ENROLLED', 'TEACHER_REGISTERED', 'TEACHER_ONBOARDED', 'PAYMENT_PENDING', 'PACKAGE_RENEWAL_APPROACHING');
-
--- CreateEnum
-CREATE TYPE "AutomationStepType" AS ENUM ('SEND_EMAIL', 'WAIT', 'CONDITION');
-
--- CreateEnum
-CREATE TYPE "AutomationExecutionStatus" AS ENUM ('RUNNING', 'WAITING', 'COMPLETED', 'FAILED', 'CANCELLED');
+-- CreateEnum (some environments may have these enums from an earlier manual
+-- schema setup; skip only the duplicate-object case so the migration can resume.)
+DO $$ BEGIN CREATE TYPE "CommTemplateStatus" AS ENUM ('DRAFT', 'ACTIVE', 'INACTIVE'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "EmailPurpose" AS ENUM ('MARKETING', 'SERVICE'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "CommAudience" AS ENUM ('LEADS', 'STUDENTS', 'TEACHERS', 'ONBOARDED_TEACHERS'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "WhatsAppTemplateCategory" AS ENUM ('MARKETING', 'UTILITY', 'AUTHENTICATION'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "WhatsAppApprovalStatus" AS ENUM ('NOT_SUBMITTED', 'PENDING', 'APPROVED', 'REJECTED', 'PAUSED', 'DISABLED'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "EmailCampaignStatus" AS ENUM ('DRAFT', 'SCHEDULED', 'PROCESSING', 'COMPLETED', 'PAUSED', 'FAILED', 'CANCELLED'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "CampaignSendMode" AS ENUM ('IMMEDIATE', 'SCHEDULED'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "CampaignRecipientStatus" AS ENUM ('INCLUDED', 'EXCLUDED'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "EmailMessageStatus" AS ENUM ('QUEUED', 'SENDING', 'SENT', 'DELIVERED', 'BOUNCED', 'COMPLAINED', 'FAILED', 'CANCELLED'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "EmailSuppressionReason" AS ENUM ('UNSUBSCRIBED', 'HARD_BOUNCE', 'COMPLAINT', 'MANUAL', 'INVALID'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "EmailSuppressionScope" AS ENUM ('MARKETING', 'ALL'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "AutomationStatus" AS ENUM ('DRAFT', 'ACTIVE', 'PAUSED'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "AutomationTrigger" AS ENUM ('CONTACT_CREATED', 'STATUS_CHANGED', 'DEMO_BOOKED', 'STUDENT_ENROLLED', 'TEACHER_REGISTERED', 'TEACHER_ONBOARDED', 'PAYMENT_PENDING', 'PACKAGE_RENEWAL_APPROACHING'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "AutomationStepType" AS ENUM ('SEND_EMAIL', 'WAIT', 'CONDITION'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "AutomationExecutionStatus" AS ENUM ('RUNNING', 'WAITING', 'COMPLETED', 'FAILED', 'CANCELLED'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- CreateTable
 CREATE TABLE "EmailTemplate" (

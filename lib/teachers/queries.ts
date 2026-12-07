@@ -150,6 +150,7 @@ export async function getTeacherOverview(id: string) {
     select: {
       id: true,
       status: true,
+      isPublicProfile: true,
       bio: true,
       profileVideoUrl: true,
       phone: true,

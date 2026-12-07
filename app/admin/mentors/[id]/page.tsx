@@ -23,6 +23,7 @@ type Overview = {
   mentor: {
     id: string;
     status: string;
+    isPublicProfile: boolean;
     bio: string | null;
     profileVideoUrl: string | null;
     phone: string | null;
@@ -210,11 +211,11 @@ export default function AdminTeacherDetailPage(props: PageProps<"/admin/mentors/
             ))}
           </div>
         </div>
-        {mentor.status === "ACTIVE" ? (
+        {mentor.status === "ACTIVE" && mentor.isPublicProfile ? (
           <Button href={`/mentors/${mentor.id}`} size="sm" variant="secondary-outline">
             <ExternalLink className="h-4 w-4" aria-hidden /> View public profile
           </Button>
-        ) : null}
+        ) : mentor.status === "ACTIVE" ? <Badge tone="outline">Hidden from public</Badge> : null}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Stat label="Students" value={performance.activeStudents} hint={mentor.maxStudents ? `of ${mentor.maxStudents} max` : undefined} />
           <Stat label="Upcoming" value={performance.upcoming} />
@@ -231,10 +232,11 @@ export default function AdminTeacherDetailPage(props: PageProps<"/admin/mentors/
         can.managePublicProfile ? (
           <DetailSection title="Public mentor profile">
             <PublicProfileEditor
-              key={`${mentor.id}-${mentor.bio ?? ""}-${mentor.qualifications ?? ""}-${mentor.teachingStyle ?? ""}-${mentor.profileVideoUrl ?? ""}-${mentor.user.avatarUrl ?? ""}`}
-              initial={{ bio: mentor.bio, qualifications: mentor.qualifications, teachingStyle: mentor.teachingStyle, profileVideoUrl: mentor.profileVideoUrl, profileImageUrl: mentor.user.avatarUrl }}
+              key={`${mentor.id}-${mentor.isPublicProfile}-${mentor.bio ?? ""}-${mentor.qualifications ?? ""}-${mentor.teachingStyle ?? ""}-${mentor.profileVideoUrl ?? ""}-${mentor.user.avatarUrl ?? ""}`}
+              mentorId={mentor.id}
+              initial={{ bio: mentor.bio, qualifications: mentor.qualifications, teachingStyle: mentor.teachingStyle, profileVideoUrl: mentor.profileVideoUrl, profileImageUrl: mentor.user.avatarUrl, isPublicProfile: mentor.isPublicProfile }}
               busy={busy}
-              onSave={(values) => patch({ action: "publicProfile", bio: values.bio ?? "", qualifications: values.qualifications ?? "", teachingStyle: values.teachingStyle ?? "", profileVideoUrl: values.profileVideoUrl ?? "", profileImageUrl: values.profileImageUrl ?? "" }, "Public mentor profile saved")}
+              onSave={(values) => patch({ action: "publicProfile", bio: values.bio ?? "", qualifications: values.qualifications ?? "", teachingStyle: values.teachingStyle ?? "", profileVideoUrl: values.profileVideoUrl ?? "", profileImageUrl: values.profileImageUrl ?? "", isPublicProfile: values.isPublicProfile }, "Public mentor profile saved")}
             />
           </DetailSection>
         ) : <EmptyState icon={GraduationCap} title="Profile editing unavailable" description="You don’t have permission to manage public mentor profiles." />

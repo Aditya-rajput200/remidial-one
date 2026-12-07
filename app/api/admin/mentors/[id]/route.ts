@@ -47,6 +47,7 @@ const patchSchema = z.discriminatedUnion("action", [
     teachingStyle: z.string().trim().max(2000),
     profileVideoUrl: z.union([z.literal(""), z.url().max(500)]),
     profileImageUrl: z.union([z.literal(""), z.url().max(500)]),
+    isPublicProfile: z.boolean(),
   }),
 ]);
 
@@ -71,6 +72,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
             qualifications: body.qualifications || null,
             teachingStyle: body.teachingStyle || null,
             profileVideoUrl: body.profileVideoUrl || null,
+            isPublicProfile: body.isPublicProfile,
           },
         }),
       ]);

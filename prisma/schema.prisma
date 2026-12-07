@@ -390,6 +390,7 @@ model MentorProfile {
   userId          String                  @unique
   user            User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
   status          MentorApplicationStatus @default(APPLICATION)
+  isPublicProfile Boolean                 @default(true)
   bio             String?
   qualifications  String?
   teachingStyle   String?

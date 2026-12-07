@@ -6,7 +6,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   try {
     const { id } = await params;
 
-    const mentor = await prisma.mentorProfile.findFirst({ where: { id, status: "ACTIVE" }, select: { id: true } });
+    const mentor = await prisma.mentorProfile.findFirst({ where: { id, status: "ACTIVE", isPublicProfile: true }, select: { id: true } });
     if (!mentor) {
       return NextResponse.json({ error: "Mentor not found" }, { status: 404 });
     }
