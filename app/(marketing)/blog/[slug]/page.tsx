@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { CalendarDays, Clock, RefreshCw, ShieldCheck } from "lucide-react";
+import { CalendarDays, Clock, Eye, RefreshCw, ShieldCheck } from "lucide-react";
 import { Section } from "@/components/ui/Section";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { Badge } from "@/components/ui/Badge";
@@ -13,6 +13,8 @@ import { BlogDemoJumpCta } from "@/components/blog/BlogDemoJumpCta";
 import { AuthorAvatar, AuthorBox } from "@/components/blog/AuthorBox";
 import { ArticleToc } from "@/components/blog/ArticleToc";
 import { EditorialNote } from "@/components/blog/EditorialNote";
+import { BlogVideo } from "@/components/blog/BlogVideo";
+import { BlogViewTracker } from "@/components/blog/BlogViewTracker";
 import { prisma } from "@/lib/db/prisma";
 import { buildMetadata, articleJsonLd, faqJsonLd } from "@/lib/seo";
 import { BYLINE_AUTHOR_SELECT, bylineToPerson, resolveByline, writerProfileToByline } from "@/lib/blog/byline";
@@ -20,6 +22,7 @@ import { addHeadingAnchors } from "@/lib/blog/headings";
 import { getRelatedPosts } from "@/lib/blog/listing";
 import { contentModifiedAt } from "@/lib/blog/contentUpdate";
 import { COVER_RATIOS, blogCoverImageUrl, blogCoverImageUrls } from "@/lib/blog/coverImages";
+import { blogVideoEmbedUrl, blogVideoThumbnailUrl, parseBlogVideoUrl } from "@/lib/blog/video";
 
 export const revalidate = 60;
 
@@ -123,6 +126,8 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
       : null;
 
   const { html, toc } = addHeadingAnchors(post.content);
+  const blogVideo = post.videoUrl ? parseBlogVideoUrl(post.videoUrl) : null;
+  const videoThumbnail = blogVideo ? post.videoThumbnailUrl || blogVideoThumbnailUrl(blogVideo) || post.coverImageUrl || null : null;
 
   const [related, authorPostCount] = await Promise.all([
     getRelatedPosts({ id: post.id, category: post.category }),
@@ -156,17 +161,39 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           wordCount,
         })}
       />
+      {blogVideo ? (
+        <JsonLd
+          data={{
+            "@context": "https://schema.org",
+            "@type": "VideoObject",
+            name: post.title,
+            description: post.videoSummary || post.excerpt,
+            embedUrl: blogVideoEmbedUrl(blogVideo),
+            thumbnailUrl: videoThumbnail || blogCoverImageUrl(post.slug, "16x9", post.updatedAt),
+            isFamilyFriendly: true,
+          }}
+        />
+      ) : null}
       {faqPairs.length > 0 ? <JsonLd data={faqJsonLd(faqPairs)} /> : null}
+      <BlogViewTracker slug={post.slug} />
       <Section className="pt-10 sm:pt-14">
         <Breadcrumbs items={[{ name: "Home", path: "/" }, { name: "Blog", path: "/blog" }, { name: post.title, path: `/blog/${post.slug}` }]} />
         <div className="mt-6 grid items-start gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(360px,0.82fr)] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_minmax(390px,0.72fr)]">
-          <aside className="order-2 lg:sticky lg:top-4 lg:flex lg:h-[calc(100dvh-2rem)] lg:flex-col">
+          <aside className="order-2 flex min-w-0 flex-col gap-4 lg:sticky lg:top-4 lg:h-[calc(100dvh-2rem)]">
             <div className="mb-4 px-1 lg:shrink-0">
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-lime-ink">Free counselling call</p>
               <h2 className="mt-2 text-xl font-semibold tracking-tight text-ink">Find your child&apos;s learning gaps</h2>
               <p className="mt-2 text-xs text-muted">Every mentor passes an interview and a scored teaching demo before they teach.</p>
             </div>
             <BlogDemoForm />
+            {blogVideo ? (
+              <BlogVideo
+                video={blogVideo}
+                title={post.title}
+                summary={post.videoSummary}
+                thumbnailUrl={videoThumbnail}
+              />
+            ) : null}
           </aside>
 
           <article className="order-1 min-w-0">
@@ -209,6 +236,10 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
                   <span className="inline-flex items-center gap-1.5">
                     <Clock className="h-3.5 w-3.5" aria-hidden />
                     {readTimeMinutes} min read
+                  </span>
+                  <span className="inline-flex items-center gap-1.5" aria-label={`${post.viewCount.toLocaleString()} views`}>
+                    <Eye className="h-3.5 w-3.5" aria-hidden />
+                    {post.viewCount.toLocaleString()} views
                   </span>
                   {reviewer ? (
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-lime-soft px-2.5 py-1 font-medium text-ink">

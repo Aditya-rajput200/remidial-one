@@ -27,6 +27,9 @@ export type BlogPostFormValue = {
   tags: string[];
   seoTitle: string | null;
   seoDescription: string | null;
+  videoUrl: string | null;
+  videoSummary: string | null;
+  videoThumbnailUrl: string | null;
   status: BlogPostStatus;
 };
 
@@ -68,6 +71,9 @@ const EMPTY: BlogPostFormValue = {
   tags: [],
   seoTitle: null,
   seoDescription: null,
+  videoUrl: null,
+  videoSummary: null,
+  videoThumbnailUrl: null,
   status: "DRAFT",
 };
 
@@ -86,6 +92,9 @@ function buildAutosavePayload(v: BlogPostFormValue) {
     tags: v.tags,
     seoTitle: v.seoTitle,
     seoDescription: v.seoDescription,
+    videoUrl: v.videoUrl,
+    videoSummary: v.videoSummary,
+    videoThumbnailUrl: v.videoThumbnailUrl,
   };
 }
 
@@ -414,6 +423,43 @@ export function BlogEditor({
                 </FormField>
               </div>
             ) : null}
+          </Card>
+
+          <Card>
+            <div className="flex flex-col gap-4">
+              <div>
+                <h2 className="text-sm font-semibold text-ink">Related video</h2>
+                <p className="mt-1 text-xs leading-relaxed text-muted">Embed a YouTube video or public Instagram post/reel alongside the article.</p>
+              </div>
+              <FormField label="YouTube or Instagram URL" htmlFor="post-video-url">
+                <Input
+                  id="post-video-url"
+                  type="url"
+                  value={value.videoUrl ?? ""}
+                  onChange={(e) => update("videoUrl", e.target.value || null)}
+                  placeholder="https://youtu.be/... or instagram.com/reel/..."
+                />
+              </FormField>
+              <FormField label="Video summary" htmlFor="post-video-summary" hint="Shown beside the video and included in video search metadata.">
+                <Textarea
+                  id="post-video-summary"
+                  value={value.videoSummary ?? ""}
+                  onChange={(e) => update("videoSummary", e.target.value || null)}
+                  rows={4}
+                  maxLength={3000}
+                  placeholder="What does this video explain? Add useful context for readers."
+                />
+              </FormField>
+              <FormField label="Thumbnail image URL" htmlFor="post-video-thumbnail" hint="Optional. YouTube thumbnails load automatically; use this for Instagram videos if you have a thumbnail image.">
+                <Input
+                  id="post-video-thumbnail"
+                  type="url"
+                  value={value.videoThumbnailUrl ?? ""}
+                  onChange={(e) => update("videoThumbnailUrl", e.target.value || null)}
+                  placeholder="https://.../video-thumbnail.jpg"
+                />
+              </FormField>
+            </div>
           </Card>
         </div>
       </div>

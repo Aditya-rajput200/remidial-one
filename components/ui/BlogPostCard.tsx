@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Newspaper } from "lucide-react";
+import { Eye, Newspaper } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { Avatar } from "@/components/ui/Avatar";
@@ -12,6 +12,7 @@ export type BlogPostPreview = {
   coverImageUrl: string | null;
   category: string | null;
   publishedAt: string | null;
+  viewCount: number;
   readTimeMinutes: number;
   author: { name: string; avatarUrl: string | null };
 };
@@ -50,6 +51,11 @@ export function BlogPostCard({ post }: { post: BlogPostPreview }) {
                 {post.publishedAt ? new Date(post.publishedAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : ""}
                 {" · "}
                 {post.readTimeMinutes} min read
+                {" · "}
+                <span className="inline-flex items-center gap-1" aria-label={`${post.viewCount.toLocaleString()} views`}>
+                  <Eye className="h-3 w-3" aria-hidden />
+                  {post.viewCount.toLocaleString()} views
+                </span>
               </span>
             </div>
           </div>

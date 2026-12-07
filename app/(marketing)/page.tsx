@@ -62,6 +62,7 @@ async function getLatestPosts(): Promise<BlogPostPreview[]> {
       coverImageUrl: true,
       category: true,
       publishedAt: true,
+      viewCount: true,
       content: true,
       author: { select: { name: true, avatarUrl: true } },
     },
@@ -76,6 +77,7 @@ async function getLatestPosts(): Promise<BlogPostPreview[]> {
       coverImageUrl: post.coverImageUrl,
       category: post.category,
       publishedAt: post.publishedAt ? post.publishedAt.toISOString() : null,
+      viewCount: post.viewCount,
       readTimeMinutes: Math.max(1, Math.ceil(wordCount / 200)),
       author: post.author,
     };

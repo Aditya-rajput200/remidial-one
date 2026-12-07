@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useApi } from "@/lib/client/apiCache";
-import { BadgeCheck, Newspaper, Plus, Trash2 } from "lucide-react";
+import { BadgeCheck, Eye, Newspaper, Plus, Trash2 } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
 import { PostStatusBadge } from "@/components/writer/PostStatusBadge";
 import { cn } from "@/lib/cn";
@@ -19,6 +19,7 @@ type PostRow = {
   status: "DRAFT" | "PUBLISHED" | "IN_REVIEW" | "CHANGES_REQUESTED";
   category: string | null;
   updatedAt: string;
+  viewCount: number;
   submittedAt: string | null;
   author: { name: string; writerProfile: { displayName: string; slug: string } | null };
 };
@@ -99,13 +100,14 @@ export default function AdminBlogPage() {
         <SkeletonTable rows={5} cols={4} />
       ) : posts.length > 0 ? (
         <div className="overflow-x-auto rounded-2xl border border-border bg-white">
-          <table className="w-full min-w-[640px] text-sm">
+          <table className="w-full min-w-[760px] text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-2">
                 <th className="px-4 py-3 font-medium">Title</th>
                 <th className="px-4 py-3 font-medium">Status</th>
                 <th className="px-4 py-3 font-medium">Author</th>
                 <th className="px-4 py-3 font-medium">Updated</th>
+                <th className="px-4 py-3 font-medium">Views</th>
                 <th className="px-4 py-3" />
               </tr>
             </thead>
@@ -130,6 +132,9 @@ export default function AdminBlogPage() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-muted">{new Date(post.updatedAt).toLocaleDateString()}</td>
+                  <td className="px-4 py-3 text-muted">
+                    <span className="inline-flex items-center gap-1.5"><Eye className="h-3.5 w-3.5" aria-hidden />{post.viewCount.toLocaleString()}</span>
+                  </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-2">
                       <Button href={`/admin/blog/${post.id}/edit`} size="sm" variant="secondary-outline">

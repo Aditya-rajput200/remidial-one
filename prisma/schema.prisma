@@ -1711,6 +1711,10 @@ model BlogPost {
   status           BlogStatus   @default(DRAFT)
   seoTitle         String?
   seoDescription   String?
+  videoUrl         String?
+  videoSummary     String?
+  videoThumbnailUrl String?
+  viewCount        Int          @default(0)
   // FAQ pairs ({question, answer}[]) surfaced as FAQPage JSON-LD on the public
   // post page. Only ever populated by the AI blog pipeline (see AiBlogDraft) —
   // the manual CMS editor leaves it null.

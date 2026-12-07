@@ -32,6 +32,7 @@ export async function GET(request: NextRequest) {
           coverImageUrl: true,
           category: true,
           publishedAt: true,
+          viewCount: true,
           updatedAt: true,
           submittedAt: true,
           author: { select: { name: true, writerProfile: { select: { displayName: true, slug: true } } } },
@@ -68,6 +69,9 @@ export async function POST(request: NextRequest) {
         tags: body.tags,
         seoTitle: body.seoTitle ?? null,
         seoDescription: body.seoDescription ?? null,
+        videoUrl: body.videoUrl ?? null,
+        videoSummary: body.videoSummary ?? null,
+        videoThumbnailUrl: body.videoThumbnailUrl ?? null,
         // Staff posts don't go through the writer review loop.
         status: body.status === "PUBLISHED" ? "PUBLISHED" : "DRAFT",
         publishedAt: body.status === "PUBLISHED" ? new Date() : null,

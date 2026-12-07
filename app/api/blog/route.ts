@@ -45,6 +45,7 @@ export async function GET(request: NextRequest) {
           category: true,
           tags: true,
           publishedAt: true,
+          viewCount: true,
           content: true,
           author: { select: BYLINE_AUTHOR_SELECT },
           aiDraft: { select: { id: true } },
