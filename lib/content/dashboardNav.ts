@@ -40,6 +40,7 @@ import {
   CreditCard,
   QrCode,
   PiggyBank,
+  MessageSquareText,
 } from "lucide-react";
 
 export type DashboardNavItem = {
@@ -145,6 +146,7 @@ export const adminNav: DashboardNavItem[] = [
   { label: "Business & Finance", href: "/admin/finance", icon: PiggyBank, permission: "finance.read" },
   // Fees, payments, class credits, reminders, reconciliation (docs/fee-payment-system.md).
   { label: "Fees & Billing", href: "/admin/billing", icon: Wallet, permission: "payments.read" },
+  { label: "Communication", href: "/admin/communication", icon: MessageSquareText, permission: "communication.read" },
 ];
 
 // Guest blog writer studio (/write) — separate from the admin panel.

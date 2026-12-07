@@ -11,6 +11,7 @@ const publicSelect = {
   bio: true,
   qualifications: true,
   teachingStyle: true,
+  profileVideoUrl: true,
   languages: true,
   hourlyRate: true,
   currency: true,

@@ -40,17 +40,47 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
 const patchSchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("suspend"), reason: z.string().trim().min(1, "A reason is required").max(1000) }),
   z.object({ action: z.literal("reactivate") }),
+  z.object({
+    action: z.literal("publicProfile"),
+    bio: z.string().trim().max(4000),
+    qualifications: z.string().trim().max(1000),
+    teachingStyle: z.string().trim().max(2000),
+    profileVideoUrl: z.union([z.literal(""), z.url().max(500)]),
+    profileImageUrl: z.union([z.literal(""), z.url().max(500)]),
+  }),
 ]);
 
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const admin = await requirePermission("mentors.suspend");
-    const { id } = await params;
     const body = patchSchema.parse(await request.json());
+    const admin = await requirePermission(body.action === "publicProfile" ? "mentors.approve" : "mentors.suspend");
+    const { id } = await params;
 
     const mentor = await prisma.mentorProfile.findUnique({ where: { id } });
     if (!mentor) {
       return NextResponse.json({ error: "Mentor not found" }, { status: 404 });
+    }
+
+    if (body.action === "publicProfile") {
+      const [, updated] = await prisma.$transaction([
+        prisma.user.update({ where: { id: mentor.userId }, data: { avatarUrl: body.profileImageUrl || null } }),
+        prisma.mentorProfile.update({
+          where: { id },
+          data: {
+            bio: body.bio || null,
+            qualifications: body.qualifications || null,
+            teachingStyle: body.teachingStyle || null,
+            profileVideoUrl: body.profileVideoUrl || null,
+          },
+        }),
+      ]);
+      await recordAuditLog({
+        actorId: admin.id,
+        action: "MENTOR_PUBLIC_PROFILE_UPDATED",
+        resourceType: "MentorProfile",
+        resourceId: id,
+      });
+      return NextResponse.json({ mentor: { id: updated.id, profileVideoUrl: updated.profileVideoUrl } });
     }
 
     const status = body.action === "suspend" ? "SUSPENDED" : "ACTIVE";

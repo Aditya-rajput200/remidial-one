@@ -11,11 +11,12 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
     const { id } = await params;
     const overview = await getTeacherOverview(id);
     if (!overview) return NextResponse.json({ error: "Teacher not found" }, { status: 404 });
-    const [canSchedule, canSuspend] = await Promise.all([
+    const [canSchedule, canSuspend, canManagePublicProfile] = await Promise.all([
       userHasPermission(viewer, "classes.schedule"),
       userHasPermission(viewer, "mentors.suspend"),
+      userHasPermission(viewer, "mentors.approve"),
     ]);
-    return NextResponse.json({ ...overview, can: { editAvailability: canSchedule, suspend: canSuspend } });
+    return NextResponse.json({ ...overview, can: { editAvailability: canSchedule, suspend: canSuspend, managePublicProfile: canManagePublicProfile } });
   } catch (error) {
     return errorResponse(error);
   }

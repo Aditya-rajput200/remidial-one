@@ -35,6 +35,7 @@ import {
 import { LeadEditForm, type LeadFormValues, type LeadOptions } from "@/components/admin/leads/LeadEditForm";
 import { DemoList, type DemoRow } from "@/components/admin/demos/DemoList";
 import { LeadEnrollmentPanel } from "@/components/admin/leads/LeadEnrollmentPanel";
+import { LeadWhatsAppTemplates } from "@/components/admin/leads/LeadWhatsAppTemplates";
 import {
   ACTIVITY_OUTCOME_LABEL,
   LEAD_STAGES,
@@ -237,6 +238,8 @@ export default function LeadDetailPage(props: PageProps<"/admin/leads/[id]">) {
       </header>
 
       <LeadProgress stage={lead.stage} lostFrom={lostFrom} />
+
+      {can.manage && !closed ? <LeadWhatsAppTemplates leadId={lead.id} /> : null}
 
       {editing ? (
         <DetailSection title="Edit lead">

@@ -2,7 +2,7 @@
 
 import { use, useState } from "react";
 import Link from "next/link";
-import { Ban, RotateCcw, Star, GraduationCap } from "lucide-react";
+import { Ban, RotateCcw, Star, GraduationCap, ExternalLink } from "lucide-react";
 import { useApi } from "@/lib/client/apiCache";
 import { AdminBreadcrumbs } from "@/components/admin/AdminBreadcrumbs";
 import { Badge } from "@/components/ui/Badge";
@@ -17,12 +17,14 @@ import { classLabel } from "@/lib/matching/classes";
 import { formatSlot } from "@/lib/matching/slots";
 import { toast } from "@/lib/toast";
 import { DeleteAccountPanel } from "@/components/admin/DeleteAccountPanel";
+import { PublicProfileEditor } from "@/components/admin/teachers/PublicProfileEditor";
 
 type Overview = {
   mentor: {
     id: string;
     status: string;
     bio: string | null;
+    profileVideoUrl: string | null;
     phone: string | null;
     whatsapp: string | null;
     city: string | null;
@@ -48,7 +50,7 @@ type Overview = {
     expectedMonthlyEarnings: number | null;
     lead: { id: string; leadCode: string; createdAt: string; source: string | null } | null;
     createdAt: string;
-    user: { id: string; name: string; email: string; status: string; timezone: string };
+    user: { id: string; name: string; email: string; status: string; timezone: string; avatarUrl: string | null };
     subjects: { id: string; name: string }[];
     grades: { id: string; name: string; range: string }[];
     availability: { id: string; dayOfWeek: number; startHour: number; endHour: number }[];
@@ -90,11 +92,12 @@ type Overview = {
     student: { user: { name: string } };
     booking: { scheduledAt: string; subject: { name: string } };
   }[];
-  can: { editAvailability: boolean; suspend: boolean };
+  can: { editAvailability: boolean; suspend: boolean; managePublicProfile: boolean };
 };
 
 const TABS = [
   { key: "overview", label: "Overview" },
+  { key: "publicProfile", label: "Public profile" },
   { key: "application", label: "Application & documents" },
   { key: "availability", label: "Availability" },
   { key: "students", label: "Assigned students" },
@@ -207,6 +210,11 @@ export default function AdminTeacherDetailPage(props: PageProps<"/admin/mentors/
             ))}
           </div>
         </div>
+        {mentor.status === "ACTIVE" ? (
+          <Button href={`/mentors/${mentor.id}`} size="sm" variant="secondary-outline">
+            <ExternalLink className="h-4 w-4" aria-hidden /> View public profile
+          </Button>
+        ) : null}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           <Stat label="Students" value={performance.activeStudents} hint={mentor.maxStudents ? `of ${mentor.maxStudents} max` : undefined} />
           <Stat label="Upcoming" value={performance.upcoming} />
@@ -218,6 +226,19 @@ export default function AdminTeacherDetailPage(props: PageProps<"/admin/mentors/
       <Segmented value={tab} onChange={setTab} options={TABS.map((t) => ({ ...t }))} />
 
       {tab === "application" ? <TeacherApplicationRecord mentorProfileId={mentor.id} /> : null}
+
+      {tab === "publicProfile" ? (
+        can.managePublicProfile ? (
+          <DetailSection title="Public mentor profile">
+            <PublicProfileEditor
+              key={`${mentor.id}-${mentor.bio ?? ""}-${mentor.qualifications ?? ""}-${mentor.teachingStyle ?? ""}-${mentor.profileVideoUrl ?? ""}-${mentor.user.avatarUrl ?? ""}`}
+              initial={{ bio: mentor.bio, qualifications: mentor.qualifications, teachingStyle: mentor.teachingStyle, profileVideoUrl: mentor.profileVideoUrl, profileImageUrl: mentor.user.avatarUrl }}
+              busy={busy}
+              onSave={(values) => patch({ action: "publicProfile", bio: values.bio ?? "", qualifications: values.qualifications ?? "", teachingStyle: values.teachingStyle ?? "", profileVideoUrl: values.profileVideoUrl ?? "", profileImageUrl: values.profileImageUrl ?? "" }, "Public mentor profile saved")}
+            />
+          </DetailSection>
+        ) : <EmptyState icon={GraduationCap} title="Profile editing unavailable" description="You don’t have permission to manage public mentor profiles." />
+      ) : null}
 
       {tab === "overview" ? (
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">

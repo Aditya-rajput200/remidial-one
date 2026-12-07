@@ -98,6 +98,13 @@ export const PERMISSIONS = {
   "reports.export": "Download finance reports (CSV, Excel, PDF)",
 
   "settings.manage": "Change platform settings and feature flags",
+
+  // Communication: templates, bulk email, automations (docs/communication-system.md)
+  "communication.read": "View email/WhatsApp templates, campaigns, automations and email analytics",
+  "communication.templates": "Create, edit, activate and delete email and WhatsApp templates; submit WhatsApp templates to Meta",
+  "communication.campaigns": "Create, schedule, launch, pause and duplicate email campaigns for any audience; manage the suppression list",
+  "communication.leads": "Create and launch email campaigns for the Leads audience only",
+  "communication.automations": "Create, edit, pause, resume and delete automated email sequences",
 } as const;
 
 export type PermissionKey = keyof typeof PERMISSIONS;
@@ -140,6 +147,11 @@ const ADMIN_BASELINE: PermissionKey[] = [
   "cms.update",
   "audit.read",
   "analytics.read",
+  "communication.read",
+  "communication.templates",
+  "communication.campaigns",
+  "communication.leads",
+  "communication.automations",
 ];
 
 /**
@@ -208,5 +220,9 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<Role, PermissionKey[]> = {
     "payments.read",
     "payments.request",
     "support.read",
+    // Lead communication only: Leads-audience campaigns, no templates,
+    // other audiences or automations unless granted per user.
+    "communication.read",
+    "communication.leads",
   ],
 };

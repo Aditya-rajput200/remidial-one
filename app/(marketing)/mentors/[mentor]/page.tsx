@@ -1,116 +1,126 @@
 import { notFound } from "next/navigation";
-import { UserRound, Info } from "lucide-react";
-import { mentorPreviews, getMentorPreviewBySlug } from "@/lib/content/mentors";
+import { ArrowLeft, BookOpen, GraduationCap, Languages, Play, UserRound } from "lucide-react";
+import { prisma } from "@/lib/db/prisma";
 import { Section } from "@/components/ui/Section";
-import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
 import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { buildMetadata } from "@/lib/seo";
 
-// Every valid slug is listed below, so anything else is a real HTTP 404.
-export const dynamicParams = false;
+export const dynamic = "force-dynamic";
 
-export function generateStaticParams() {
-  return mentorPreviews.map((mentor) => ({ mentor: mentor.slug }));
+function videoEmbedUrl(raw: string | null) {
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    if (["youtube.com", "www.youtube.com", "m.youtube.com"].includes(url.hostname)) {
+      const id = url.searchParams.get("v") ?? url.pathname.split("/").filter(Boolean).at(-1);
+      return id ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}` : null;
+    }
+    if (url.hostname === "youtu.be") {
+      const id = url.pathname.split("/").filter(Boolean)[0];
+      return id ? `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}` : null;
+    }
+    if (["vimeo.com", "www.vimeo.com"].includes(url.hostname)) {
+      const id = url.pathname.split("/").filter(Boolean).find((part) => /^\d+$/.test(part));
+      return id ? `https://player.vimeo.com/video/${id}` : null;
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 export async function generateMetadata(props: PageProps<"/mentors/[mentor]">) {
-  const { mentor: slug } = await props.params;
-  const mentor = getMentorPreviewBySlug(slug);
-  if (!mentor) return buildMetadata({ title: "Mentor", description: "", path: "/mentors", noIndex: true });
-
+  const { mentor: id } = await props.params;
+  const mentor = await prisma.mentorProfile.findFirst({ where: { id, status: "ACTIVE" }, select: { user: { select: { name: true } }, bio: true } });
+  if (!mentor) return buildMetadata({ title: "Mentor profile", description: "Explore our verified mentors.", path: "/mentors", noIndex: true });
   return buildMetadata({
-    title: `${mentor.displayName} — Sample Mentor Profile`,
-    description: "A preview of the mentor profile layout on Remedial One.",
-    path: `/mentors/${mentor.slug}`,
-    noIndex: true,
+    title: `${mentor.user.name} | Mentor`,
+    description: mentor.bio?.slice(0, 155) || `Meet ${mentor.user.name}, a verified Remedial One mentor.`,
+    path: `/mentors/${id}`,
   });
 }
 
-const profileFields = [
-  { label: "Qualifications", value: "Displayed once mentor verification is complete." },
-  { label: "Experience", value: "Displayed once mentor verification is complete." },
-  { label: "Languages", value: "Displayed once mentor verification is complete." },
-  { label: "Availability", value: "Displayed once mentor sets their schedule." },
-];
-
 export default async function MentorProfilePage(props: PageProps<"/mentors/[mentor]">) {
-  const { mentor: slug } = await props.params;
-  const mentor = getMentorPreviewBySlug(slug);
+  const { mentor: id } = await props.params;
+  const mentor = await prisma.mentorProfile.findFirst({
+    where: { id, status: "ACTIVE" },
+    select: {
+      id: true,
+      bio: true,
+      qualifications: true,
+      teachingStyle: true,
+      profileVideoUrl: true,
+      yearsExperience: true,
+      languages: true,
+      user: { select: { name: true, avatarUrl: true } },
+      subjects: { select: { name: true } },
+      grades: { select: { name: true } },
+    },
+  });
+  if (!mentor) notFound();
 
-  if (!mentor) {
-    notFound();
-  }
-
+  const embedUrl = videoEmbedUrl(mentor.profileVideoUrl);
+  const specialties = mentor.subjects.map((subject) => subject.name);
   return (
     <>
       <Section className="pb-10 pt-10 sm:pt-14">
-        <Breadcrumbs
-          items={[
-            { name: "Home", path: "/" },
-            { name: "Mentors", path: "/mentors" },
-            { name: mentor.displayName, path: `/mentors/${mentor.slug}` },
-          ]}
-        />
-
-        <div className="mt-6 flex items-start gap-3 rounded-2xl border border-border-strong bg-surface p-4 text-sm text-muted">
-          <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-          <p>
-            This is a sample profile that previews the mentor page layout. No real mentors have
-            been onboarded yet.
-          </p>
+        <Breadcrumbs items={[{ name: "Home", path: "/" }, { name: "Mentors", path: "/mentors" }, { name: mentor.user.name, path: `/mentors/${id}` }]} />
+        <div className="mt-8">
+          <Button href="/mentors" variant="ghost" size="sm"><ArrowLeft className="mr-1 h-4 w-4" aria-hidden /> All mentors</Button>
         </div>
-
-        <div className="mt-8 flex flex-col gap-5 sm:flex-row sm:items-center">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-surface text-muted-2">
-            <UserRound className="h-10 w-10" strokeWidth={1.5} aria-hidden />
-          </div>
-          <div className="flex flex-col gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-                {mentor.displayName}
-              </h1>
-              <Badge tone="outline">Sample profile</Badge>
+        <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_0.8fr] lg:items-center">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-forest">Verified mentor</p>
+            <h1 className="mt-3 text-4xl font-semibold tracking-tight text-ink sm:text-5xl">{mentor.user.name}</h1>
+            {mentor.bio ? <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted">{mentor.bio}</p> : null}
+            <div className="mt-6 flex flex-wrap gap-2">
+              {specialties.map((subject) => <span key={subject} className="rounded-full bg-lime-50 px-3.5 py-1.5 text-sm font-medium text-forest">{subject}</span>)}
+              {mentor.grades.map((grade) => <span key={grade.name} className="rounded-full border border-border px-3.5 py-1.5 text-sm text-muted">{grade.name}</span>)}
             </div>
-            <p className="text-base font-medium text-muted">{mentor.role}</p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Button href="/contact" variant="primary-black" size="lg">Ask about lessons</Button>
+              <Button href="/mentors" variant="secondary-outline" size="lg">Browse all mentors</Button>
+            </div>
           </div>
+          {embedUrl ? (
+            <div className="overflow-hidden rounded-3xl border border-border bg-ink shadow-sm">
+              <div className="aspect-video">
+                <iframe src={embedUrl} title={`${mentor.user.name} introduction video`} className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />
+              </div>
+            </div>
+          ) : (
+            <div className="relative flex min-h-64 items-center justify-center overflow-hidden rounded-3xl bg-brand-gradient p-8 text-center text-white sm:min-h-80">
+              {mentor.user.avatarUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={mentor.user.avatarUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-25" />
+              ) : <UserRound className="absolute h-52 w-52 text-white/10" strokeWidth={0.8} aria-hidden />}
+              <div className="relative flex flex-col items-center">
+                <span className="mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-white/40 bg-white/15"><Play className="ml-0.5 h-6 w-6 fill-current" aria-hidden /></span>
+                <span className="text-sm font-medium">Meet your mentor</span>
+                <span className="mt-1 max-w-sm text-sm text-white/80">An introduction video will appear here when it’s added to this profile.</span>
+              </div>
+            </div>
+          )}
         </div>
       </Section>
 
       <Section tone="surface">
-        <div className="grid gap-10 lg:grid-cols-2">
-          <div>
-            <SectionHeading title="About this mentor" />
-            <p className="mt-4 text-sm leading-relaxed text-muted sm:text-base">{mentor.bio}</p>
-            <p className="mt-3 text-sm leading-relaxed text-muted sm:text-base">
-              {mentor.teachingStyle}
-            </p>
-          </div>
-          <div>
-            <SectionHeading title="Profile details" />
-            <dl className="mt-4 flex flex-col gap-4">
-              {profileFields.map((field) => (
-                <div key={field.label} className="rounded-xl border border-border bg-white p-4">
-                  <dt className="text-xs font-semibold uppercase tracking-wide text-muted-2">
-                    {field.label}
-                  </dt>
-                  <dd className="mt-1 text-sm text-muted">{field.value}</dd>
-                </div>
-              ))}
+        <div className="grid gap-5 lg:grid-cols-3">
+          <article className="rounded-2xl border border-border bg-white p-6 sm:p-7 lg:col-span-2">
+            <h2 className="text-2xl font-semibold tracking-tight text-ink">About {mentor.user.name.split(" ")[0]}</h2>
+            {mentor.bio ? <p className="mt-4 whitespace-pre-line text-base leading-relaxed text-muted">{mentor.bio}</p> : <p className="mt-4 text-sm text-muted">This mentor’s introduction is being prepared.</p>}
+            {mentor.teachingStyle ? <><h3 className="mt-7 text-lg font-semibold text-ink">Teaching approach</h3><p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted">{mentor.teachingStyle}</p></> : null}
+          </article>
+          <aside className="rounded-2xl border border-border bg-white p-6 sm:p-7">
+            <h2 className="text-xl font-semibold tracking-tight text-ink">At a glance</h2>
+            <dl className="mt-5 flex flex-col gap-5">
+              <div className="flex gap-3"><GraduationCap className="mt-0.5 h-5 w-5 shrink-0 text-forest" aria-hidden /><div><dt className="text-xs font-semibold uppercase tracking-wide text-muted-2">Qualifications</dt><dd className="mt-1 text-sm text-ink">{mentor.qualifications || "Verified mentor"}</dd></div></div>
+              {mentor.yearsExperience != null ? <div className="flex gap-3"><BookOpen className="mt-0.5 h-5 w-5 shrink-0 text-forest" aria-hidden /><div><dt className="text-xs font-semibold uppercase tracking-wide text-muted-2">Experience</dt><dd className="mt-1 text-sm text-ink">{mentor.yearsExperience} {mentor.yearsExperience === 1 ? "year" : "years"}</dd></div></div> : null}
+              {mentor.languages.length ? <div className="flex gap-3"><Languages className="mt-0.5 h-5 w-5 shrink-0 text-forest" aria-hidden /><div><dt className="text-xs font-semibold uppercase tracking-wide text-muted-2">Languages</dt><dd className="mt-1 text-sm text-ink">{mentor.languages.join(", ")}</dd></div></div> : null}
+              {specialties.length ? <div className="flex gap-3"><BookOpen className="mt-0.5 h-5 w-5 shrink-0 text-forest" aria-hidden /><div><dt className="text-xs font-semibold uppercase tracking-wide text-muted-2">Subjects</dt><dd className="mt-1 text-sm text-ink">{specialties.join(", ")}</dd></div></div> : null}
             </dl>
-          </div>
-        </div>
-      </Section>
-
-      <Section tone="ink">
-        <div className="flex flex-col items-center gap-5 text-center">
-          <h2 className="max-w-xl text-3xl font-semibold tracking-tight text-white sm:text-4xl">
-            Want to be one of our first mentors?
-          </h2>
-          <Button href="/become-a-mentor" variant="primary-lime" size="lg">
-            Apply as a Mentor
-          </Button>
+          </aside>
         </div>
       </Section>
     </>

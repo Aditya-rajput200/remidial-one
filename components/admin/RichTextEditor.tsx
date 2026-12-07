@@ -19,11 +19,16 @@ import {
   Redo2,
   Eye,
   Pencil,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  Smile,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { sanitizeBlogHtml } from "@/lib/blog/sanitize";
 import { looksLikeMarkdown, markdownLiteToHtml } from "@/lib/blog/markdown-lite";
 import { toast } from "@/lib/toast";
+import { sanitizeEmailHtml } from "@/lib/communication/emailLayout";
 
 type ToolbarAction = {
   icon: typeof Bold;
@@ -43,26 +48,35 @@ const ACTIONS: ToolbarAction[] = [
   { icon: ListOrdered, label: "Numbered list", command: "insertOrderedList" },
   { icon: Quote, label: "Quote", command: "formatBlock", arg: "blockquote" },
   { icon: Code, label: "Code", command: "formatBlock", arg: "pre" },
+  { icon: AlignLeft, label: "Align left", command: "justifyLeft" },
+  { icon: AlignCenter, label: "Align center", command: "justifyCenter" },
+  { icon: AlignRight, label: "Align right", command: "justifyRight" },
   { icon: Undo2, label: "Undo", command: "undo" },
   { icon: Redo2, label: "Redo", command: "redo" },
 ];
+
+const EDITOR_EMOJIS = [0x1f600, 0x1f642, 0x1f60a, 0x1f44b, 0x1f44d, 0x1f64f, 0x1f389, 0x1f4da, 0x1f4cc, 0x1f4c5, 0x1f31f, 0x2764, 0x1f525, 0x2705, 0x1f680, 0x1f4ac].map((code) => String.fromCodePoint(code));
 
 export function RichTextEditor({
   value,
   onChange,
   placeholder = "Start writing…",
   uploadUrl = "/api/admin/blog/upload",
+  preserveEmailHtml = false,
 }: {
   value: string;
   onChange: (html: string) => void;
   /** Writer studio passes /api/writer/upload. */
   uploadUrl?: string;
   placeholder?: string;
+  /** Email templates preserve safe inline alignment and spacing styles. */
+  preserveEmailHtml?: boolean;
 }) {
   const editorRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [mode, setMode] = useState<"edit" | "preview">("edit");
   const [uploading, setUploading] = useState(false);
+  const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
   // What the DOM currently holds, as far as React knows. Starts as null —
   // NOT `value` — so the first run below always writes the saved content
   // into the (initially empty) contentEditable. Seeding it with `value` made
@@ -83,7 +97,7 @@ export function RichTextEditor({
 
   function emit() {
     if (!editorRef.current) return;
-    const html = sanitizeBlogHtml(editorRef.current.innerHTML);
+    const html = preserveEmailHtml ? sanitizeEmailHtml(editorRef.current.innerHTML) : sanitizeBlogHtml(editorRef.current.innerHTML);
     lastEmitted.current = html;
     onChange(html);
   }
@@ -92,6 +106,13 @@ export function RichTextEditor({
     editorRef.current?.focus();
     document.execCommand(command, false, arg);
     emit();
+  }
+
+  function insertEmoji(emoji: string) {
+    editorRef.current?.focus();
+    document.execCommand("insertText", false, emoji);
+    emit();
+    setEmojiPickerOpen(false);
   }
 
   // Pasting from ChatGPT, Google Docs, or Word puts real HTML on the
@@ -111,9 +132,9 @@ export function RichTextEditor({
 
     event.preventDefault();
     const clean = html
-      ? sanitizeBlogHtml(html)
+      ? preserveEmailHtml ? sanitizeEmailHtml(html) : sanitizeBlogHtml(html)
       : looksLikeMarkdown(text)
-        ? sanitizeBlogHtml(markdownLiteToHtml(text))
+        ? preserveEmailHtml ? sanitizeEmailHtml(markdownLiteToHtml(text)) : sanitizeBlogHtml(markdownLiteToHtml(text))
         : "";
 
     if (clean) {
@@ -168,6 +189,28 @@ export function RichTextEditor({
             <action.icon className="h-4 w-4" aria-hidden />
           </button>
         ))}
+        <div className="relative">
+          <button
+            type="button"
+            title="Insert emoji"
+            aria-label="Insert emoji"
+            aria-expanded={emojiPickerOpen}
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setEmojiPickerOpen((open) => !open)}
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-ink/70 transition-colors hover:bg-white hover:text-ink"
+          >
+            <Smile className="h-4 w-4" aria-hidden />
+          </button>
+          {emojiPickerOpen ? (
+            <div className="absolute left-0 top-full z-20 mt-2 grid w-64 grid-cols-8 gap-1 rounded-xl border border-border bg-white p-2 shadow-xl">
+              {EDITOR_EMOJIS.map((emoji) => (
+                <button key={emoji} type="button" aria-label={`Insert ${emoji}`} onMouseDown={(e) => e.preventDefault()} onClick={() => insertEmoji(emoji)} className="rounded-lg p-1.5 text-xl hover:bg-surface">
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
         <button
           type="button"
           title="Link"
@@ -236,6 +279,7 @@ export function RichTextEditor({
           </button>
         </div>
       </div>
+      {value.includes("\uFFFD") ? <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Some emoji in this saved message were already replaced by a missing-character symbol. Delete that symbol and insert the emoji again with the picker.</p> : null}
 
       <div
         ref={editorRef}
@@ -254,6 +298,7 @@ export function RichTextEditor({
       {mode === "preview" ? (
         <div
           className="prose-blog min-h-[320px] rounded-b-xl border border-border bg-white px-4 py-3 text-[15px] text-ink"
+          style={{ fontFamily: 'Arial, Helvetica, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif' }}
           dangerouslySetInnerHTML={{ __html: value || `<p class="text-muted-2">${placeholder}</p>` }}
         />
       ) : null}

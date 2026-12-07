@@ -393,6 +393,7 @@ model MentorProfile {
   bio             String?
   qualifications  String?
   teachingStyle   String?
+  profileVideoUrl String?
   languages       String[]                @default([])
   hourlyRate      Decimal?                @db.Decimal(10, 2)
   currency        String                  @default("USD")
@@ -468,15 +469,15 @@ model MentorProfile {
   // --- Capacity (2026-12-01) -------------------------------------------
   // Max teaching hours/week reuses availabilityHoursPerWeek above. All caps
   // are optional; null means "not set", never "zero".
-  timezone         String?
-  maxStudents      Int?
-  maxClassesPerDay Int?
-  demoClasses      DemoClass[]
-  unavailability   MentorUnavailability[]
-  classFeedback    ClassFeedback[]
+  timezone            String?
+  maxStudents         Int?
+  maxClassesPerDay    Int?
+  demoClasses         DemoClass[]
+  unavailability      MentorUnavailability[]
+  classFeedback       ClassFeedback[]
   revenueShareConfigs RevenueShareConfig[]
   teacherEarnings     TeacherEarning[]
-  payouts          TeacherPayout[]
+  payouts             TeacherPayout[]
 
   @@index([status])
 }
@@ -1234,20 +1235,20 @@ enum WalletTransactionType {
 }
 
 model ClassWallet {
-  id                String    @id @default(cuid())
-  studentId         String    @unique
+  id                String         @id @default(cuid())
+  studentId         String         @unique
   student           StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  creditsPurchased  Int       @default(0)
-  creditsConsumed   Int       @default(0)
-  creditsExpired    Int       @default(0)
+  creditsPurchased  Int            @default(0)
+  creditsConsumed   Int            @default(0)
+  creditsExpired    Int            @default(0)
   /// Net of admin credits/debits, refunds, reversals and transfers.
-  creditsAdjusted   Int       @default(0)
-  available         Int       @default(0)
+  creditsAdjusted   Int            @default(0)
+  available         Int            @default(0)
   /// ACTIVE | FROZEN
-  status            String    @default("ACTIVE")
+  status            String         @default("ACTIVE")
   lastTransactionAt DateTime?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime  @updatedAt
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
 
   transactions WalletTransaction[]
 }
@@ -1698,40 +1699,40 @@ model UrlRedirect {
 // (DRAFT -> PUBLISHED) specifically requires cms.publish, which ADMIN does
 // not hold by default (see permissions.ts DEFAULT_ROLE_PERMISSIONS comment).
 model BlogPost {
-  id             String       @id @default(cuid())
-  slug           String       @unique
-  title          String
-  excerpt        String
-  content        String // sanitized HTML from the admin rich text editor — see lib/blog/sanitize.ts
-  coverImageUrl  String?
-  category       String?
-  tags           String[]     @default([])
-  status         BlogStatus   @default(DRAFT)
-  seoTitle       String?
-  seoDescription String?
+  id               String       @id @default(cuid())
+  slug             String       @unique
+  title            String
+  excerpt          String
+  content          String // sanitized HTML from the admin rich text editor — see lib/blog/sanitize.ts
+  coverImageUrl    String?
+  category         String?
+  tags             String[]     @default([])
+  status           BlogStatus   @default(DRAFT)
+  seoTitle         String?
+  seoDescription   String?
   // FAQ pairs ({question, answer}[]) surfaced as FAQPage JSON-LD on the public
   // post page. Only ever populated by the AI blog pipeline (see AiBlogDraft) —
   // the manual CMS editor leaves it null.
-  faqSchema      Json?
-  authorId       String
-  author         User         @relation("BlogPostAuthor", fields: [authorId], references: [id])
-  aiDraft        AiBlogDraft?
+  faqSchema        Json?
+  authorId         String
+  author           User         @relation("BlogPostAuthor", fields: [authorId], references: [id])
+  aiDraft          AiBlogDraft?
   // Editorial review (E-E-A-T "reviewed by"): set when an editor publishes a
   // post someone else wrote. Shown on the public post page.
-  reviewedById   String?
-  reviewedBy     User?        @relation("BlogPostReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
-  reviewedAt     DateTime?
+  reviewedById     String?
+  reviewedBy       User?        @relation("BlogPostReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt       DateTime?
   // Editor -> writer feedback when a submission is sent back (CHANGES_REQUESTED).
-  reviewNote     String?
-  submittedAt    DateTime?
-  publishedAt    DateTime?
+  reviewNote       String?
+  submittedAt      DateTime?
+  publishedAt      DateTime?
   // Last *material* change to the published text (title/excerpt/content —
   // see lib/blog/contentUpdate.ts). Drives the public "Updated" date,
   // dateModified and sitemap lastmod; `updatedAt` moves on every save (tag
   // tweaks, typo fixes) and would fake freshness to Google Discover.
   contentUpdatedAt DateTime?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
 
   @@index([status, publishedAt])
   @@index([authorId])
@@ -4762,3 +4763,463 @@ model FinancialPeriod {
   updatedAt        DateTime              @updatedAt
 }
 
+// ---------------------------------------------------------------------------
+// Communication: templates, bulk email campaigns, automations (2026-12-06).
+// docs/communication-system.md. Recipients are never copied into a contact
+// table: audiences are resolved live from CounsellingRequest (leads),
+// StudentProfile (+ approved parents), TeacherLead / MentorProfile (teachers)
+// and onboarded MentorProfiles (lib/communication/audience.server.ts).
+// Actor columns (createdById, …) are plain ids, like DemoBooking.createdById,
+// so the User model doesn't grow more back-relations.
+// ---------------------------------------------------------------------------
+
+enum CommTemplateStatus {
+  DRAFT
+  ACTIVE
+  INACTIVE
+}
+
+/// MARKETING mail needs marketing consent and honours "unsubscribe from
+/// marketing"; SERVICE mail (fee reminders, schedules) only honours a full
+/// suppression (bounce, complaint, unsubscribe-from-all).
+enum EmailPurpose {
+  MARKETING
+  SERVICE
+}
+
+enum CommAudience {
+  LEADS
+  STUDENTS
+  TEACHERS
+  ONBOARDED_TEACHERS
+}
+
+enum WhatsAppTemplateCategory {
+  MARKETING
+  UTILITY
+  AUTHENTICATION
+}
+
+enum WhatsAppApprovalStatus {
+  NOT_SUBMITTED
+  PENDING
+  APPROVED
+  REJECTED
+  PAUSED
+  DISABLED
+}
+
+enum EmailCampaignStatus {
+  DRAFT
+  SCHEDULED
+  PROCESSING
+  COMPLETED
+  PAUSED
+  FAILED
+  CANCELLED
+}
+
+enum CampaignSendMode {
+  IMMEDIATE
+  SCHEDULED
+}
+
+enum CampaignRecipientStatus {
+  INCLUDED
+  EXCLUDED
+}
+
+enum EmailMessageStatus {
+  QUEUED
+  SENDING
+  /// The provider accepted the message (it returned a message id).
+  SENT
+  DELIVERED
+  BOUNCED
+  COMPLAINED
+  FAILED
+  /// Never handed to the provider: suppressed, unsubscribed or cancelled
+  /// between queueing and sending.
+  CANCELLED
+}
+
+enum EmailSuppressionReason {
+  UNSUBSCRIBED
+  HARD_BOUNCE
+  COMPLAINT
+  MANUAL
+  INVALID
+}
+
+/// MARKETING = unsubscribed from marketing only. ALL = never email again
+/// (bounces, complaints, unsubscribe-from-all, manual).
+enum EmailSuppressionScope {
+  MARKETING
+  ALL
+}
+
+enum AutomationStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+}
+
+enum AutomationTrigger {
+  CONTACT_CREATED
+  STATUS_CHANGED
+  DEMO_BOOKED
+  STUDENT_ENROLLED
+  TEACHER_REGISTERED
+  TEACHER_ONBOARDED
+  PAYMENT_PENDING
+  PACKAGE_RENEWAL_APPROACHING
+}
+
+enum AutomationStepType {
+  SEND_EMAIL
+  WAIT
+  CONDITION
+}
+
+enum AutomationExecutionStatus {
+  RUNNING
+  WAITING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
+
+model EmailTemplate {
+  id          String             @id @default(cuid())
+  name        String
+  category    String
+  purpose     EmailPurpose       @default(MARKETING)
+  subject     String
+  previewText String?
+  /// Header line shown in the coloured band at the top of the email.
+  header      String?
+  /// Sanitised HTML from the rich-text editor.
+  bodyHtml    String
+  footer      String?
+  ctaLabel    String?
+  ctaUrl      String?
+  senderName  String?
+  replyTo     String?
+  /// Variable names used anywhere in the template, recomputed on every save.
+  variables   String[]           @default([])
+  status      CommTemplateStatus @default(DRAFT)
+  version     Int                @default(1)
+  createdById String?
+  updatedById String?
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  campaigns       EmailCampaign[]
+  automationSteps AutomationStep[]
+
+  @@index([status, category])
+  @@index([updatedAt])
+}
+
+model WhatsAppTemplate {
+  id                  String                   @id @default(cuid())
+  /// Meta template name: lowercase letters, digits and underscores.
+  name                String
+  category            WhatsAppTemplateCategory @default(UTILITY)
+  /// Meta language code, e.g. "en", "en_US", "hi".
+  language            String                   @default("en")
+  /// Internal grouping label (Leads, Fees, Onboarding …) for the library.
+  tag                 String?
+  headerType          String                   @default("NONE") // NONE | TEXT | IMAGE | VIDEO | DOCUMENT
+  headerText          String?
+  headerMediaUrl      String?
+  body                String
+  footer              String?
+  /// [{ type: "QUICK_REPLY" | "URL" | "PHONE_NUMBER", text, url?, phone? }]
+  buttons             Json?
+  variables           String[]                 @default([])
+  /// { variable_name: "example value" } — Meta requires examples to review.
+  variableExamples    Json?
+  status              CommTemplateStatus       @default(DRAFT)
+  metaTemplateId      String?                  @unique
+  metaStatus          WhatsAppApprovalStatus   @default(NOT_SUBMITTED)
+  metaRejectionReason String?
+  submittedAt         DateTime?
+  lastSyncedAt        DateTime?
+  createdById         String?
+  updatedById         String?
+  createdAt           DateTime                 @default(now())
+  updatedAt           DateTime                 @updatedAt
+
+  @@unique([name, language])
+  @@index([status, metaStatus])
+}
+
+model EmailCampaign {
+  id               String              @id @default(cuid())
+  name             String
+  description      String?
+  audience         CommAudience
+  /// { mode: "ALL" | "SELECTED" | "FILTERED", filter?: FilterGroup,
+  ///   selectedIds?: string[], recipientRole?: "STUDENT" | "PARENT" | "BOTH" }
+  audienceConfig   Json
+  templateId       String?
+  template         EmailTemplate?      @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  /// Campaign-specific copy of the template content — editing it never
+  /// changes the saved template, and editing the template never changes a
+  /// campaign that already copied it.
+  content          Json
+  purpose          EmailPurpose        @default(MARKETING)
+  fromName         String
+  fromEmail        String
+  replyTo          String?
+  sendMode         CampaignSendMode    @default(IMMEDIATE)
+  scheduledAt      DateTime?
+  timezone         String              @default("Asia/Kolkata")
+  status           EmailCampaignStatus @default(DRAFT)
+  /// Snapshot counts written when recipients are materialised.
+  totalRecipients  Int                 @default(0)
+  eligibleCount    Int                 @default(0)
+  excludedCount    Int                 @default(0)
+  launchedAt       DateTime?
+  launchedById     String?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  pausedAt         DateTime?
+  failureReason    String?
+  duplicatedFromId String?
+  createdById      String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  recipients CampaignRecipient[]
+  messages   EmailMessageLog[]
+  events     CampaignEvent[]
+
+  @@index([status, scheduledAt])
+  @@index([audience, createdAt])
+  @@index([createdAt])
+}
+
+/// One row per contact considered for a campaign — included or excluded,
+/// with the reason — so the review screen and the detail page can say
+/// exactly who was skipped and why.
+model CampaignRecipient {
+  id               String                  @id @default(cuid())
+  campaignId       String
+  campaign         EmailCampaign           @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  /// LEAD | STUDENT | PARENT | TEACHER_LEAD | TEACHER
+  contactType      String
+  contactId        String
+  email            String?
+  name             String?
+  status           CampaignRecipientStatus
+  /// NO_EMAIL | INVALID_EMAIL | UNSUBSCRIBED | SUPPRESSED | NO_CONSENT |
+  /// DUPLICATE | MISSING_VARIABLES
+  exclusionReason  String?
+  missingVariables String[]                @default([])
+  messageId        String?                 @unique
+  message          EmailMessageLog?        @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  createdAt        DateTime                @default(now())
+
+  @@unique([campaignId, contactType, contactId])
+  @@index([campaignId, status])
+}
+
+/// The send ledger and the queue. Every bulk/automated email is one row,
+/// created QUEUED and moved by lib/communication/queue.server.ts. Status
+/// past SENT only ever comes from provider webhooks — nothing here is
+/// inferred. idempotencyKey is unique, which is what makes a second send of
+/// the same campaign/step to the same address impossible.
+model EmailMessageLog {
+  id                    String               @id @default(cuid())
+  idempotencyKey        String               @unique
+  campaignId            String?
+  campaign              EmailCampaign?       @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  automationId          String?
+  automation            EmailAutomation?     @relation(fields: [automationId], references: [id], onDelete: SetNull)
+  automationExecutionId String?
+  automationExecution   AutomationExecution? @relation(fields: [automationExecutionId], references: [id], onDelete: SetNull)
+  automationStepKey     String?
+  templateId            String?
+  audience              CommAudience?
+  contactType           String?
+  contactId             String?
+  purpose               EmailPurpose         @default(MARKETING)
+  toEmail               String
+  toName                String?
+  fromName              String
+  fromEmail             String
+  replyTo               String?
+  subject               String
+  html                  String
+  status                EmailMessageStatus   @default(QUEUED)
+  attempts              Int                  @default(0)
+  nextAttemptAt         DateTime?
+  lockedAt              DateTime?
+  lastError             String?
+  providerMessageId     String?              @unique
+  /// Provider accepted the message.
+  sentAt                DateTime?
+  deliveredAt           DateTime?
+  openedAt              DateTime?
+  openCount             Int                  @default(0)
+  clickedAt             DateTime?
+  clickCount            Int                  @default(0)
+  bouncedAt             DateTime?
+  complainedAt          DateTime?
+  failedAt              DateTime?
+  unsubscribedAt        DateTime?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  recipient CampaignRecipient?
+  events    CampaignEvent[]
+
+  @@index([status, nextAttemptAt])
+  @@index([campaignId, status])
+  @@index([automationId, createdAt])
+  @@index([automationExecutionId])
+  @@index([toEmail])
+  @@index([createdAt])
+}
+
+/// Provider webhook events, deduplicated by the provider's event id.
+model CampaignEvent {
+  id              String           @id @default(cuid())
+  providerEventId String           @unique
+  /// email.sent | email.delivered | email.opened | email.clicked |
+  /// email.bounced | email.complained | email.failed | email.delivery_delayed | email.suppressed
+  type            String
+  messageId       String?
+  message         EmailMessageLog? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  campaignId      String?
+  campaign        EmailCampaign?   @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  automationId    String?
+  email           String?
+  occurredAt      DateTime
+  detail          Json?
+  createdAt       DateTime         @default(now())
+
+  @@index([campaignId, type])
+  @@index([messageId])
+  @@index([type, occurredAt])
+}
+
+/// Consent record per email address (addresses are lower-cased).
+model CommunicationPreference {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  /// null = never asked; the consent policy decides (AppSetting "communication").
+  marketingConsent  Boolean?
+  consentSource     String?
+  consentAt         DateTime?
+  whatsappConsent   Boolean?
+  whatsappConsentAt DateTime?
+  updatedById       String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+}
+
+/// The suppression list. One row per address; a stronger scope (ALL) wins.
+model EmailUnsubscribe {
+  id          String                 @id @default(cuid())
+  email       String                 @unique
+  scope       EmailSuppressionScope  @default(MARKETING)
+  reason      EmailSuppressionReason
+  /// "link" | "one-click" | "webhook" | "admin"
+  source      String
+  campaignId  String?
+  messageId   String?
+  note        String?
+  createdById String?
+  createdAt   DateTime               @default(now())
+  updatedAt   DateTime               @updatedAt
+
+  @@index([reason])
+}
+
+model EmailAutomation {
+  id            String            @id @default(cuid())
+  name          String
+  description   String?
+  audience      CommAudience
+  trigger       AutomationTrigger
+  /// e.g. { toStage: "DEMO_BOOKED" } or { daysBefore: 7 }
+  triggerConfig Json?
+  /// Optional FilterGroup a contact must match to enter.
+  entryFilter   Json?
+  purpose       EmailPurpose      @default(MARKETING)
+  fromName      String?
+  replyTo       String?
+  status        AutomationStatus  @default(DRAFT)
+  entryStepKey  String?
+  /// Trigger scan watermark: events at or before this are already handled.
+  /// Set to the activation time so turning an automation on never backfills.
+  cursorAt      DateTime?
+  activatedAt   DateTime?
+  createdById   String?
+  updatedById   String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  steps      AutomationStep[]
+  executions AutomationExecution[]
+  messages   EmailMessageLog[]
+
+  @@index([status, trigger])
+}
+
+/// A node in an automation's flow. Linked by stable client keys (not ids)
+/// so an edit that keeps a node keeps executions waiting on it valid.
+model AutomationStep {
+  id           String             @id @default(cuid())
+  automationId String
+  automation   EmailAutomation    @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  key          String
+  type         AutomationStepType
+  /// SEND_EMAIL
+  templateId   String?
+  template     EmailTemplate?     @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  /// WAIT
+  waitMinutes  Int?
+  /// CONDITION — a FilterGroup evaluated against the contact's live record.
+  condition    Json?
+  nextKey      String?
+  /// CONDITION branches.
+  trueKey      String?
+  falseKey     String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  @@unique([automationId, key])
+}
+
+/// One contact's run through an automation. Unique per (automation,
+/// contact, eventKey), so the same event firing twice can't start a
+/// second run or send a second email.
+model AutomationExecution {
+  id             String                    @id @default(cuid())
+  automationId   String
+  automation     EmailAutomation           @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  contactType    String
+  contactId      String
+  email          String?
+  eventKey       String
+  status         AutomationExecutionStatus @default(RUNNING)
+  currentStepKey String?
+  nextRunAt      DateTime?
+  lockedAt       DateTime?
+  /// Append-only [{ at, stepKey, type, outcome, detail }] (capped).
+  log            Json                      @default("[]")
+  lastError      String?
+  startedAt      DateTime                  @default(now())
+  completedAt    DateTime?
+  updatedAt      DateTime                  @updatedAt
+
+  messages EmailMessageLog[]
+
+  @@unique([automationId, contactType, contactId, eventKey])
+  @@index([status, nextRunAt])
+  @@index([automationId, status])
+}
