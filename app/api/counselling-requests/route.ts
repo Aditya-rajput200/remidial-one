@@ -45,6 +45,8 @@ export async function POST(request: NextRequest) {
       focusArea: body.focusArea,
       preferredTime: body.preferredTime,
       message: body.message,
+      consentAt: new Date(),
+      consentSource: "book-counselling",
       source: "book-counselling",
       sourceDetail: body.attribution ? describeAttribution(body.attribution) : null,
       attribution: body.attribution,

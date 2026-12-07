@@ -70,6 +70,7 @@ export const counsellingRequestSchema = z.object({
   focusArea: z.string().trim().max(200).optional(),
   preferredTime: z.enum(["morning", "afternoon", "evening"]).optional(),
   message: z.string().trim().max(2000).optional(),
+  consent: z.literal(true, { error: "Please agree before submitting your request." }),
   attribution: attributionSchema,
   website: honeypot,
 });

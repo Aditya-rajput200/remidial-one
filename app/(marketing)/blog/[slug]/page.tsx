@@ -16,13 +16,14 @@ import { EditorialNote } from "@/components/blog/EditorialNote";
 import { BlogVideo } from "@/components/blog/BlogVideo";
 import { BlogViewTracker } from "@/components/blog/BlogViewTracker";
 import { prisma } from "@/lib/db/prisma";
-import { buildMetadata, articleJsonLd, faqJsonLd } from "@/lib/seo";
+import { buildMetadata, articleJsonLd, faqJsonLd, howToJsonLd } from "@/lib/seo";
 import { BYLINE_AUTHOR_SELECT, bylineToPerson, resolveByline, writerProfileToByline } from "@/lib/blog/byline";
 import { addHeadingAnchors } from "@/lib/blog/headings";
 import { getRelatedPosts } from "@/lib/blog/listing";
 import { contentModifiedAt } from "@/lib/blog/contentUpdate";
 import { COVER_RATIOS, blogCoverImageUrl, blogCoverImageUrls } from "@/lib/blog/coverImages";
 import { blogVideoEmbedUrl, blogVideoThumbnailUrl, parseBlogVideoUrl } from "@/lib/blog/video";
+import { extractHowToSteps, extractVisibleFaqs, labelQuestionHeadingAnswers, normalizeFaqPairs } from "@/lib/blog/aeo";
 
 export const revalidate = 60;
 
@@ -125,9 +126,15 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
         : { name: post.reviewedBy.name, path: null as string | null }
       : null;
 
-  const { html, toc } = addHeadingAnchors(post.content);
+  const { html: anchoredHtml, toc } = addHeadingAnchors(post.content);
+  const html = labelQuestionHeadingAnswers(anchoredHtml);
   const blogVideo = post.videoUrl ? parseBlogVideoUrl(post.videoUrl) : null;
   const videoThumbnail = blogVideo ? post.videoThumbnailUrl || blogVideoThumbnailUrl(blogVideo) || post.coverImageUrl || null : null;
+  const contentFaqs = extractVisibleFaqs(anchoredHtml);
+  const storedFaqs = normalizeFaqPairs(post.faqSchema);
+  const faqPairs = contentFaqs.length >= 2 ? contentFaqs : storedFaqs;
+  const renderFaqSection = contentFaqs.length < 2 && storedFaqs.length > 0;
+  const howToSteps = extractHowToSteps(anchoredHtml, post.title);
 
   const [related, authorPostCount] = await Promise.all([
     getRelatedPosts({ id: post.id, category: post.category }),
@@ -136,13 +143,6 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
 
   // Populated only for posts from the AI blog pipeline (see AiBlogDraft) —
   // a {question, answer}[] surfaced as FAQPage structured data.
-  const faqPairs = Array.isArray(post.faqSchema)
-    ? (post.faqSchema as { question?: unknown; answer?: unknown }[]).filter(
-        (f): f is { question: string; answer: string } =>
-          typeof f?.question === "string" && typeof f?.answer === "string",
-      )
-    : [];
-
   return (
     <>
       <JsonLd
@@ -174,7 +174,10 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
           }}
         />
       ) : null}
-      {faqPairs.length > 0 ? <JsonLd data={faqJsonLd(faqPairs)} /> : null}
+      {faqPairs.length >= 2 ? <JsonLd data={faqJsonLd(faqPairs)} /> : null}
+      {howToSteps ? (
+        <JsonLd data={howToJsonLd({ name: post.title, description: post.excerpt, path: `/blog/${post.slug}`, steps: howToSteps })} />
+      ) : null}
       <BlogViewTracker slug={post.slug} />
       <Section className="pt-10 sm:pt-14">
         <Breadcrumbs items={[{ name: "Home", path: "/" }, { name: "Blog", path: "/blog" }, { name: post.title, path: `/blog/${post.slug}` }]} />
@@ -202,7 +205,10 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
               <h1 className="text-3xl font-semibold tracking-tight text-ink sm:text-4xl lg:text-[2.75rem] lg:leading-[1.1]">
                 {post.title}
               </h1>
-              <p className="text-base leading-relaxed text-muted sm:text-lg">{post.excerpt}</p>
+              <section aria-label="Quick answer" className="rounded-2xl border border-lime-ink/15 bg-lime-soft/50 px-4 py-3.5 sm:px-5">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-lime-ink">Quick answer</p>
+                <p className="mt-1.5 text-base leading-relaxed text-ink sm:text-lg">{post.excerpt}</p>
+              </section>
 
               <div className="flex flex-col gap-4 border-t border-border pt-5">
                 <div className="flex items-center gap-3">
@@ -267,6 +273,19 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             <ArticleToc items={toc} />
 
             <div className="prose-blog mt-8 max-w-none" dangerouslySetInnerHTML={{ __html: html }} />
+            {renderFaqSection ? (
+              <section aria-labelledby="blog-faqs" className="mt-10 border-t border-border pt-8">
+                <h2 id="blog-faqs" className="text-2xl font-semibold tracking-tight text-ink">Frequently Asked Questions</h2>
+                <div className="mt-5 flex flex-col gap-5">
+                  {faqPairs.map((faq) => (
+                    <div key={faq.question}>
+                      <h3 className="text-base font-semibold text-ink">{faq.question}</h3>
+                      <p className="mt-2 text-sm leading-relaxed text-muted"><strong className="text-ink">Short answer: </strong>{faq.answer}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ) : null}
             {post.tags.length > 0 ? (
               <div className="mt-10 flex flex-wrap gap-2 border-t border-border pt-6">
                 {post.tags.map((tag) => (

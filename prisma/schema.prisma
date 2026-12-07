@@ -3298,6 +3298,8 @@ model CounsellingRequest {
   focusArea      String?
   preferredTime  String?
   message        String?
+  consentAt      DateTime?
+  consentSource  String?
   status         LeadStatus                   @default(NEW)
   internalNotes  String?
   contactedAt    DateTime?

@@ -96,6 +96,7 @@ export function BlogDemoForm() {
           focusArea,
           preferredTime: "morning",
           message,
+          consent: true,
           attribution: getAttribution(),
         }),
       });
@@ -137,7 +138,7 @@ export function BlogDemoForm() {
 
       <div className="mt-4 rounded-xl border p-3.5 transition-colors duration-500" style={{ borderColor: `${progressColor}55`, backgroundColor: completeness === 100 ? "#ecfdf4" : `${progressColor}0d` }}>
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold uppercase tracking-wide transition-colors duration-500" style={{ color: progressColor }}>
-          <span>Data completeness</span><span>{completeness}% · AI confidence: {completeness === 100 ? "high" : completeness >= 50 ? "medium" : "low"}</span>
+          <span>Data completeness</span><span>{completeness}% · confidence: {completeness === 100 ? "high" : completeness >= 50 ? "medium" : "low"}</span>
         </div>
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/80"><div className="h-full rounded-full transition-[width,background-color] duration-500" style={{ width: `${completeness}%`, backgroundColor: progressColor }} /></div>
         <p className="mt-1.5 text-[11px] transition-colors duration-500" style={{ color: progressColor }}>{completeness === 100 ? "Great! Your tutor match profile is complete." : "Add a few more details to improve tutor matching accuracy."}</p>

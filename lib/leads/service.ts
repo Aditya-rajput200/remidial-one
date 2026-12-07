@@ -132,6 +132,8 @@ export type WebsiteLeadInput = {
   focusArea?: string | null;
   preferredTime?: string | null;
   message?: string | null;
+  consentAt?: Date;
+  consentSource?: string | null;
   source: string;
   sourceDetail?: string | null;
   leadType?: "PARENT" | "STUDENT" | "OTHER";
@@ -161,7 +163,13 @@ export async function ingestWebsiteLead(input: WebsiteLeadInput): Promise<{ id: 
           },
         });
       }
-      await tx.counsellingRequest.update({ where: { id: existing.id }, data: { nextFollowUpAt: new Date() } });
+      await tx.counsellingRequest.update({
+        where: { id: existing.id },
+        data: {
+          nextFollowUpAt: new Date(),
+          ...(input.consentAt ? { consentAt: input.consentAt, consentSource: input.consentSource ?? input.source } : {}),
+        },
+      });
     });
     await notifyPermissionHolders("leads.read", {
       type: "GENERAL",
@@ -188,6 +196,8 @@ export async function ingestWebsiteLead(input: WebsiteLeadInput): Promise<{ id: 
         focusArea: input.focusArea ?? null,
         preferredTime: input.preferredTime ?? null,
         message: input.message ?? null,
+        consentAt: input.consentAt ?? null,
+        consentSource: input.consentSource ?? null,
         source: input.source,
         sourceDetail: input.sourceDetail ?? null,
         leadType: input.leadType ?? (input.relation === "student" ? "STUDENT" : "PARENT"),

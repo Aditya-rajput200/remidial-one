@@ -52,12 +52,17 @@ REQUIREMENTS:
 3. Build a heading outline:
    - An introduction with a specific hook, with the primary keyword appearing in the
      first 100 words
+   - The first paragraph must answer the reader's main question directly in 1 to 2
+     sentences before adding background or a hook
    - 4 to 6 main H2 sections that cover the topic comprehensively and answer what
      someone searching this keyword actually wants to know
+   - Any question-form H2/H3 must have a planned first paragraph that directly
+     answers that exact question
    - At least one practical section (how-to, checklist, or step-by-step) ONLY where
      the topic genuinely has a procedure — do not invent steps for a topic that is
      purely informational
-   - An FAQ section with 3 to 5 questions real people search for on this topic
+   - An FAQ section with 3 to 5 genuinely useful questions real people search for;
+     omit it if the topic does not support honest, distinct FAQs
    - A conclusion with a call to action relevant to {businessName}
 
 4. Under each H2, list 2 to 3 bullet points describing exactly what that section must
@@ -133,21 +138,28 @@ WRITING RULES:
 3. Paragraphs of 2 to 4 sentences. Vary sentence length deliberately. Active voice.
    Write the way a knowledgeable person talks, not the way marketing copy sounds.
 
-4. Every claim about the business must be concrete and specific to {businessName} and
+4. ANSWER FIRST: The first paragraph after the introduction heading must answer the
+   article's main search question in 1 to 2 direct sentences before adding context.
+   Every question-form H2/H3 must be followed immediately by a paragraph whose first
+   sentence answers that question.
+
+5. Every claim about the business must be concrete and specific to {businessName} and
    {city}. Any sentence that could be copy-pasted onto a competitor's website without
    changing a word is a failure — rewrite it with real specifics.
 
-5. Include the FAQ section. Each answer must be 40 to 60 words, answer the question
+6. Include the FAQ section only when it has genuinely useful questions. Each answer must be 40 to 60 words, answer the question
    directly in the first sentence, and be self-contained enough to stand alone in a
    search result. Do not force every answer to exactly the same length if the natural
-   answer is shorter or longer — treat 40–60 as a target, not a hard cage.
+   answer is shorter or longer — treat 40–60 as a target, not a hard cage. The JSON
+   schemaFaq must exactly match these visible questions and answers; return [] if no
+   FAQ section is included.
 
-6. Do not invent statistics, studies, percentages, awards, dates, prices, customer
+7. Do not invent statistics, studies, percentages, awards, dates, prices, customer
    quotes, or third-party claims. If the outline calls for a fact that was not
    supplied in the verified facts list above, either write around it as general
    knowledge or omit the point entirely. Never fabricate.
 
-7. OUTCOME CLAIMS — never state or imply a guaranteed result ("will boost your
+8. OUTCOME CLAIMS — never state or imply a guaranteed result ("will boost your
    grades", "guaranteed admission", "proven to improve scores") unless a verified
    fact directly supports the specific number or outcome. Prefer honest, bounded
    language: "is designed to help with...", "many students find...", "can support...".
@@ -159,9 +171,9 @@ structure flag is true:
 
 A. "# {chosenTitle}" as the only H1.
 
-B. "## Introduction" — 3 to 4 short paragraphs. Set up the reader's problem, say why
-   it matters, and end the section with one sentence stating what this guide covers.
-   The primary keyword must appear in the first 100 words.
+B. "## Introduction" — answer the article's main question in the first paragraph,
+   then add 2 to 3 short paragraphs of context. The primary keyword must appear in
+   the first 100 words.
 
 C. [OPTIONAL — only if structureFlags.needsQuickSummaryTable is true]
    "## Quick Summary" — a GitHub-flavoured markdown table with exactly two columns,
@@ -187,9 +199,10 @@ F. [OPTIONAL — only if structureFlags.needsComparisonTable is true]
    numbers to fill it. If the topic doesn't have a genuine comparison, skip this block
    entirely rather than manufacture one.
 
-G. "## Frequently Asked Questions" — 4 to 6 real questions, each as a "### " heading
-   phrased the way people search, followed by a 40 to 60 word answer that answers the
-   question in its first sentence and stands alone in a search result.
+G. [OPTIONAL — include only when the outline contains genuinely useful FAQs]
+   "## Frequently Asked Questions" — 3 to 5 real questions, each as a "### " heading
+   phrased the way people search, followed by a concise answer whose first sentence
+   directly answers the question and stands alone in a search result.
 
 H. "## Final Verdict" — 2 to 3 short paragraphs that summarise the decision, no new
    facts, no outcome guarantees (see rule 7).
@@ -287,10 +300,15 @@ Evaluate all of the following:
 9. META DESCRIPTION — Confirm the character count is between 150 and 160 and that it
    contains the primary keyword.
 
-10. LINKS — Confirm internal link placeholders are present, sensibly and honestly
+10. ANSWER SIGNALS — Confirm the opening paragraph answers the main question directly
+    and every question-form H2/H3 has an immediate direct answer. If FAQ content exists,
+    confirm schemaFaq matches the visible FAQ questions and answers exactly. Never
+    recommend FAQ or HowTo markup without matching visible content.
+
+11. LINKS — Confirm internal link placeholders are present, sensibly and honestly
     placed (not forced), and use descriptive anchor text.
 
-11. WORD COUNT — Report actual versus target and whether it falls within 10 percent.
+12. WORD COUNT — Report actual versus target and whether it falls within 10 percent.
 
 Return valid JSON only, with no markdown fences and no commentary:
 {

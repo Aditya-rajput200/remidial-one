@@ -302,7 +302,7 @@ export function BlogEditor({
                   placeholder="your-post-slug"
                 />
               </FormField>
-              <FormField label="Excerpt" htmlFor="post-excerpt" hint="Shown on the blog listing and in search results.">
+              <FormField label="Quick answer / excerpt" htmlFor="post-excerpt" hint="Answer the article’s main question in the first sentence. This appears near the top of the article and on blog listings.">
                 <Textarea
                   id="post-excerpt"
                   value={value.excerpt}

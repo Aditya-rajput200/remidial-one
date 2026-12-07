@@ -8,7 +8,6 @@ import { Textarea } from "@/components/ui/Textarea";
 import { Select } from "@/components/ui/Select";
 import { Button } from "@/components/ui/Button";
 import { classBands } from "@/lib/content/classes";
-import { cn } from "@/lib/cn";
 import { getAttribution } from "@/lib/analytics/attribution";
 import { trackEvent } from "@/lib/analytics/events";
 import { toast, toastError } from "@/lib/toast";
@@ -23,6 +22,7 @@ type FormValues = {
   focusArea: string;
   preferredTime: string;
   message: string;
+  consent: boolean;
   // Honeypot — real visitors never see or fill this (see the visually-hidden
   // field below); a filled value marks the submission as a bot.
   website: string;
@@ -38,15 +38,15 @@ const initialValues: FormValues = {
   focusArea: "",
   preferredTime: "morning",
   message: "",
+  consent: false,
   website: "",
 };
 
 type Errors = Partial<Record<keyof FormValues, string>>;
 
 const steps = [
-  { key: "about", title: "Who is this for?" },
-  { key: "contact", title: "How can we reach you?" },
-  { key: "goals", title: "What should we focus on?" },
+  "Student and contact details",
+  "Class and learning details",
 ] as const;
 
 function validateStep(step: number, values: FormValues): Errors {
@@ -55,9 +55,6 @@ function validateStep(step: number, values: FormValues): Errors {
   if (step === 0) {
     if (!values.parentName.trim()) errors.parentName = "Please enter a parent or guardian name.";
     if (!values.studentName.trim()) errors.studentName = "Please enter the student's name.";
-  }
-
-  if (step === 1) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) {
       errors.email = "Enter a valid email address.";
     }
@@ -66,8 +63,9 @@ function validateStep(step: number, values: FormValues): Errors {
     }
   }
 
-  if (step === 2) {
+  if (step === 1) {
     if (!values.classBand) errors.classBand = "Please select a class.";
+    if (!values.consent) errors.consent = "Please agree before submitting your request.";
   }
 
   return errors;
@@ -137,31 +135,17 @@ export function CounsellingForm() {
   }
 
   return (
-    <div className="rounded-2xl border border-border bg-white p-6 sm:p-8">
-      {/* Step progress */}
-      <div className="mb-8 flex items-center gap-2">
-        {steps.map((s, index) => (
-          <div key={s.key} className="flex flex-1 items-center gap-2">
-            <div
-              className={cn(
-                "flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold transition-colors duration-200",
-                index < step
-                  ? "bg-ink text-lime"
-                  : index === step
-                    ? "bg-lime-soft text-ink"
-                    : "bg-surface text-muted-2"
-              )}
-            >
-              {index + 1}
-            </div>
-            {index < steps.length - 1 ? (
-              <div className={cn("h-0.5 flex-1 rounded-full", index < step ? "bg-ink" : "bg-border")} />
-            ) : null}
-          </div>
-        ))}
+    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_10px_24px_rgba(15,23,42,0.10)] sm:p-6 lg:p-7">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[11px] font-bold uppercase tracking-[0.14em] text-slate-500">Step {step + 1} of 2</span>
+        <div className="flex gap-1.5" aria-label={`Step ${step + 1} of 2`}>
+          {[0, 1].map((item) => <span key={item} className={`h-1.5 w-8 rounded-full ${step >= item ? "bg-[#213f91]" : "bg-slate-200"}`} />)}
+        </div>
       </div>
 
-      <h3 className="mb-6 text-lg font-semibold text-ink">{steps[step].title}</h3>
+      <h3 className="mt-3 text-[21px] font-bold tracking-tight text-slate-900">Book a Free Counselling Call</h3>
+      <p className="mt-2 text-[14px] leading-[1.6] text-slate-600">Talk 1:1 with a counsellor about your child&apos;s learning gaps and the right tutor. The call is free.</p>
+      <p className="mt-3 text-[13px] font-semibold text-[#213f91]">{steps[step]}</p>
 
       <form onSubmit={handleNext} className="flex flex-col gap-5" noValidate>
         {/* Honeypot — hidden from real visitors (zero-size + overflow-hidden,
@@ -217,11 +201,7 @@ export function CounsellingForm() {
                 <option value="other">Someone else</option>
               </Select>
             </FormField>
-          </>
-        ) : null}
 
-        {step === 1 ? (
-          <>
             <FormField label="Email address" htmlFor="email" error={errors.email}>
               <Input
                 id="email"
@@ -248,7 +228,7 @@ export function CounsellingForm() {
           </>
         ) : null}
 
-        {step === 2 ? (
+        {step === 1 ? (
           <>
             <FormField label="Student's class" htmlFor="classBand" error={errors.classBand}>
               <Select
@@ -302,19 +282,35 @@ export function CounsellingForm() {
                 onChange={(event) => update("message", event.target.value)}
               />
             </FormField>
+
+            <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-[12px] leading-[1.55] text-slate-600">
+              <input
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[#213f91]"
+                type="checkbox"
+                checked={values.consent}
+                aria-invalid={Boolean(errors.consent)}
+                aria-describedby={errors.consent ? "counselling-consent-error" : undefined}
+                onChange={(event) => update("consent", event.target.checked)}
+              />
+              <span>
+                I agree to be contacted about this request and have read the{" "}
+                <a className="font-semibold text-[#213f91] underline" href="/privacy-policy" target="_blank" rel="noreferrer">Privacy Policy</a>.
+              </span>
+            </label>
+            {errors.consent ? <p id="counselling-consent-error" className="-mt-3 text-xs font-medium text-red-600" role="alert">{errors.consent}</p> : null}
           </>
         ) : null}
 
-        <div className="mt-2 flex items-center justify-between gap-3">
+        <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-2 flex gap-2 border-t border-slate-100 bg-white/95 px-5 pb-5 pt-3 backdrop-blur sm:-mx-6 sm:-mb-6 sm:px-6 sm:pb-6 lg:-mx-7 lg:-mb-7 lg:px-7 lg:pb-7">
           {step > 0 ? (
-            <Button type="button" variant="ghost" size="md" onClick={handleBack} className="gap-1.5">
+            <Button type="button" variant="ghost" size="md" onClick={handleBack} className="h-12 rounded-xl border border-slate-200 px-5 text-sm font-semibold text-slate-700">
               <ArrowLeft className="h-4 w-4" aria-hidden />
               Back
             </Button>
           ) : (
             <span />
           )}
-          <Button type="submit" variant="primary-lime" size="md" className="gap-1.5" disabled={submitting}>
+          <Button type="submit" variant="primary-lime" size="md" className="h-12 flex-1 rounded-xl bg-[#213f91] text-sm font-bold text-white hover:bg-[#193579]" disabled={submitting}>
             {isLastStep ? (submitting ? "Submitting…" : "Book Free Counselling") : "Next"}
             {!isLastStep ? <ArrowRight className="h-4 w-4" aria-hidden /> : null}
           </Button>
