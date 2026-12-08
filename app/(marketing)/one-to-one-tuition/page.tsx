@@ -19,6 +19,7 @@ import { mergeFaqs } from "@/components/content/DepthSections";
 import { getCommercial } from "@/lib/content/depth/commercial";
 import { fillFaqs, getPublicPricing } from "@/lib/plans/publicPricing";
 import { PAGE_LASTMOD } from "@/lib/seo/inventory";
+import { ctrCopy, ctrH1, fillCtr } from "@/lib/seo/ctr";
 
 // Fee tables read /admin/plans live; refresh hourly.
 export const revalidate = 3600;
@@ -30,11 +31,9 @@ const TITLE = "One-to-One Online Tuition | Personal Tutor";
 const DESCRIPTION =
   "One-to-one online tuition with a personal tutor for your child's class and subject. See hourly fees, how mentor matching and individual sessions work, and book a demo class.";
 
-export const metadata = buildMetadata({
-  title: TITLE,
-  description: DESCRIPTION,
-  path: "/one-to-one-tuition",
-});
+export async function generateMetadata() {
+  return buildMetadata({ title: TITLE, description: DESCRIPTION, path: PATH, pricing: await getPublicPricing() });
+}
 
 const resources = [
   {
@@ -117,8 +116,8 @@ export default async function OneToOneTuitionPage() {
       <JsonLd
         data={servicePageGraph({
           path: PATH,
-          title: TITLE,
-          description: DESCRIPTION,
+          title: fillCtr(ctrCopy(PATH)?.title ?? TITLE, pricing, { titleCase: true }),
+          description: fillCtr(ctrCopy(PATH)?.description ?? DESCRIPTION, pricing),
           serviceName: "One-to-One Online Tuition",
           serviceType: "One-to-one online tuition",
           dateModified: PAGE_LASTMOD.tuition,
@@ -133,10 +132,11 @@ export default async function OneToOneTuitionPage() {
           { name: "Home", path: "/" },
           { name: "1-to-1 Tuition", path: PATH },
         ]}
-        h1="One-to-One Tuition with a Personal Online Tutor"
+        h1={ctrH1(PATH, "One-to-One Tuition with a Personal Online Tutor")}
         usp="One student, one mentor, every session — individual online tuition for Classes 3–12."
         intro="Every session pairs one student with one mentor for individual online tuition. The mentor is matched to the student's class and subject, and sessions are planned around learning needs identified through assessment."
         highlights={TUITION_HIGHLIGHTS}
+        updated={PAGE_LASTMOD.tuition}
         form={{
           pageFamily: "one-to-one",
           heading: "Book one-to-one online tuition",

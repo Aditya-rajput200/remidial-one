@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { keywordsFor } from "@/lib/seo/keywords";
+import { ctrCopy, fillCtr } from "@/lib/seo/ctr";
+import type { PublicPricing } from "@/lib/plans/publicPricing";
 
 export const SITE_NAME = "Remedial One";
 export const SITE_URL = "https://www.remedial-one.in";
@@ -36,6 +38,12 @@ type BuildMetadataInput = {
   title: string;
   description: string;
   path: string;
+  /**
+   * Live fees for `{price}` placeholders in the CTR copy (lib/seo/ctr.ts),
+   * which replaces title/description for the paths it lists. Pages whose copy
+   * uses a placeholder pass this from getPublicPricing().
+   */
+  pricing?: PublicPricing | null;
   noIndex?: boolean;
   // OpenGraph object type. Use "article" for /blog posts and /learn concept
   // pages so social and AI parsers treat them as standalone articles rather
@@ -51,14 +59,18 @@ type BuildMetadataInput = {
 };
 
 export function buildMetadata({
-  title,
-  description,
+  title: rawTitle,
+  description: rawDescription,
   path,
+  pricing = null,
   noIndex,
   ogType = "website",
   image,
   keywords,
 }: BuildMetadataInput): Metadata {
+  const copy = ctrCopy(path);
+  const title = fillCtr(copy?.title ?? rawTitle, pricing, { titleCase: true });
+  const description = fillCtr(copy?.description ?? rawDescription, pricing);
   const keywordList = keywords ?? keywordsFor(path);
   const url = `${SITE_URL}${path}`;
   const ogImage = image

@@ -21,8 +21,11 @@ export function MoneyPageHero({
   intro,
   highlights,
   form,
+  updated,
 }: {
   breadcrumbs: { name: string; path: string }[];
+  /** ISO date (YYYY-MM-DD) of the last real content update, shown as "Updated December 2026". */
+  updated?: string;
   eyebrow?: ReactNode;
   h1: string;
   usp: string;
@@ -40,6 +43,14 @@ export function MoneyPageHero({
             <h1 className="text-4xl font-semibold tracking-tight text-ink sm:text-5xl">{h1}</h1>
             <p className="text-lg font-medium text-ink">{usp}</p>
             <p className="text-base leading-relaxed text-muted sm:text-lg">{intro}</p>
+            {updated ? (
+              <p className="text-sm text-muted">
+                Updated{" "}
+                <time dateTime={updated}>
+                  {new Date(`${updated}T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", year: "numeric", timeZone: "UTC" })}
+                </time>
+              </p>
+            ) : null}
             {highlights && highlights.length > 0 ? (
               <ul className="flex flex-col gap-2.5 pt-1">
                 {highlights.map((item) => (

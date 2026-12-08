@@ -22,6 +22,7 @@ import { generalFaqs } from "@/lib/content/faqs";
 import { buildMetadata, servicePageGraph } from "@/lib/seo";
 import { remedialDepth } from "@/lib/content/depth/remedial";
 import { PAGE_LASTMOD } from "@/lib/seo/inventory";
+import { ctrCopy, ctrH1, fillCtr } from "@/lib/seo/ctr";
 import { AnswerBlock, GuideProse, RelatedLinks, mergeFaqs } from "@/components/content/DepthSections";
 import { ComparisonTable, FlowDiagram, WeightageChart } from "@/components/content/Charts";
 import { curriculumFor, type CurriculumEntry } from "@/lib/content/curriculum";
@@ -35,12 +36,15 @@ export const revalidate = 3600;
 const commercial = getCommercial("/remedial-classes");
 import { keywordsFor } from "@/lib/seo/keywords";
 
-export const metadata = buildMetadata({
-  title: "Remedial Classes Online — Personalized 1-to-1 Remedial Teaching",
-  description:
-    "Remedial classes with Remedial One start with a learning gap assessment, then pair your child with a 1-to-1 mentor for focused remedial teaching — online, from anywhere.",
-  path: "/remedial-classes",
-});
+export async function generateMetadata() {
+  return buildMetadata({
+    title: "Remedial Classes Online — Personalized 1-to-1 Remedial Teaching",
+    description:
+      "Remedial classes with Remedial One start with a learning gap assessment, then pair your child with a 1-to-1 mentor for focused remedial teaching — online, from anywhere.",
+    path: "/remedial-classes",
+    pricing: await getPublicPricing(),
+  });
+}
 
 const signs = [
   {
@@ -132,9 +136,8 @@ export default async function RemedialClassesPage() {
       <JsonLd
         data={servicePageGraph({
           path: "/remedial-classes",
-          title: "Remedial Classes Online: Personalized 1-to-1 Remedial Teaching",
-          description:
-            "Assessment-led remedial classes that identify a student's specific learning gaps and close them through personalized 1-to-1 remedial teaching with a qualified mentor.",
+          title: fillCtr(ctrCopy("/remedial-classes")?.title ?? "Remedial Classes Online", pricing, { titleCase: true }),
+          description: fillCtr(ctrCopy("/remedial-classes")?.description ?? "", pricing),
           serviceName: "Remedial Classes and 1-to-1 Remedial Teaching",
           serviceType: "Remedial classes",
           dateModified: PAGE_LASTMOD.remedial,
@@ -149,7 +152,8 @@ export default async function RemedialClassesPage() {
           pitch, then offers the inline form so a parent can act without leaving. */}
       <MoneyPageHero
         breadcrumbs={[{ name: "Home", path: "/" }, { name: "Remedial Classes", path: "/remedial-classes" }]}
-        h1="Remedial Classes Built Around One Student's Actual Gaps"
+        h1={ctrH1("/remedial-classes", "Remedial Classes Built Around One Student's Actual Gaps")}
+        updated={PAGE_LASTMOD.remedial}
         usp="Remedial classes are targeted lessons that help a student catch up on the specific concepts they missed or never fully understood — instead of re-teaching a whole subject."
         intro="At Remedial One they start with a topic-level learning-gap assessment. A 1-to-1 mentor then works through the exact concepts the assessment flags, in the order they build on each other, online and at the student's pace."
         highlights={[

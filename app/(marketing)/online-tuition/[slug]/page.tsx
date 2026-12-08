@@ -11,6 +11,7 @@ import { buildMetadata, servicePageGraph, SITE_URL } from "@/lib/seo";
 import { servicePages, getServicePage, type ServicePage as ServicePageData } from "@/lib/content/onlineTuition";
 import { getLearnSubject } from "@/lib/content/learn";
 import { cityPages, getCityPage } from "@/lib/content/cities";
+import { ctrCopy, ctrH1, fillCtr } from "@/lib/seo/ctr";
 import { getDepth, depthCharts } from "@/lib/content/depth";
 import { CityTuitionPage } from "@/components/marketing/CityTuitionPage";
 import { MoneyPageHero, TUITION_HIGHLIGHTS } from "@/components/leads/MoneyPageHero";
@@ -37,8 +38,10 @@ const ogImageUrl = (slug: string) => `${SITE_URL}/og/tuition/${slug}`;
 export async function generateMetadata(props: PageProps<"/online-tuition/[slug]">) {
   const { slug } = await props.params;
   const city = getCityPage(slug);
+  const pricing = await getPublicPricing();
   if (city) {
     return buildMetadata({
+      pricing,
       title: city.title,
       description: city.metaDescription,
       path: `/online-tuition/${city.slug}`,
@@ -50,6 +53,7 @@ export async function generateMetadata(props: PageProps<"/online-tuition/[slug]"
   if (!page) return buildMetadata({ title: "Online Tuition", description: "", path: "/online-tuition" });
   const commercial = getCommercial(`/online-tuition/${page.slug}`);
   return buildMetadata({
+    pricing,
     title: commercial?.title ?? page.title,
     description: commercial?.metaDescription ?? page.metaDescription,
     path: `/online-tuition/${page.slug}`,
@@ -76,11 +80,12 @@ export default async function ServicePage(props: PageProps<"/online-tuition/[slu
   const depth = getDepth(page.slug);
   const charts = depth ? depthCharts(depth) : [];
   const commercial = getCommercial(path);
-  const pricing = commercial ? await getPublicPricing() : null;
+  const pricing = await getPublicPricing();
   const faqs = fillFaqs(mergeFaqs(commercial?.faqs ?? [], depth?.faqs ?? [], page.faqs), pricing);
-  const h1 = commercial?.h1 ?? page.h1;
-  const title = commercial?.title ?? page.title;
-  const description = commercial?.metaDescription ?? page.metaDescription;
+  const copy = ctrCopy(path);
+  const h1 = ctrH1(path, commercial?.h1 ?? page.h1);
+  const title = fillCtr(copy?.title ?? commercial?.title ?? page.title, pricing, { titleCase: true });
+  const description = fillCtr(copy?.description ?? commercial?.metaDescription ?? page.metaDescription, pricing);
 
   const relatedPages = (page.related ?? [])
     .map((r) => (r === "" ? null : getServicePage(r)))
@@ -127,6 +132,7 @@ export default async function ServicePage(props: PageProps<"/online-tuition/[slu
         intro={page.intro}
         highlights={TUITION_HIGHLIGHTS}
         form={leadFormContextFor(page)}
+        updated={PAGE_LASTMOD.tuition}
       />
 
       {depth ? <ServiceDepth depth={depth} charts={charts} /> : null}

@@ -298,7 +298,6 @@ const CLASS_10: CommercialContent = {
     "one to one online tuition for class 10",
     "personal online tutor for class 10",
     "online tuition for all subjects class 10",
-    "free demo online tuition for class 10",
     "online tuition admission for class 10",
     "CBSE online tuition for class 10",
     "ICSE online tuition for class 10",
@@ -799,13 +798,13 @@ const SOCIAL_SCIENCE = subjectSimple(
 
 // --- Cities -------------------------------------------------------------------
 
-type CityNotes = { class9?: string; class11?: string };
+type CityNotes = { class9?: string; class11?: string; /** Extra search phrases with real volume, e.g. "home tutor in Patna". */ also?: string[] };
 
 // "People also search for" on city queries is class-qualified
 // ("online tuition classes in delhi for class 9"), so each city page owns
 // those variants and answers them in a section and FAQs.
 const city = (name: string, keyword: string, notes: CityNotes = {}): CommercialContent => ({
-  keywords: [keyword, ...[9, 10, 11, 12].map((n) => `${keyword} for class ${n}`)],
+  keywords: [keyword, ...(notes.also ?? []), ...[9, 10, 11, 12].map((n) => `${keyword} for class ${n}`)],
   fees: {
     from: 3,
     to: 12,
@@ -880,11 +879,27 @@ export const commercialContent: Record<string, CommercialContent> = {
   }),
   "/online-tuition/hyderabad": city("Hyderabad", "online tuition classes in Hyderabad"),
   "/online-tuition/mumbai": city("Mumbai", "online tuition classes in Mumbai"),
-  "/online-tuition/bengaluru": city("Bengaluru", "online tuition classes in Bengaluru"),
+  "/online-tuition/bengaluru": city("Bengaluru", "online tuition in Bangalore", { also: ["online tuition classes in Bengaluru", "home tuition in Bangalore", "home tutor in Bangalore"] }),
   "/online-tuition/chennai": city("Chennai", "online tuition classes in Chennai"),
   "/online-tuition/kolkata": city("Kolkata", "online tuition classes in Kolkata"),
   "/online-tuition/pune": city("Pune", "online tuition classes in Pune"),
   "/online-tuition/ahmedabad": city("Ahmedabad", "online tuition classes in Ahmedabad"),
+  // Batch 1 (Dec 2026): ranked by "home tuition / home tutor in {city}" searches (docs/seo/city-expansion-research.md).
+  "/online-tuition/patna": city("Patna", "home tuition in Patna", { also: ["home tutor in Patna", "online tuition in Patna"], class9: "For Bihar Board students, sessions follow the BSEB textbooks and prepare for the Matric exam held in February.", class11: "For BSEB students, Intermediate Science sessions follow the board textbooks while building the base for JEE or NEET." }),
+  "/online-tuition/lucknow": city("Lucknow", "home tuition in Lucknow", { also: ["home tutor in Lucknow", "online tuition in Lucknow"], class9: "Lucknow students on ICSE get practice in the fuller written answers ICSE papers expect.", class11: "ISC, CBSE and UP Board Class 11 differ in chapter order, so sessions follow the student's own board." }),
+  "/online-tuition/kanpur": city("Kanpur", "home tuition in Kanpur", { also: ["home tutor in Kanpur", "online tuition in Kanpur"], class11: "Many Kanpur students aim at JEE, so Class 11 sessions add JEE-style numericals once board concepts are secure." }),
+  "/online-tuition/noida": city("Noida", "home tuition in Noida", { also: ["home tutor in Noida", "online tuition in Noida"], class9: "Most Noida schools are CBSE, so sessions follow the NCERT chapters and the current CBSE Class 9 syllabus.", class11: "For students aiming at Delhi University, Class 11 concepts also feed the CUET-UG domain subjects taken after Class 12." }),
+  "/online-tuition/jaipur": city("Jaipur", "home tuition in Jaipur", { also: ["home tutor in Jaipur", "online tuition in Jaipur"], class9: "RBSE students follow the Rajasthan Board textbooks; CBSE students follow NCERT." }),
+  "/online-tuition/indore": city("Indore", "home tuition in Indore", { also: ["home tutor in Indore", "online tuition in Indore"], class9: "MP Board exams are held in February, so Class 10 revision plans start earlier than on March boards." }),
+  "/online-tuition/chandigarh": city("Chandigarh", "home tuition in Chandigarh", { also: ["home tutor in Chandigarh", "home tuition in Mohali", "home tutor in Mohali"], class9: "Sessions follow CBSE in Chandigarh, PSEB in Mohali or BSEH in Panchkula, whichever is the student's board." }),
+  "/online-tuition/dehradun": city("Dehradun", "home tuition in Dehradun", { also: ["home tutor in Dehradun", "online tuition in Dehradun"], class11: "ISC, CBSE and UBSE Class 11 differ in chapter order, so sessions follow the student's own board." }),
+  "/online-tuition/ranchi": city("Ranchi", "home tuition in Ranchi", { also: ["home tutor in Ranchi", "online tuition in Ranchi"], class9: "JAC Matric exams are held in early February, so Class 10 revision plans start before the winter break." }),
+  "/online-tuition/bhopal": city("Bhopal", "home tuition in Bhopal", { also: ["home tutor in Bhopal", "online tuition in Bhopal"], class9: "MP Board exams are held in February, so Class 10 revision plans start earlier than on March boards." }),
+  "/online-tuition/gurugram": city("Gurugram", "home tuition in Gurgaon", { also: ["home tutor in Gurgaon", "home tuition in Gurugram", "online tuition in Gurgaon"], class11: "Students moving from IGCSE or IB to CBSE or ISC for Class 11 get a bridge plan for the topics the new board expects." }),
+  "/online-tuition/ghaziabad": city("Ghaziabad", "home tuition in Ghaziabad", { also: ["home tutor in Ghaziabad", "online tuition in Ghaziabad"], class9: "Sessions follow CBSE NCERT chapters or the UP Board textbooks, whichever the student's school uses." }),
+  "/online-tuition/bhubaneswar": city("Bhubaneswar", "home tuition in Bhubaneswar", { also: ["home tutor in Bhubaneswar", "online tuition in Bhubaneswar"], class11: "In Odisha, Class 11 moves from BSE Odisha to the CHSE +2 syllabus, so the first term closes the gaps that change creates." }),
+  "/online-tuition/jabalpur": city("Jabalpur", "home tuition in Jabalpur", { also: ["home tutor in Jabalpur", "online tuition in Jabalpur"], class9: "MP Board exams are held in February, so Class 10 revision plans start earlier than on March boards." }),
+  "/online-tuition/raipur": city("Raipur", "home tuition in Raipur", { also: ["home tutor in Raipur", "home tutor in Bhilai", "online tuition in Raipur"] }),
 };
 
 export function getCommercial(path: string): CommercialContent | undefined {

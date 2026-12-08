@@ -27,17 +27,19 @@ import { CommercialSections } from "@/components/content/CommercialSections";
 import { getCommercial } from "@/lib/content/depth/commercial";
 import { fillFaqs, getPublicPricing } from "@/lib/plans/publicPricing";
 import { ParentTestimonials } from "@/components/reviews/ParentTestimonials";
+import { ctrCopy, ctrH1, fillCtr } from "@/lib/seo/ctr";
 
 // Fee tables read /admin/plans live; refresh hourly.
 export const revalidate = 3600;
 
 const page = coreServicePage;
 
-export function generateMetadata() {
+export async function generateMetadata() {
   return buildMetadata({
     title: page.title,
     description: page.metaDescription,
     path: PATH,
+    pricing: await getPublicPricing(),
   });
 }
 
@@ -58,8 +60,8 @@ export default async function OnlineTuitionPage() {
       <JsonLd
         data={servicePageGraph({
           path: "/online-tuition",
-          title: page.title,
-          description: page.metaDescription,
+          title: fillCtr(ctrCopy(PATH)?.title ?? page.title, pricing, { titleCase: true }),
+          description: fillCtr(ctrCopy(PATH)?.description ?? page.metaDescription, pricing),
           serviceName: "Online Tuition, 1-to-1",
           serviceType: "Online tuition",
           dateModified: PAGE_LASTMOD.tuition,
@@ -94,7 +96,7 @@ export default async function OnlineTuitionPage() {
           { name: "Home", path: "/" },
           { name: "Online Tuition", path: "/online-tuition" },
         ]}
-        h1={page.h1}
+        h1={ctrH1(PATH, page.h1)}
         usp={page.usp}
         intro={page.intro}
         highlights={TUITION_HIGHLIGHTS}

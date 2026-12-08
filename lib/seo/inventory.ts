@@ -11,6 +11,7 @@
 // Blog posts are DB-backed and listed by the blog sitemap directly; they are
 // hand-written editorial pages, so they are not gated here.
 
+import { ctrCopy, fillCtr } from "@/lib/seo/ctr";
 import { servicePages, coreServicePage, type ServicePage } from "@/lib/content/onlineTuition";
 import { getDepth, depthText, depthCharts, cityDepth } from "@/lib/content/depth";
 import { remedialDepth } from "@/lib/content/depth/remedial";
@@ -282,12 +283,15 @@ function page(
   sitemapPriority: number,
   extra: Partial<Pick<InventoryPage, "intent" | "priority" | "conversion" | "primaryKeyword" | "signals" | "enforcement">> = {},
 ): InventoryPage {
+  // The CTR copy (lib/seo/ctr.ts) overrides what buildMetadata renders, so the
+  // gates must check that copy. Pricing is filled with the no-DB fallback text.
+  const ctr = ctrCopy(path);
   return {
     path,
     family,
     sitemap,
-    title,
-    description,
+    title: fillCtr(ctr?.title ?? title, null, { titleCase: true }),
+    description: fillCtr(ctr?.description ?? description, null),
     lastModified,
     sitemapPriority,
     intent: extra.intent ?? "informational",

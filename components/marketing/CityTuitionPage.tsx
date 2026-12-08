@@ -20,6 +20,7 @@ import { CommercialSections } from "@/components/content/CommercialSections";
 import { getCommercial } from "@/lib/content/depth/commercial";
 import { fillFaqs, getPublicPricing } from "@/lib/plans/publicPricing";
 import { ParentTestimonials } from "@/components/reviews/ParentTestimonials";
+import { fillCtr } from "@/lib/seo/ctr";
 
 export async function CityTuitionPage({ city }: { city: CityPage }) {
   const path = `/online-tuition/${city.slug}`;
@@ -34,8 +35,8 @@ export async function CityTuitionPage({ city }: { city: CityPage }) {
       <JsonLd
         data={servicePageGraph({
           path,
-          title: city.title,
-          description: city.metaDescription,
+          title: fillCtr(city.title, pricing, { titleCase: true }),
+          description: fillCtr(city.metaDescription, pricing),
           serviceName: city.h1,
           serviceType: city.primaryKeyword,
           dateModified: PAGE_LASTMOD.cities,
@@ -70,6 +71,7 @@ export async function CityTuitionPage({ city }: { city: CityPage }) {
           heading: `Free learning-gap assessment in ${city.name}`,
           subheading: "Sessions are live online, so there's no travel. Tell us the class and subject and a counsellor will WhatsApp you.",
         }}
+        updated={PAGE_LASTMOD.cities}
       />
 
       {local ? (
