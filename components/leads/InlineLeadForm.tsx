@@ -12,7 +12,7 @@ import { TrackedWhatsAppLink } from "@/components/leads/TrackedWhatsAppLink";
 import { getAttribution } from "@/lib/analytics/attribution";
 import { trackEvent } from "@/lib/analytics/events";
 import { contextualWhatsappHref } from "@/lib/leads/whatsapp";
-import { LEAD_CLASS_OPTIONS, LEAD_SUBJECT_OPTIONS } from "@/lib/leads/options";
+import { LEAD_BOARD_OPTIONS, LEAD_CLASS_OPTIONS, LEAD_SUBJECT_OPTIONS } from "@/lib/leads/options";
 import { toast, toastError } from "@/lib/toast";
 
 export type InlineLeadFormProps = {
@@ -27,7 +27,7 @@ export type InlineLeadFormProps = {
   subheading?: string;
 };
 
-type Values = { studentName: string; whatsapp: string; classLevel: string; subject: string; website: string };
+type Values = { studentName: string; whatsapp: string; board: string; classLevel: string; subject: string; website: string };
 type Errors = Partial<Record<keyof Values, string>>;
 
 function validate(v: Values): Errors {
@@ -36,6 +36,7 @@ function validate(v: Values): Errors {
   if (!/^\+?\d{10,15}$/.test(v.whatsapp.replace(/[\s\-()]/g, ""))) {
     e.whatsapp = "Enter a valid WhatsApp number (10 digits, or with country code).";
   }
+  if (!v.board) e.board = "Please choose a board.";
   if (!v.classLevel) e.classLevel = "Please choose a class.";
   if (!v.subject) e.subject = "Please choose a subject.";
   return e;
@@ -59,6 +60,7 @@ export function InlineLeadForm({
   const [values, setValues] = useState<Values>({
     studentName: "",
     whatsapp: "",
+    board: (LEAD_BOARD_OPTIONS as readonly string[]).includes(board ?? "") ? board! : "",
     classLevel: defaultClass ?? "",
     subject: defaultSubject ?? "",
     website: "",
@@ -83,7 +85,7 @@ export function InlineLeadForm({
       const res = await fetch("/api/leads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...values, board, need, pageFamily, attribution: getAttribution() }),
+        body: JSON.stringify({ ...values, need, pageFamily, attribution: getAttribution() }),
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
@@ -108,7 +110,7 @@ export function InlineLeadForm({
     studentName: values.studentName || undefined,
     classLevel: values.classLevel || defaultClass,
     subject: values.subject || defaultSubject,
-    board,
+    board: values.board || board,
     need,
     pagePath: typeof window === "undefined" ? undefined : window.location.pathname,
   });
@@ -121,22 +123,23 @@ export function InlineLeadForm({
           <h2 className="text-xl font-semibold text-ink">Thanks, {values.studentName.split(" ")[0]} — request received</h2>
           <p className="text-sm leading-relaxed text-muted">
             A counsellor will message {values.whatsapp} on WhatsApp to set up the free learning-gap assessment for
-            Class {values.classLevel} {values.subject}. Want to start now?
+            {values.board} Class {values.classLevel} {values.subject}. Want to start now?
           </p>
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-col gap-2">
             <TrackedWhatsAppLink
               href={waHref}
               placement="inline-form-success"
               pageFamily={pageFamily}
-              className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#25D366] px-5 text-[15px] font-semibold text-white transition hover:brightness-95"
+              className="inline-flex h-12 w-full items-center justify-center gap-2 whitespace-nowrap rounded-full bg-[#25D366] px-5 text-[15px] font-semibold text-white transition hover:brightness-95"
             >
-              <WhatsAppIcon className="h-5 w-5" aria-hidden />
+              <WhatsAppIcon className="h-5 w-5 shrink-0" aria-hidden />
               Continue on WhatsApp
             </TrackedWhatsAppLink>
             <Button
               href="/learning-gap-assessment"
               variant="secondary-outline"
               size="md"
+              className="w-full whitespace-nowrap"
               onClick={() => trackEvent("assessment_start", { placement: "inline-form-success", page_family: pageFamily })}
             >
               How the assessment works
@@ -173,6 +176,28 @@ export function InlineLeadForm({
               aria-invalid={Boolean(errors.whatsapp)}
               maxLength={20}
             />
+          </FormField>
+
+          <FormField label="Board" htmlFor={`${idp}-board`} error={errors.board}>
+            <div id={`${idp}-board`} role="radiogroup" aria-label="Board" className="grid grid-cols-2 gap-2">
+              {LEAD_BOARD_OPTIONS.map((b) => {
+                const active = values.board === b;
+                return (
+                  <button
+                    key={b}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => update("board", b)}
+                    className={`h-11 rounded-xl border text-sm font-semibold transition ${
+                      active ? "border-lime bg-lime/10 text-ink" : "border-border text-muted hover:border-ink/30 hover:text-ink"
+                    }`}
+                  >
+                    {b}
+                  </button>
+                );
+              })}
+            </div>
           </FormField>
 
           <div className="grid grid-cols-2 gap-3">

@@ -13,3 +13,5 @@ export const LEAD_SUBJECT_OPTIONS = [
   "Computer Science",
   "All subjects",
 ] as const;
+
+export const LEAD_BOARD_OPTIONS = ["CBSE", "ICSE"] as const;
