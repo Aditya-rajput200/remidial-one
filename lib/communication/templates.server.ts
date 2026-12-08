@@ -46,8 +46,8 @@ export function whatsappTemplateData(input: WhatsAppInput) {
     name: input.name,
     category: input.category,
     language: input.language,
-    recipientType: input.recipientType,
-    // Keep recipient targeting in the existing tag column so installations
+    // There is no recipientType column — passing it made Prisma reject every
+    // WhatsApp template save. Keep recipient targeting in the existing tag column so installations
     // don't need a schema migration just to classify a template.
     tag: input.recipientType || input.tag?.trim() || "LEADS",
     headerType: input.headerType,
