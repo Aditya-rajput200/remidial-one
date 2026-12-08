@@ -15,13 +15,18 @@ import { keywordsFor } from "@/lib/seo/keywords";
 import { KeywordCluster } from "@/components/content/KeywordCluster";
 import { MoneyPageHero, TUITION_HIGHLIGHTS } from "@/components/leads/MoneyPageHero";
 import { AnswerBlock, GapChecklist, GuideProse, RelatedLinks, mergeFaqs } from "@/components/content/DepthSections";
-import { FactSheet, FlowDiagram } from "@/components/content/Charts";
+import { ComparisonTable, FactSheet, FlowDiagram } from "@/components/content/Charts";
+import { CommercialSections } from "@/components/content/CommercialSections";
+import { getCommercial } from "@/lib/content/depth/commercial";
+import { fillFaqs, getPublicPricing } from "@/lib/plans/publicPricing";
 
-export function CityTuitionPage({ city }: { city: CityPage }) {
+export async function CityTuitionPage({ city }: { city: CityPage }) {
   const path = `/online-tuition/${city.slug}`;
   const local = cityDepth[city.slug];
+  const commercial = getCommercial(path);
+  const pricing = await getPublicPricing();
   // Keep only the city FAQs with city-specific answers; the generic ones are on /online-tuition.
-  const faqs = mergeFaqs(local?.faqs ?? [], local ? city.faqs.slice(2) : city.faqs);
+  const faqs = fillFaqs(mergeFaqs(local?.faqs ?? [], local ? city.faqs.slice(2) : city.faqs, commercial?.faqs ?? []), pricing);
 
   return (
     <>
@@ -112,6 +117,31 @@ export function CityTuitionPage({ city }: { city: CityPage }) {
         </>
       ) : null}
 
+      {/* Classes, stage by stage */}
+      <Section>
+        <SectionHeading
+          eyebrow="Classes 3–12"
+          title={`Online tuition classes in ${city.name}, stage by stage`}
+          description="Each stage needs something different from a tutor. Sessions start from a learning-gap assessment, so the plan fits the student rather than the class average."
+        />
+        <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {city.classBands.map((b) => (
+            <li key={b.title} className="flex flex-col rounded-2xl border border-border bg-white p-5">
+              <p className="text-xs font-semibold uppercase tracking-wide text-lime-deep">{b.classes}</p>
+              <h3 className="mt-1.5 text-base font-semibold text-ink">{b.title}</h3>
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">{b.detail}</p>
+              <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5">
+                {b.links.map((l) => (
+                  <Link key={l.href} href={l.href} className="text-sm font-medium text-ink underline underline-offset-2">
+                    {l.label} online tuition
+                  </Link>
+                ))}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
       {/* Subjects we cover */}
       <Section>
         <SectionHeading eyebrow="Subjects we cover" title={`Subjects available for online tuition in ${city.name}`} />
@@ -148,16 +178,53 @@ export function CityTuitionPage({ city }: { city: CityPage }) {
 
       {local ? <GuideProse eyebrow={`For ${city.name} families`} heading={local.guide.heading} paragraphs={local.guide.paragraphs} /> : null}
 
+      {/* Home tutor vs online */}
       <Section tone="surface">
-        <p className="max-w-3xl text-sm leading-relaxed text-muted sm:text-base">
-          Sessions are live and online, so they work the same anywhere in {city.name}, including {city.localities.join(", ")}.
-          For fees, which depend on class, board, subject and sessions per week, book a{" "}
+        <SectionHeading
+          eyebrow="Home tuition or online?"
+          title={`Home tutor vs online 1-to-1 tuition in ${city.name}`}
+          description="Both can work. The practical differences, so you can choose what suits your child."
+        />
+        <ComparisonTable
+          className="mt-8"
+          title={`Home tuition vs online tuition in ${city.name}`}
+          columns={["Home tutor", "Online 1-to-1 (Remedial One)"]}
+          rows={city.comparison.map((r) => ({ label: r.label, cells: [r.home, r.online] }))}
+        />
+      </Section>
+
+      {/* Areas */}
+      <Section id="areas">
+        <SectionHeading
+          eyebrow="Areas we teach"
+          title={`Online tuition across ${city.name}`}
+          description={`Classes are live online, so a student anywhere in ${city.name} gets the same mentor and the same session. There is no tuition centre and no home visit.`}
+        />
+        <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {city.areas.map((a) => (
+            <div key={a.zone} className="rounded-2xl border border-border bg-white p-5">
+              <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink sm:text-base">
+                <MapPin className="h-4 w-4 text-lime-deep" aria-hidden />
+                {a.zone}
+              </h3>
+              <p className="mt-2 text-sm leading-relaxed text-muted">{a.places.join(", ")}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-8 max-w-3xl text-sm leading-relaxed text-muted sm:text-base">
+          Fees are per hour and depend on the class, with no travel charge. See the{" "}
+          <Link href="#fees" className="font-medium text-ink underline underline-offset-2">
+            fee table
+          </Link>
+          , or book a{" "}
           <Link href="/book-counselling" className="font-medium text-ink underline underline-offset-2">
             free counselling call
           </Link>{" "}
-          for an exact quote.
+          to plan the right number of hours.
         </p>
       </Section>
+
+      <CommercialSections path={path} content={commercial ?? { keywords: [], sections: [], vetting: true, enrol: true, faqs: [], fees: { from: 3, to: 12, heading: `Online tuition fees in ${city.name}`, intro: "The same published hourly fee applies in every city, with no travel charges." } }} />
 
       {local ? (
         <Section>

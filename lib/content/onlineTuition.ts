@@ -40,13 +40,13 @@ const CORE: ServicePage = {
   slug: "", // the /online-tuition index itself
   kind: "core",
   navLabel: "Online Tuition",
-  h1: "Online Tuition for Classes 3–12, One Student at a Time",
-  title: "Online Tuition in India — 1-to-1 Classes 3–12",
+  h1: "Online Tuition for School Students, Classes 3–12",
+  title: "Online Tuition in India — Personal 1-to-1 Tutor",
   metaDescription:
-    "1-to-1 online tuition for Classes 3–12 with a personal online tutor. CBSE, ICSE, IGCSE, IB & State boards; maths, science, English & more. Free gap assessment.",
+    "Personalised online tuition for school students in Classes 3–12, with a one-to-one tutor across CBSE, ICSE, IGCSE, IB and State boards. Start with a free learning-gap assessment.",
   primaryKeyword: "online tuition",
   intro:
-    "Online tuition at Remedial One is one mentor teaching one student — never a batch. Before teaching begins, a topic-level assessment finds the exact gaps a student has, and every session is paced around them. It is the difference between re-teaching a whole subject and fixing the parts that are actually broken.",
+    "Remedial One offers online tuition for school students in Classes 3–12. Each student learns one-to-one with a personal online tutor, matched to their class, subject and board. A topic-level assessment helps the mentor focus sessions on the concepts the student needs to work on.",
   usp: "Assessment-led, 1-to-1, and paced to the student — for Classes 3 to 12, across every core subject and board.",
   covers: [
     "Maths, Physics, Chemistry, Biology, English, Science, Computer Science and Social Science",
@@ -86,6 +86,11 @@ const CORE: ServicePage = {
       answer:
         "Book a free counselling call or start with the learning-gap assessment. Both are free, and neither commits you to anything — they simply tell us (and you) exactly where a student stands.",
     },
+    {
+      question: "How can I choose the right online tutor for my child?",
+      answer:
+        "Look for a tutor who can teach the student's class, subject and board, explain how they identify learning needs, and give parents a clear way to follow progress. Remedial One starts with a free learning-gap assessment and matches the student with a one-to-one mentor.",
+    },
   ],
   learnSubjects: ["maths", "physics", "chemistry", "english"],
   related: ["one-to-one", "maths", "class-10", "cbse"],
@@ -113,7 +118,7 @@ const SUBJECT_SEEDS: Omit<ServicePage, "navLabel">[] = [
       "Online maths tuition with a personal 1-to-1 maths tutor for Classes 3–12. Assessment-led sessions that fix the exact topics a student is stuck on. Book a free assessment.",
     primaryKeyword: "online tuition for maths",
     intro:
-      "Online maths tuition works best one-to-one, because maths gaps are specific: a student rarely struggles with 'maths', they struggle with fractions, or quadratics, or coordinate geometry. Our assessment finds the exact topics, and a dedicated maths mentor works through them at the student's pace.",
+      "Online maths tuition at Remedial One pairs a student with a personal maths tutor for focused one-to-one sessions. Whether a Class 9 student is working on algebra or a Class 10 student is preparing for board questions, an assessment helps identify the topics to practise first.",
     usp: "A personal maths tutor who teaches the topics you're stuck on — not the whole syllabus again.",
     covers: [
       "Arithmetic, fractions, ratios and foundational number sense (Classes 3–8)",
@@ -141,6 +146,11 @@ const SUBJECT_SEEDS: Omit<ServicePage, "navLabel">[] = [
         question: "Is it a fixed maths tutor or a different one each time?",
         answer:
           "A student is matched with a mentor and stays with them, so the mentor builds a real picture of how the student learns maths over time.",
+      },
+      {
+        question: "Can I find a personal maths tutor online for Class 10?",
+        answer:
+          "Yes. Class 10 students can work one-to-one with a maths mentor on the topics in their syllabus, including concept practice and board-style questions. A learning-gap assessment helps decide where to begin.",
       },
     ],
     learnSubjects: ["maths", "conversions"],
@@ -303,7 +313,7 @@ const SUBJECT_SEEDS: Omit<ServicePage, "navLabel">[] = [
       "Online science tuition with a 1-to-1 science tutor for Classes 5–10. Physics, chemistry and biology fundamentals taught around a student's real gaps. Book a free assessment.",
     primaryKeyword: "online science tuition",
     intro:
-      "For Classes 5 to 10, science is taught as one subject — and gaps in it are best closed one-to-one. Our assessment finds whether the trouble is in physics, chemistry or biology, and a mentor targets it directly.",
+      "Online science tuition at Remedial One gives students in Classes 5 to 10 one-to-one support across physics, chemistry and biology. For a Class 10 student, an assessment helps identify which concepts need attention before a mentor plans focused practice.",
     usp: "A science mentor who finds which part is the problem, and fixes it.",
     covers: [
       "Physics, chemistry and biology fundamentals (Classes 5–10)",
@@ -321,6 +331,11 @@ const SUBJECT_SEEDS: Omit<ServicePage, "navLabel">[] = [
         question: "Which classes is online science tuition for?",
         answer:
           "Primarily Classes 5 to 10, where science is a combined subject. For Classes 11–12 we offer dedicated Physics, Chemistry and Biology tuition.",
+      },
+      {
+        question: "Is there an online science tutor for Class 10?",
+        answer:
+          "Yes. Class 10 science support covers the physics, chemistry and biology topics in the student's board syllabus, with sessions paced around the concepts they need to practise.",
       },
     ],
     learnSubjects: ["physics", "chemistry", "biology"],
@@ -425,8 +440,8 @@ const GRADES: ServicePage[] = GRADE_SEEDS.map((g) => ({
   kind: "grade" as const,
   navLabel: `Class ${g.n}`,
   h1: `Online Tuition for Class ${g.n}, 1-to-1`,
-  title: `Online Tuition for Class ${g.n} — 1-to-1 Classes`,
-  metaDescription: `Personalised online tuition for Class ${g.n} — one mentor, one student, paced to a learning-gap assessment. Focused on ${g.emphasis}. Book a free assessment.`,
+  title: `Online Tuition for Class ${g.n} — Personal Tutor`,
+  metaDescription: `Online tuition classes for Class ${g.n}, with a personal one-to-one tutor for the student's subjects and board. Focused on ${g.emphasis}. Start with a free learning-gap assessment.`,
   primaryKeyword: g.keyword,
   intro: `Online tuition for Class ${g.n} at Remedial One is one-to-one and assessment-led. Before sessions begin, a topic-level assessment shows exactly where a Class ${g.n} student stands, and the mentor focuses on ${g.emphasis} — not on re-teaching a whole year the student has mostly already understood.`,
   usp: `Class ${g.n} tuition paced to one student, targeting ${g.emphasis}.`,
@@ -450,6 +465,15 @@ const GRADES: ServicePage[] = GRADE_SEEDS.map((g) => ({
       question: `Which boards are supported for Class ${g.n}?`,
       answer: "CBSE, ICSE, IGCSE, IB and State boards — sessions follow the student's own syllabus.",
     },
+    ...(g.n === 9 || g.n === 10
+      ? [{
+          question: `How do I choose the best online tuition for Class ${g.n}?`,
+          answer: `Compare whether the tutor can support the student's board and subjects, explain how lessons are planned, and show how progress is followed. Remedial One begins with a learning-gap assessment and one-to-one mentor support for Class ${g.n}.`,
+        }, {
+          question: `Is online tuition available for Class ${g.n} CBSE?`,
+          answer: `Yes. Class ${g.n} students following CBSE can work one-to-one with a mentor on their CBSE syllabus. The assessment helps identify which topics to focus on first.`,
+        }]
+      : []),
   ],
   learnSubjects: g.band === "5-8" ? ["maths", "english"] : ["maths", "physics", "chemistry"],
   related: ["", g.n >= 9 ? "physics" : "english", "maths", g.n <= 8 ? "cbse" : "icse"],

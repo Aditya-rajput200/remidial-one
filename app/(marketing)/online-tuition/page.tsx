@@ -23,6 +23,12 @@ import {
 import { learnSubjects } from "@/lib/content/learn";
 import { cityPages } from "@/lib/content/cities";
 import { MoneyPageHero, TUITION_HIGHLIGHTS } from "@/components/leads/MoneyPageHero";
+import { CommercialSections } from "@/components/content/CommercialSections";
+import { getCommercial } from "@/lib/content/depth/commercial";
+import { fillFaqs, getPublicPricing } from "@/lib/plans/publicPricing";
+
+// Fee tables read /admin/plans live; refresh hourly.
+export const revalidate = 3600;
 
 const page = coreServicePage;
 
@@ -35,7 +41,7 @@ export function generateMetadata() {
 }
 
 const PATH = "/online-tuition";
-const faqs = mergeFaqs(page.faqs, coreDepth.faqs);
+const commercial = getCommercial("/online-tuition");
 const updated = new Date(`${PAGE_LASTMOD.tuition}T00:00:00Z`).toLocaleDateString("en-IN", {
   day: "numeric",
   month: "long",
@@ -43,7 +49,9 @@ const updated = new Date(`${PAGE_LASTMOD.tuition}T00:00:00Z`).toLocaleDateString
   timeZone: "UTC",
 });
 
-export default function OnlineTuitionPage() {
+export default async function OnlineTuitionPage() {
+  const pricing = await getPublicPricing();
+  const faqs = fillFaqs(mergeFaqs(page.faqs, commercial?.faqs ?? [], coreDepth.faqs), pricing);
   return (
     <>
       <JsonLd
@@ -239,6 +247,8 @@ export default function OnlineTuitionPage() {
       <GuideProse eyebrow="Choosing well" heading={coreDepth.choose.heading} paragraphs={coreDepth.choose.paragraphs} />
 
       <GuideProse eyebrow="Fees" heading={coreDepth.fees.heading} paragraphs={coreDepth.fees.paragraphs} />
+
+      {commercial ? <CommercialSections path={PATH} content={commercial} /> : null}
 
       <KeywordCluster path={PATH} topic="online tuition" tone="surface" />
 

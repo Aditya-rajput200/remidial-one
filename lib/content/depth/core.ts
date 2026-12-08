@@ -47,7 +47,7 @@ export const coreDepth = {
     paragraphs: [
       "Online tuition fees in India vary with the class, the subject, the number of sessions per week, and whether the goal is closing earlier gaps or revising for a board exam. Senior classes and specialised boards such as IB and IGCSE usually need more preparation per session than middle-school subjects.",
       "Because 1-to-1 tuition is planned around one student, the useful number is the cost of the plan the student actually needs, not a flat monthly rate. That is why the learning-gap assessment comes first: it shows how many topics need work and in what order, so the plan, and its cost, can be set realistically.",
-      "The assessment and the counselling call are free. You can ask for the fee for a specific plan on the call, with no commitment to start.",
+      "Remedial One publishes its fees: tuition is charged per hour of one-to-one teaching, at a rate set by the student's class, and the fee table below shows the current Plan A and Plan A+ rates. The assessment and the counselling call are free, and there is no commitment to start.",
     ],
   },
   steps: [
@@ -79,7 +79,7 @@ export const coreDepth = {
   },
   faqs: [
     { question: "Which is the best online tuition in India?", answer: "The best online tuition is the one that fits the student. Look for four things: teaching that starts from an assessment of the student's actual gaps, 1-to-1 attention rather than a large batch, a tutor who works from the student's own board and textbook, and progress reported by topic. Remedial One is built around all four, and the first assessment is free so you can judge the fit yourself." },
-    { question: "How much does online tuition cost in India?", answer: "It depends on the class, subject, sessions per week and the goal. Senior classes and IB or IGCSE subjects usually cost more than middle-school subjects. At Remedial One the free assessment sets the plan first, and the fee for that plan is shared on the free counselling call." },
+    { question: "How much does online tuition cost in India?", answer: "It depends on the class, subject, sessions per week and the goal. Senior classes and IB or IGCSE subjects usually cost more than middle-school subjects. At Remedial One tuition is charged per hour by class: Classes 3–5 {fee:4}; Classes 6–8 {fee:7}; Classes 9–10 {fee:9}; Classes 11–12 {fee:11}." },
     { question: "What is the difference between online tuition and online coaching?", answer: "Online coaching usually means batch classes that follow a fixed course, often for competitive exams. Online tuition usually means support with the school syllabus, and 1-to-1 online tuition adapts to one student's gaps, pace and board." },
     { question: "How many online tuition sessions a week does a student need?", answer: "It depends on how many gaps there are and how close the exams are. A common starting point is two or three sessions a week for the subject that needs most work, adjusted after re-assessment as gaps close." },
     { question: "Can online tuition help with Class 10 and Class 12 board exams?", answer: "Yes. For board years, sessions combine closing concept gaps with board-style practice and answer writing for the student's board, whether CBSE, ICSE/ISC, or a State board." },

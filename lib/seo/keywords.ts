@@ -15,6 +15,7 @@
 // Rules: only terms the page actually serves. No exam-coaching, fee, rating or
 // outcome terms we can't back up (see lib/content/depth/types.ts).
 
+import { getCommercial } from "@/lib/content/depth/commercial";
 import { serviceSubjects, serviceGrades, serviceBoards, getServicePage } from "@/lib/content/onlineTuition";
 import { cityPages, getCityPage } from "@/lib/content/cities";
 import { getDepth, cityDepth } from "@/lib/content/depth";
@@ -229,6 +230,15 @@ function cityKeywords(name: string): string[] {
 // --- Standalone landing pages ------------------------------------------------
 
 const STATIC_KEYWORDS: Record<string, string[]> = {
+  "/book-counselling": [
+    "free student counselling call", "free student counseling call", "book student counselling", "book student counseling",
+    "education counselling for parents", "education counseling for parents", "academic counselling for students",
+    "academic counseling for students", "student learning guidance", "online tuition counselling",
+    "online tuition counseling", "counselling for learning difficulties", "counseling for learning difficulties",
+    "help choosing a tutor", "help choosing an online tutor", "find a mentor for my child",
+    "1 to 1 tuition guidance", "personalized tuition guidance", "learning gap guidance",
+    "free education guidance for parents", "talk to an education counsellor", "talk to an education counselor",
+  ],
   "/": [
     "remedial one", "online tuition", "1 to 1 online tuition", "remedial classes", "personalized learning",
     "learning gap assessment", "online tutor india", "home tuition online", "private tutor online",
@@ -355,6 +365,13 @@ function skillKeywords(slug: string): string[] {
 
 /** The keyword cluster for a landing-page path (e.g. "/online-tuition/maths"). */
 export function keywordsFor(path: string): string[] {
+  const sheet = getCommercial(path)?.keywords ?? [];
+  if (sheet.length === 0) return baseKeywordsFor(path);
+  // Sheet keywords lead; then the existing cluster, still capped at MAX_KEYWORDS.
+  return cluster(sheet, baseKeywordsFor(path));
+}
+
+function baseKeywordsFor(path: string): string[] {
   if (path === "/online-tuition") return cluster(CORE_KEYWORDS, coreDepth.keywords);
 
   const tuition = path.match(/^\/online-tuition\/([^/]+)$/);

@@ -26,6 +26,13 @@ import { AnswerBlock, GuideProse, RelatedLinks, mergeFaqs } from "@/components/c
 import { ComparisonTable, FlowDiagram, WeightageChart } from "@/components/content/Charts";
 import { curriculumFor, type CurriculumEntry } from "@/lib/content/curriculum";
 import { KeywordCluster } from "@/components/content/KeywordCluster";
+import { CommercialSections } from "@/components/content/CommercialSections";
+import { getCommercial } from "@/lib/content/depth/commercial";
+import { fillFaqs, getPublicPricing } from "@/lib/plans/publicPricing";
+
+// Fee tables read /admin/plans live; refresh hourly.
+export const revalidate = 3600;
+const commercial = getCommercial("/remedial-classes");
 import { keywordsFor } from "@/lib/seo/keywords";
 
 export const metadata = buildMetadata({
@@ -117,9 +124,9 @@ const priorityCharts = remedialDepth.priorities.charts
   .map(([subject, classN]) => curriculumFor(subject, classN))
   .filter((c): c is CurriculumEntry => Boolean(c));
 
-const faqs = mergeFaqs(remedialDepth.faqs, remedialFaqs, generalFaqs.slice(0, 2));
-
-export default function RemedialClassesPage() {
+export default async function RemedialClassesPage() {
+  const pricing = await getPublicPricing();
+  const faqs = fillFaqs(mergeFaqs(remedialDepth.faqs, commercial?.faqs ?? [], remedialFaqs, generalFaqs.slice(0, 2)), pricing);
   return (
     <>
       <JsonLd
@@ -302,6 +309,8 @@ export default function RemedialClassesPage() {
           </Button>
         </div>
       </Section>
+
+      {commercial ? <CommercialSections path="/remedial-classes" content={commercial} /> : null}
 
       <Section>
         <RelatedLinks title="Related pages" links={remedialDepth.related} />

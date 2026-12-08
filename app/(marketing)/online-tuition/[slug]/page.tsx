@@ -19,9 +19,14 @@ import { leadFormContextFor } from "@/lib/leads/pageContext";
 import { robotsFor, PAGE_LASTMOD } from "@/lib/seo/inventory";
 import { keywordsFor } from "@/lib/seo/keywords";
 import { KeywordCluster } from "@/components/content/KeywordCluster";
+import { CommercialSections } from "@/components/content/CommercialSections";
+import { getCommercial } from "@/lib/content/depth/commercial";
+import { fillFaqs, getPublicPricing } from "@/lib/plans/publicPricing";
 
 // Every valid slug is listed below, so anything else is a real HTTP 404.
 export const dynamicParams = false;
+// Fee tables read /admin/plans live; refresh the static pages hourly.
+export const revalidate = 3600;
 
 export function generateStaticParams() {
   return [...servicePages.map((p) => ({ slug: p.slug })), ...cityPages.map((c) => ({ slug: c.slug }))];
@@ -43,9 +48,10 @@ export async function generateMetadata(props: PageProps<"/online-tuition/[slug]"
   }
   const page = getServicePage(slug);
   if (!page) return buildMetadata({ title: "Online Tuition", description: "", path: "/online-tuition" });
+  const commercial = getCommercial(`/online-tuition/${page.slug}`);
   return buildMetadata({
-    title: page.title,
-    description: page.metaDescription,
+    title: commercial?.title ?? page.title,
+    description: commercial?.metaDescription ?? page.metaDescription,
     path: `/online-tuition/${page.slug}`,
     noIndex: !robotsFor(`/online-tuition/${page.slug}`).index,
     image: { url: ogImageUrl(page.slug), alt: page.h1 },
@@ -69,7 +75,12 @@ export default async function ServicePage(props: PageProps<"/online-tuition/[slu
   const path = `/online-tuition/${page.slug}`;
   const depth = getDepth(page.slug);
   const charts = depth ? depthCharts(depth) : [];
-  const faqs = mergeFaqs(depth?.faqs ?? [], page.faqs);
+  const commercial = getCommercial(path);
+  const pricing = commercial ? await getPublicPricing() : null;
+  const faqs = fillFaqs(mergeFaqs(commercial?.faqs ?? [], depth?.faqs ?? [], page.faqs), pricing);
+  const h1 = commercial?.h1 ?? page.h1;
+  const title = commercial?.title ?? page.title;
+  const description = commercial?.metaDescription ?? page.metaDescription;
 
   const relatedPages = (page.related ?? [])
     .map((r) => (r === "" ? null : getServicePage(r)))
@@ -91,9 +102,9 @@ export default async function ServicePage(props: PageProps<"/online-tuition/[slu
       <JsonLd
         data={servicePageGraph({
           path,
-          title: page.title,
-          description: page.metaDescription,
-          serviceName: page.h1,
+          title,
+          description,
+          serviceName: h1,
           serviceType: page.primaryKeyword,
           dateModified: PAGE_LASTMOD.tuition,
           keywords: keywordsFor(path),
@@ -111,7 +122,7 @@ export default async function ServicePage(props: PageProps<"/online-tuition/[slu
           { name: "Online Tuition", path: "/online-tuition" },
           { name: page.navLabel, path },
         ]}
-        h1={page.h1}
+        h1={h1}
         usp={page.usp}
         intro={page.intro}
         highlights={TUITION_HIGHLIGHTS}
@@ -119,6 +130,8 @@ export default async function ServicePage(props: PageProps<"/online-tuition/[slu
       />
 
       {depth ? <ServiceDepth depth={depth} charts={charts} /> : null}
+
+      {commercial ? <CommercialSections path={path} content={commercial} /> : null}
 
       <Section tone="surface">
         <div className="grid gap-10 lg:grid-cols-2">

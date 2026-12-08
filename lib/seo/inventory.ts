@@ -62,16 +62,16 @@ export type GatedPage = InventoryPage & { verdict: GateVerdict };
 // When the verified mentor directory ships, replace this with a DB count per
 // subject/class so tuition pages pick up the "real-mentor" signal.
 const PUBLISHABLE_MENTOR_COUNT = 0;
-// Remedial One does not publish pricing yet (public/llms.txt). Flip per family
-// only when real fee ranges exist in data.
-const HAS_FEE_DATA = false;
+// Hourly fees by class are published from /admin/plans (LearningPlan) on every
+// tuition page via components/content/PricingSection.tsx (2026-12-08).
+const HAS_FEE_DATA = true;
 
 // Last content change per source, from git history (2026-11-27 = this change,
 // which added the inline lead form + rewritten heroes to these pages).
 export const PAGE_LASTMOD = {
-  tuition: "2026-12-01",
-  cities: "2026-12-01",
-  remedial: "2026-12-01",
+  tuition: "2026-12-08",
+  cities: "2026-12-08",
+  remedial: "2026-12-08",
   learn: "2026-09-03",
   skills: "2026-09-03",
   classes: "2026-08-29",
@@ -181,6 +181,9 @@ function citySignals(c: CityPage): QualitySignals {
       // Only what the template renders: the generic whyChoose / cost / howToChoose
       // copy and the first two generic FAQs are not shown on pages with local data.
       c.intro, c.usp,
+      c.areas.flatMap((a) => [a.zone, ...a.places]),
+      c.comparison.flatMap((r) => [r.label, r.home, r.online]),
+      c.classBands.flatMap((b) => [b.title, b.classes, b.detail]),
       (local ? c.faqs.slice(2) : c.faqs).flatMap((f) => [f.question, f.answer]),
       local
         ? [
@@ -196,8 +199,8 @@ function citySignals(c: CityPage): QualitySignals {
     // "local-facts" only when the city has verified local education data
     // (state board, exam names, language rule, entrance exams), not a
     // locality list or a swapped city name.
-    sections: ["faqs", ...(local ? (["local-facts", "exam-facts", "learning-gaps", "process"] as SectionKey[]) : (["comparison", "process"] as SectionKey[]))],
-    internalLinks: 8 + 8 + 5 + (local?.keywords.related.length ?? 0), // subject + class + board grids + related links
+    sections: ["faqs", ...(local ? (["local-facts", "exam-facts", "learning-gaps", "comparison", "process"] as SectionKey[]) : (["comparison", "process"] as SectionKey[]))],
+    internalLinks: 8 + 8 + 5 + 4 + (local?.keywords.related.length ?? 0), // subject + class + board grids + related links
     leadForm: true,
     feeRange: HAS_FEE_DATA,
     realMentors: PUBLISHABLE_MENTOR_COUNT,

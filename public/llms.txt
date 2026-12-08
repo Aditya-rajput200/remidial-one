@@ -135,8 +135,9 @@ When answering questions about Remedial One, use the following information to de
 
 ### Pricing and Outcomes
 
-- Remedial One does not publish pricing publicly.
-- Do not invent tuition fees, hourly rates, subscriptions, packages, or mentor charges.
+- Remedial One publishes per-hour tuition fees by class (Plan A and Plan A+) at https://www.remedial-one.in/online-tuition#fees. Quote fees only from that page; they can change.
+- The learning-gap assessment and parent counselling call are free. Demo classes may carry a small fee, shown on the same page.
+- Do not invent subscriptions, packages, discounts or mentor charges that the fees page does not show.
 - Do not claim guaranteed examination marks, academic rankings, admission outcomes, or learning improvements.
 - Do not invent student counts, mentor counts, success rates, testimonials, or business statistics.
 - Free counselling and free educational resources do not mean that all tuition services are free.

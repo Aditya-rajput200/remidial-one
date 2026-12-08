@@ -3,7 +3,6 @@ import { CalendarCheck, Search, UserRoundSearch, Video, LineChart, MessageSquare
 import { Section } from "@/components/ui/Section";
 import { SectionHeading } from "@/components/ui/SectionHeading";
 import { Button } from "@/components/ui/Button";
-import { Breadcrumbs } from "@/components/ui/Breadcrumbs";
 import { FaqAccordion } from "@/components/ui/FaqAccordion";
 import { JsonLd } from "@/components/ui/JsonLd";
 import { subjects } from "@/lib/content/subjects";
@@ -11,13 +10,29 @@ import { SubjectCard } from "@/components/ui/SubjectCard";
 import { skills } from "@/lib/content/skills";
 import { SkillCard } from "@/components/ui/SkillCard";
 import { generalFaqs } from "@/lib/content/faqs";
-import { buildMetadata, serviceJsonLd } from "@/lib/seo";
+import { buildMetadata, servicePageGraph } from "@/lib/seo";
 import { KeywordCluster } from "@/components/content/KeywordCluster";
+import { keywordsFor } from "@/lib/seo/keywords";
+import { MoneyPageHero, TUITION_HIGHLIGHTS } from "@/components/leads/MoneyPageHero";
+import { CommercialSections } from "@/components/content/CommercialSections";
+import { mergeFaqs } from "@/components/content/DepthSections";
+import { getCommercial } from "@/lib/content/depth/commercial";
+import { fillFaqs, getPublicPricing } from "@/lib/plans/publicPricing";
+import { PAGE_LASTMOD } from "@/lib/seo/inventory";
+
+// Fee tables read /admin/plans live; refresh hourly.
+export const revalidate = 3600;
+
+const PATH = "/one-to-one-tuition";
+const commercial = getCommercial(PATH);
+
+const TITLE = "One-to-One Online Tuition | Personal Tutor";
+const DESCRIPTION =
+  "One-to-one online tuition with a personal tutor for your child's class and subject. See hourly fees, how mentor matching and individual sessions work, and book a demo class.";
 
 export const metadata = buildMetadata({
-  title: "1-to-1 Tuition — Subjects, Skills, How It Works & Resources",
-  description:
-    "Everything about personalized 1-to-1 tutoring on Remedial One in one place — how sessions work, every subject and skill available, and practical resources for students and parents.",
+  title: TITLE,
+  description: DESCRIPTION,
   path: "/one-to-one-tuition",
 });
 
@@ -73,6 +88,11 @@ const flow = [
 
 const tuitionFaqs = [
   {
+    question: "Can my child have a private online tutor for school subjects?",
+    answer:
+      "Yes. Remedial One matches each student with a one-to-one mentor for their class, subject and board. Sessions take place online, and a learning-gap assessment helps the mentor plan what to focus on.",
+  },
+  {
     question: "What is a learning gap assessment?",
     answer:
       "It's a short, topic-level assessment mentors use to see exactly which concepts a student has and hasn't grasped, so remedial support can focus on real gaps instead of re-teaching an entire subject.",
@@ -89,36 +109,40 @@ const tuitionFaqs = [
   },
 ];
 
-export default function OneToOneTuitionPage() {
+export default async function OneToOneTuitionPage() {
+  const pricing = await getPublicPricing();
+  const faqs = fillFaqs(mergeFaqs(commercial?.faqs ?? [], tuitionFaqs, generalFaqs), pricing);
   return (
     <>
       <JsonLd
-        data={serviceJsonLd({
-          name: "1-to-1 Personalized Tuition & Remedial Education",
-          description:
-            "Personalized 1-to-1 tutoring that uses student assessment to identify learning gaps and match students with qualified mentors for remedial education and exam preparation.",
-          path: "/one-to-one-tuition",
+        data={servicePageGraph({
+          path: PATH,
+          title: TITLE,
+          description: DESCRIPTION,
+          serviceName: "One-to-One Online Tuition",
+          serviceType: "One-to-one online tuition",
+          dateModified: PAGE_LASTMOD.tuition,
+          keywords: keywordsFor(PATH),
+          about: ["One-to-one tutoring", "Personal online tutor", "Individual tuition", "Learning gaps"],
+          educationalLevel: "Classes 3–12",
+          faqs,
         })}
       />
-      <Section className="pb-10 pt-10 sm:pt-14">
-        <Breadcrumbs items={[{ name: "Home", path: "/" }, { name: "1-to-1 Tuition", path: "/one-to-one-tuition" }]} />
-        <div className="mt-6">
-          <SectionHeading
-            as="h1"
-            eyebrow="1-to-1 Tuition"
-            title="One-to-One Tuition. One Mentor, Built Around You."
-            description="Every session on Remedial One is genuine one-to-one tuition — a single student and a single mentor. No shared pace, no waiting for a room to catch up — just focused, personalized learning, booked on your schedule."
-          />
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button href="/learning-gap-assessment" variant="primary-lime" size="lg">
-              Book a Free Assessment
-            </Button>
-            <Button href="/mentors" variant="secondary-outline" size="lg">
-              Find a Mentor
-            </Button>
-          </div>
-        </div>
-      </Section>
+      <MoneyPageHero
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "1-to-1 Tuition", path: PATH },
+        ]}
+        h1="One-to-One Tuition with a Personal Online Tutor"
+        usp="One student, one mentor, every session — individual online tuition for Classes 3–12."
+        intro="Every session pairs one student with one mentor for individual online tuition. The mentor is matched to the student's class and subject, and sessions are planned around learning needs identified through assessment."
+        highlights={TUITION_HIGHLIGHTS}
+        form={{
+          pageFamily: "one-to-one",
+          heading: "Book one-to-one online tuition",
+          subheading: "Tell us the class and subject. A counsellor will WhatsApp you to set up a free assessment and a demo class.",
+        }}
+      />
 
       <nav
         aria-label="On this page"
@@ -201,10 +225,12 @@ export default function OneToOneTuitionPage() {
         </div>
       </Section>
 
+      {commercial ? <CommercialSections path={PATH} content={commercial} /> : null}
+
       <Section tone="surface">
         <SectionHeading eyebrow="FAQ" title="Questions about getting started" />
         <div className="mt-8 max-w-3xl">
-          <FaqAccordion faqs={[...tuitionFaqs, ...generalFaqs]} />
+          <FaqAccordion faqs={faqs} />
         </div>
       </Section>
 
