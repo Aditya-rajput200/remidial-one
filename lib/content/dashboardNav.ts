@@ -1,5 +1,6 @@
 import {
   Shuffle,
+  MessageSquareQuote,
   LayoutDashboard,
   BookOpen,
   UsersRound,
@@ -147,6 +148,8 @@ export const adminNav: DashboardNavItem[] = [
   // Fees, payments, class credits, reminders, reconciliation (docs/fee-payment-system.md).
   { label: "Fees & Billing", href: "/admin/billing", icon: Wallet, permission: "payments.read" },
   { label: "Communication", href: "/admin/communication", icon: MessageSquareText, permission: "communication.read" },
+  // Parent reviews + Google review follow-through (2026-12-08), appended per the note above.
+  { label: "Parent Reviews", href: "/admin/reviews", icon: MessageSquareQuote, permission: "leads.read" },
 ];
 
 // Guest blog writer studio (/write) — separate from the admin panel.

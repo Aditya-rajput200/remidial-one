@@ -40,6 +40,7 @@ import { BlogPostCard, type BlogPostPreview } from "@/components/ui/BlogPostCard
 import { KeywordCluster } from "@/components/content/KeywordCluster";
 import { getDemoPricing } from "@/lib/enrollment/settings";
 import { formatMinorAmount } from "@/lib/demo-bookings/pricing";
+import { ParentTestimonials } from "@/components/reviews/ParentTestimonials";
 
 export const metadata = buildMetadata({
   title: "Personalized 1-to-1 Learning, Remedial Classes & Mentorship",
@@ -777,6 +778,8 @@ export default async function HomePage() {
           ))}
         </div>
       </Section>
+
+      <ParentTestimonials tone="surface" />
 
       {/* FAQ */}
       <Section>

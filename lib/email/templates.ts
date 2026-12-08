@@ -898,3 +898,31 @@ export function ownerAlertEmail(input: {
     ),
   };
 }
+
+// Parent review request (2026-12-08). Asks for honest feedback on the
+// family's own review page; the Google review link is offered there to every
+// parent, whatever they rate.
+export function parentReviewRequestEmail(input: {
+  parentName: string;
+  studentName: string;
+  stage: "AFTER_DEMO" | "FIRST_MONTH" | "MANUAL";
+  url: string;
+}): EmailTemplate {
+  const what =
+    input.stage === "AFTER_DEMO"
+      ? `the demo class with ${escapeHtml(input.studentName)}`
+      : input.stage === "FIRST_MONTH"
+        ? `${escapeHtml(input.studentName)}'s first month of classes`
+        : `${escapeHtml(input.studentName)}'s classes`;
+  return {
+    subject: input.stage === "AFTER_DEMO" ? "How was the demo class? — Remedial One" : "How are the classes going? — Remedial One",
+    html: layout(
+      "Two minutes of honest feedback helps us, and helps other parents.",
+      `<p style="font-size:15px;line-height:1.5;">Hi ${escapeHtml(input.parentName)},</p>
+       <p style="font-size:15px;line-height:1.5;">How was ${what}? We read every response, good or bad, and it goes straight to the academic team.</p>
+       <p style="font-size:15px;line-height:1.5;">It takes about two minutes: a rating out of 5 and a few words.</p>
+       ${button("Share your feedback", input.url)}
+       <p style="margin-top:24px;font-size:12px;color:#6B7280;">Nothing you write is shown on our website unless you tick the box allowing it. This link is personal to your family.</p>`,
+    ),
+  };
+}

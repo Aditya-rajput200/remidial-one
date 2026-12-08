@@ -26,6 +26,7 @@ import { MoneyPageHero, TUITION_HIGHLIGHTS } from "@/components/leads/MoneyPageH
 import { CommercialSections } from "@/components/content/CommercialSections";
 import { getCommercial } from "@/lib/content/depth/commercial";
 import { fillFaqs, getPublicPricing } from "@/lib/plans/publicPricing";
+import { ParentTestimonials } from "@/components/reviews/ParentTestimonials";
 
 // Fee tables read /admin/plans live; refresh hourly.
 export const revalidate = 3600;
@@ -249,6 +250,8 @@ export default async function OnlineTuitionPage() {
       <GuideProse eyebrow="Fees" heading={coreDepth.fees.heading} paragraphs={coreDepth.fees.paragraphs} />
 
       {commercial ? <CommercialSections path={PATH} content={commercial} /> : null}
+
+      <ParentTestimonials />
 
       <KeywordCluster path={PATH} topic="online tuition" tone="surface" />
 

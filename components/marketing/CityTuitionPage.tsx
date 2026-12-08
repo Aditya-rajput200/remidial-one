@@ -19,6 +19,7 @@ import { ComparisonTable, FactSheet, FlowDiagram } from "@/components/content/Ch
 import { CommercialSections } from "@/components/content/CommercialSections";
 import { getCommercial } from "@/lib/content/depth/commercial";
 import { fillFaqs, getPublicPricing } from "@/lib/plans/publicPricing";
+import { ParentTestimonials } from "@/components/reviews/ParentTestimonials";
 
 export async function CityTuitionPage({ city }: { city: CityPage }) {
   const path = `/online-tuition/${city.slug}`;
@@ -231,6 +232,8 @@ export async function CityTuitionPage({ city }: { city: CityPage }) {
           <RelatedLinks title={`Related pages for ${city.name} students`} links={local.keywords.related} />
         </Section>
       ) : null}
+
+      <ParentTestimonials title={`What parents say about Remedial One`} />
 
       <KeywordCluster path={path} topic={`online tuition in ${city.name}`} />
 

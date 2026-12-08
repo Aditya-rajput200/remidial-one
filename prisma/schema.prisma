@@ -364,6 +364,7 @@ model StudentProfile {
   onboardedBy          User?     @relation("StudentOnboardedBy", fields: [onboardedById], references: [id], onDelete: SetNull)
 
   parentLinks  ParentChildLink[]
+  parentReviews ParentReview[]
   bookings     Booking[]
   requirements StudentSubjectRequirement[]
   threads      MessageThread[]
@@ -3363,6 +3364,7 @@ model CounsellingRequest {
   // Hidden from the active inquiry table (transferred / spam / merged). The
   // row and its history are kept.
   archivedAt              DateTime?
+  parentReviews           ParentReview[]
 
   // --- Public enrollment (/enroll, QR brochures) — 2026-12-03 ----------
   // Written by lib/enrollment/service.ts. A repeat submission only fills
@@ -3507,6 +3509,7 @@ model DemoClass {
 
   /// The paid booking this demo fulfils, if it came from one.
   demoBooking DemoBooking?
+  parentReview ParentReview?
 
   @@index([leadId])
   @@index([mentorId, scheduledAt])
@@ -5229,4 +5232,55 @@ model AutomationExecution {
   @@unique([automationId, contactType, contactId, eventKey])
   @@index([status, nextRunAt])
   @@index([automationId, status])
+}
+
+// ---------------------------------------------------------------------------
+// Parent reviews (2026-12-08). A family gets a private, unguessable link
+// (/review/{token}) after a demo class, after the first month of classes, or
+// when staff create one by hand. The parent rates and comments; after
+// submitting, EVERY parent is offered the Google Business Profile review link
+// (never only happy ones: Google prohibits review gating). A review appears on
+// the website only if the parent ticked consent AND staff published it. No
+// star/AggregateRating schema is emitted for these (Google ignores
+// self-serving reviews for an organisation's own site).
+enum ParentReviewStage {
+  AFTER_DEMO
+  FIRST_MONTH
+  MANUAL
+}
+
+model ParentReview {
+  id               String              @id @default(cuid())
+  token            String              @unique
+  stage            ParentReviewStage
+  leadId           String?
+  lead             CounsellingRequest? @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  demoClassId      String?             @unique
+  demoClass        DemoClass?          @relation(fields: [demoClassId], references: [id], onDelete: SetNull)
+  studentId        String?
+  student          StudentProfile?     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  parentName       String
+  studentName      String
+  email            String?
+  phone            String?
+  // What the parent said.
+  rating           Int?
+  comment          String?
+  displayName      String?
+  city             String?
+  consentToPublish Boolean             @default(false)
+  submittedAt      DateTime?
+  // Delivery and follow-through.
+  emailSentAt      DateTime?
+  googleClickedAt  DateTime?
+  // Website display: only with consent, and only after staff publish.
+  published        Boolean             @default(false)
+  publishedAt      DateTime?
+  createdById      String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  @@unique([studentId, stage])
+  @@index([published, submittedAt])
+  @@index([createdAt])
 }
